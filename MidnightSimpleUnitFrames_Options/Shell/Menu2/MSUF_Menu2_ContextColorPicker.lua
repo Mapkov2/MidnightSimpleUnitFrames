@@ -981,6 +981,7 @@ function Picker.DefineContextList(panel)
             local r, g, b = owner:GetRGB()
             color[1], color[2], color[3], color[4] = r, g, b, 1
             item.value = owner
+            item.disabled = not W.CanEditContextColor(owner)
             item.text, item.translate = OwnerLabel(owner), false
             item.color = color
             values[i] = item
@@ -1000,7 +1001,7 @@ function Picker.DefineContextList(panel)
             panel:Finish(false)
             return
         end
-        if not owner or type(owner._msuf2SetColorMode) ~= "function" then return end
+        if not W.CanEditContextColor(owner) or type(owner._msuf2SetColorMode) ~= "function" then return end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
         local nextMode = not owner._msuf2GetColorMode()
         if panel.pendingInput then
@@ -1253,7 +1254,7 @@ function Picker.DefineReadout(panel)
         if self.advanced then self:RefreshPalettes() else self:RefreshSelectedSwatch(r, g, b, self._readoutHex) end
     end
     function panel:SetOwner(owner)
-        if owner then
+        if self.originals and self.originals[owner] and W.CanEditContextColor(owner) then
             self.owner = owner
             self:Refresh()
         end
@@ -1306,6 +1307,7 @@ function Picker.DefineSession(panel)
             self:Finish(false)
             return
         end
+        if not W.CanEditContextColor(self.owner) then return end
         r, g, b = Clamp01(r), Clamp01(g), Clamp01(b)
         local currentR, currentG, currentB = self.owner:GetRGB()
         if not useLocalTint and abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then
@@ -1324,7 +1326,7 @@ function Picker.DefineSession(panel)
             self:Finish(false)
             return
         end
-        if not self.owner or self.owner._msuf2ColorHasOpacity ~= true or self.owner._msuf2ColorOpacityLocked then return end
+        if not W.CanEditContextColor(self.owner) or self.owner._msuf2ColorHasOpacity ~= true or self.owner._msuf2ColorOpacityLocked then return end
         alpha = Clamp01(alpha)
         local current = OwnerOpacity(self.owner)
         if current == nil or abs(alpha - current) < 0.000001 then
@@ -1397,7 +1399,7 @@ function Picker.DefineSession(panel)
         self.owners, self.originals, self.touched = {}, {}, {}
         for i = 1, #(owners or {}) do
             local owner = owners[i]
-            if owner and owner.GetRGB and owner.SetRGB then
+            if owner and owner.GetRGB and owner.SetRGB and W.CanEditContextColor(owner) then
                 self.owners[#self.owners + 1] = owner
                 local r, g, b = owner:GetRGB()
                 self.originals[owner] = { r, g, b, OwnerOpacity(owner), OwnerState(owner) }

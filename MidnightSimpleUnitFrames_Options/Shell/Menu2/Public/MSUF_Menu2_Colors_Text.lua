@@ -229,6 +229,8 @@ local function FillFont(ctx, font, custom)
         ApplySharedFontTextColors("MSUF2_NAME_CUSTOM_COLOR")
     end
     local nameCustomColor = SchemaRows(ctx, font, { custom }).nameCustom
+    -- Picking a tint activates Custom mode even when the direct swatch is gated.
+    nameCustomColor._msuf2ContextColorAllowDisabled = true
     refreshNameCustomColor = function()
         SetControlEnabled(nameCustomColor, G().nameColorMode == "CUSTOM")
     end

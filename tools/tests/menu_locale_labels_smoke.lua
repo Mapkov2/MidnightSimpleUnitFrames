@@ -429,4 +429,69 @@ do
     end
 end
 
+-- Editing lists only available colors, even when opened from a sibling swatch.
+do
+    assert(mw:Select("opt_colors"))
+    M.ColorsSetPainterCategory("unit")
+    mw:RunTimers()
+    local function Section(key)
+        local body = assert(M.cache.opt_colors.sections[key])
+        W.EnsureSectionContent(body)
+        body._msuf2CollapsibleEntry.SetOpenImmediate(true)
+        mw:RunTimers()
+    end
+    local function Widget(path)
+        local id = M.ControlMeta("opt_colors", "advanced", path).controlId
+        return assert(M.RuntimeControlCatalog.Get(id).widget, id)
+    end
+    local function Click(button)
+        button:Click("LeftButton")
+        mw:RunTimers()
+    end
+    local function Listed(source, target)
+        Click(source)
+        assert(panel:IsShown() and panel.owner == source)
+        Click(panel.selector)
+        local values = assert(panel._ownerDropdownValues)
+        panel:SetContextListShown(false)
+        for _, item in ipairs(values) do
+            if item.value == target then return not item.disabled end
+        end
+        return false
+    end
+    local function Paint(owner, r)
+        panel:SetOwner(owner)
+        assert(panel.owner == owner and panel.selector.label:GetText() == M.Tr(owner._msuf2ColorLabel))
+        World.FireScript(panel.colorSelect, "OnColorSelect", r, 0.25, 0.5)
+        Click(panel.done)
+    end
+    Section("colors_gameplay")
+    local sync = Widget("gameplay.combat_state_color_sync")
+    local timer, enter = Widget("table.combatTimerColor"), Widget("gameplay.combat_enter_color")
+    local leave = Widget("table.combatStateLeaveColor")
+    local gp = mw.env.MSUF_DB.gameplay
+    Click(sync)
+    assert(gp.combatStateColorSync and not leave:IsEnabled())
+    assert(not Listed(timer, leave), "Editing offers Combat Leave while Sync is on")
+    panel:SetOwner(leave)
+    assert(panel.owner == timer, "a stale choice selected locked Leave")
+    Paint(enter, 0.125)
+    assert(gp.combatStateEnterColor[1] == 0.125 and gp.combatStateLeaveColor[1] == 0.125)
+    Click(sync)
+    assert(leave:IsEnabled() and Listed(timer, leave), "unlock did not restore Leave")
+    panel:SetOwner(leave)
+    W.SetControlEnabled(leave, false)
+    panel:Apply(0.75, 0.25, 0.5)
+    assert(gp.combatStateLeaveColor[1] == 0.125, "picker wrote after the gate closed")
+    W.SetControlEnabled(leave, true)
+    Paint(leave, 0.75)
+    assert(gp.combatStateLeaveColor[1] == 0.75 and gp.combatStateEnterColor[1] == 0.125)
+    Section("colors_font")
+    local custom = Widget("font.name_custom.color")
+    local default = M.cache.opt_colors.sections.colors_font.textModes.default
+    assert(not custom:IsEnabled() and Listed(default, custom), "lost the custom name mode switch")
+    Paint(custom, 0.125)
+    assert(mw.env.MSUF_DB.general.nameColorMode == "CUSTOM" and mw.env.MSUF_DB.general.nameColorR == 0.125)
+end
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

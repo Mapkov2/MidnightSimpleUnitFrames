@@ -201,6 +201,10 @@ function W.OpenEditorPalette(button, title, sources, scopeTag, historySource)
         maxTargets = #targets, getTargets = function() return targets end }, targets)
 end
 
+function W.CanEditContextColor(owner)
+    return owner and (owner._msuf2ContextColorAllowDisabled == true or not owner.IsEnabled or owner:IsEnabled())
+end
+
 function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
     opts = opts or {}
     local targets = resolvedTargets or ResolveContextColorOption(opts.getTargets or opts.targets, {})
@@ -218,9 +222,7 @@ function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
         local target = targets[i]
         local owner = ContextColorVirtualOwner(target, opts)
         if owner and card and card.dots and target.sharedColor then owner._msuf2ColorLabel = target.label .. " (all frames)" end
-        if owner and (owner._msuf2ContextColorAllowDisabled == true
-            or not owner.IsEnabled or owner:IsEnabled())
-        then
+        if W.CanEditContextColor(owner) then
             owners[#owners + 1] = owner
             if targets[i] == opts.initialTarget then initial = owner end
         end
@@ -441,11 +443,7 @@ local function AttachBoundColorToContextCard(colorControl, resolvedCard, resolve
             if card._msuf2ContextColorOverflow == true or #owners == 0 or #owners > 4 then return false end
             for i = 1, #owners do
                 local owner = owners[i]
-                if owner and (owner._msuf2ContextColorAllowDisabled == true
-                    or not owner.IsEnabled or owner:IsEnabled())
-                then
-                    return true
-                end
+                if W.CanEditContextColor(owner) then return true end
             end
             return false
         end,
