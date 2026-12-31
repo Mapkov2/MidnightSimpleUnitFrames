@@ -196,9 +196,8 @@ local function SetHealthBackgroundValue(frame, unit, percent, percentSecret, ani
     or backgroundBar._msufHealthMissingValue ~= missing
     or backgroundBar._msufHealthMissingUnit ~= unit then
     local fill = frame.hpBar
-    local interp = animate == true and fill and fill._msufSmoothInterp or nil
-    -- The heal highlight alone only borrows the animate signal; follow the fill's real glide.
-    if interp and fill._msufLossFx and fill._msufChunkedLoss ~= true then interp = fill._msufLiveGlide end
+    -- Effect writers also use the animation signal for trails on an instant fill.
+    local interp = animate == true and fill and fill._msufLiveGlide
     if interp then backgroundBar:SetValue(missing, interp) else backgroundBar:SetValue(missing) end
     if secret then
       backgroundBar._msufHealthMissingValue = nil
@@ -789,13 +788,8 @@ if UnitHealthPercent and SCALE_100 then
       local bgBar = frame.healthBackgroundBar
       if bgBar and pctSecret and REVERSE_TO_100 and bgBar._msufHealthMissingMinMax == 100 then
         local missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
-        local bgInterp = animate and bar._msufSmoothInterp
-        if bgInterp then
-          if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
-          if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
-        else
-          bgBar:SetValue(missing)
-        end
+        local bgInterp = animate and bar._msufLiveGlide
+        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
         if bgBar._msufHealthMissingValue ~= nil then
           bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
         end
@@ -1026,13 +1020,8 @@ local function UpdateGroupPercentSample(frame, event, unit, seeded, pct, secret)
           bgBar:SetMinMaxValues(0, 100)
           bgBar._msufHealthMissingMinMax = 100
         end
-        local bgInterp = healthTick and bar._msufSmoothInterp
-        if bgInterp then
-          if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
-          if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
-        else
-          bgBar:SetValue(missing)
-        end
+        local bgInterp = healthTick and bar._msufLiveGlide
+        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
         if bgBar._msufHealthMissingValue ~= nil then
           bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
         end
@@ -1044,13 +1033,8 @@ local function UpdateGroupPercentSample(frame, event, unit, seeded, pct, secret)
           bgBar._msufHealthMissingMinMax = 100
         end
         if bgBar._msufHealthMissingValue ~= missing or bgBar._msufHealthMissingUnit ~= unit then
-          local bgInterp = healthTick and bar._msufSmoothInterp
-          if bgInterp then
-            if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
-            if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
-          else
-            bgBar:SetValue(missing)
-          end
+          local bgInterp = healthTick and bar._msufLiveGlide
+          if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
           bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = missing, unit
         end
       end
@@ -1304,8 +1288,7 @@ ExportPublic("MSUF_UFCore_RefreshHealthBarColor", Health.RefreshColor)
 -- Preview painters supply synthetic health instead of the unit's live value.
 function Health.PaintSampleBackgroundValue(frame, fraction, animate)
   if frame._msufHealthBackgroundNeedsValue ~= true then return end
-  local animateBackground = animate == true and frame.hpBar._msufChunkedLoss ~= true
-  SetHealthBackgroundValue(frame, nil, fraction * 100, false, animateBackground)
+  SetHealthBackgroundValue(frame, nil, fraction * 100, false, animate)
 end
 
 --- Scene form of the dynamic health background (health gradient, match health): the colour of the health the sample

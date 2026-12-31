@@ -80,7 +80,12 @@ Methods.SetMinMaxValues = function(self, minValue, maxValue, ...)
     Take(self, "SetMinMaxValues", 2, maxValue)
     return rawSetMinMax(self, minValue, maxValue, ...)
 end
+local watched, motion
 Methods.SetValue = function(self, value, ...)
+    if watched and (self == watched.hpBar or self == watched.healthBackgroundBar) then
+        assert(motion[self] == nil, "duplicate health write")
+        motion[self] = (...) or false
+    end
     Take(self, "SetValue", 1, value)
     previous[self], current[self] = current[self], value
     return rawSetValue(self, value, ...)
@@ -169,6 +174,52 @@ local COMBOS = {
     { "instant", "glow", "none" },
 }
 local FRAMES = { { "single", "target" }, { "group", "raid1" } }
+
+-- Compare native interpolation after the effect writers have consumed the animation request.
+do
+    local oldMode, oldColor = db.general.barBgFillMode, db.general.barBgColorMode
+    db.general.barBgFillMode, db.general.barBgColorMode = "missing", "custom"
+    local function Match(frame, expected, label, fn, ...)
+        watched, motion = frame, {}
+        fn(...)
+        watched = nil
+        Check(motion[frame.hpBar] == expected, label .. " fill interpolation")
+        Soft(motion[frame.healthBackgroundBar] == expected, label .. " missing interpolation")
+    end
+    for _, case in ipairs({
+        { "chunked", false }, { "slide", false }, { "smoothtrail", SMOOTH }, { "flash", false },
+        { "drop", false }, { "sparks", false }, { "ember", SMOOTH }, { "liquid", SMOOTH },
+        { "instant", false }, { "smooth", SMOOTH }, { "flash", SMOOTH, "ghost" },
+    }) do
+        local style, expected, gain = case[1], case[2], case[3] or "none"
+        Configure(target, style, gain, "none")
+        Configure(raid, style, gain, "none")
+        world.S.secret, world.S.pct = false, 1
+        Apply()
+        for _, pair in ipairs(FRAMES) do
+            local frame, unit = world[pair[1]], pair[2]
+            local label = style .. "/" .. gain .. " " .. unit
+            world.S.secret, world.S.pct = false, 1
+            world:Prime(frame, unit)
+            Match(frame, expected, label, Tick, frame, unit, 0.6)
+            if frame == world.single and expected then
+                Match(frame, false, label .. " swap", UF.elements.Health.Update, frame, "PLAYER_TARGET_CHANGED", unit)
+            end
+            world.S.secret = true
+            Match(frame, expected, label .. " opaque", Tick, frame, unit, 0.8)
+        end
+        world.S.secret = false
+        local frame, sample = world.single, UF.elements.Health.PaintSample
+        sample(frame, "target", 90, 100, false)
+        Match(frame, expected, style .. " loss", sample, frame, "target", 40, 100, true)
+        Match(frame, expected, style .. " gain", sample, frame, "target", 80, 100, true)
+        if frame.hpBar._msufChunkedLoss then
+            Match(frame, false, style .. " new sample", sample, frame, "focus", 70, 100, true)
+        end
+    end
+    db.general.barBgFillMode, db.general.barBgColorMode = oldMode, oldColor
+    Check(#failures == 0, "missing health motion")
+end
 
 -- 1) Combat: Quantity-tagged secrets reach the bars (UNIT_MAXHEALTH, then hits),
 -- then the profile is applied again (a font or profile change in combat or
