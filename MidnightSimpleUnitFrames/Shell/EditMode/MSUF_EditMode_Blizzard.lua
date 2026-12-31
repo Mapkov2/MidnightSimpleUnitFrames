@@ -352,7 +352,7 @@ end
 local function OpenLayoutDialog()
     local EM2 = MSUF.Optional("MSUF_EM2")
     local Quick = EM2 and EM2.QuickPopup
-    if not (Quick and Quick.CreateShell and Quick.FS and Quick.Box and Quick.ButtonAt) then
+    if not (Quick and Quick.CreateShell and Quick.FS and Quick.BodyText and Quick.Box and Quick.ButtonAt) then
         local ok, reason = EnsureEditableLayout()
         if not ok then ReportLayoutFailure(reason) end
         return
@@ -367,7 +367,7 @@ local function OpenLayoutDialog()
             hoverSource = "blizzard-layout-dialog",
         })
         EM2.BlizzardLayoutDialog = layoutDialog
-        local body = Quick.FS(layoutDialog, "body")
+        local body = Quick.BodyText(layoutDialog)
         body:SetPoint("TOPLEFT", layoutDialog, "TOPLEFT", 20, -52)
         body:SetPoint("TOPRIGHT", layoutDialog, "TOPRIGHT", -20, -52)
         body:SetJustifyH("LEFT")

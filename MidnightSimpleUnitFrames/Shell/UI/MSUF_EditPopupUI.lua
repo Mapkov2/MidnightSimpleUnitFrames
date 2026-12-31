@@ -58,7 +58,7 @@ local function Space(role, fallback)
     return ui and ui.Space and ui.Space(role, fallback) or fallback
 end
 
-local function FS(parent, role, color)
+local function CreateText(parent, role, color)
     local fs = PixelLayoutRegion(parent:CreateFontString(nil, "OVERLAY"))
     local ui = MSUF.UI
     if ui and ui.ApplyFontRole then
@@ -70,6 +70,13 @@ local function FS(parent, role, color)
     fs:SetShadowColor(0, 0, 0, 0.35)
     local c = color or C.white
     fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    return fs
+end
+
+-- Only explicit palette labels follow skin changes. State-owned text uses CreateText directly.
+local function FS(parent, role, color)
+    local fs = CreateText(parent, role, color)
+    if color and MSUF.MenuSkin then MSUF.MenuSkin.TrackText(fs, color) end
     return fs
 end
 
@@ -156,7 +163,7 @@ function Menu2Style.Button(parent, text, width, height, onClick, opts)
     local hl = PixelLayoutRegion(b:CreateTexture(nil, "HIGHLIGHT"))
     hl:SetAllPoints()
     hl:SetColorTexture(C.btnHover[1], C.btnHover[2], C.btnHover[3], 0.18)
-    local fs = FS(b, "caption", C.white)
+    local fs = CreateText(b, "caption", C.white)
     fs:SetPoint("CENTER")
     fs:SetText(Tr(text or ""))
     b._label = fs
@@ -251,8 +258,9 @@ end
 
 function Quick.Tr(text) return Tr(text) end
 function Quick.FS(parent, role, color) return FS(parent, role, color) end
+function Quick.BodyText(parent) return FS(parent, "body", QC.white) end
 function Quick.AddScreenSizeReadout(owner, parent)
-    local text = FS(parent, "caption", C.title)
+    local text = FS(parent, "caption", QC.title)
     text:SetPoint("LEFT", parent._titleFS, "RIGHT", 8, 0)
     text:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
     text:SetJustifyH("RIGHT")
@@ -364,7 +372,7 @@ function Quick.Button(parent, text, w, h, onClick, opts)
         PixelLayoutRegion(b, "SetBackdrop", { bgFile = W8, edgeFile = W8, edgeSize = 1 })
         b:SetBackdropColor(c.btnBg[1], c.btnBg[2], c.btnBg[3], c.btnBg[4])
         b:SetBackdropBorderColor(c.btnEdge[1], c.btnEdge[2], c.btnEdge[3], c.btnEdge[4])
-        b._label = FS(b, "caption", c.white)
+        b._label = CreateText(b, "caption", c.white)
         b._label:SetPoint("CENTER")
     end
     if not Menu2Style.SetButtonText and b._label then b._label:SetText(Tr(text)) end
@@ -724,7 +732,7 @@ function Quick.AddLiveStatus(pf, text)
     dot:SetVertexColor(0.30, 1.00, 0.62, 1.00)
     dot:SetSize(8, 8)
     dot:SetPoint("LEFT", status, "LEFT", 9, 0)
-    local label = SetReadableSize(FS(status, "caption", { 0.72, 0.90, 0.82, 0.95 }), 13)
+    local label = SetReadableSize(CreateText(status, "caption", { 0.72, 0.90, 0.82, 0.95 }), 13)
     label:SetPoint("LEFT", dot, "RIGHT", 6, 0)
     label:SetText(Tr(text or "Changes apply live"))
     status._label, status._dot = label, dot
@@ -976,7 +984,7 @@ function Quick.MenuButtonAt(parent, text, x, y, w, h, entries, onSelect, opts)
         item:SetPoint("TOPLEFT", menu, "TOPLEFT", 2, -(3 + (index - 1) * itemH))
         item._bg = PixelLayoutRegion(item:CreateTexture(nil, "BACKGROUND"))
         item._bg:SetAllPoints()
-        item._label = FS(item, "caption", c.white)
+        item._label = CreateText(item, "caption", c.white)
         item._label:SetPoint("LEFT", 8, 0)
         item:SetScript("OnEnter", function(self) PaintRow(self, true) end)
         item:SetScript("OnLeave", function(self) PaintRow(self, false) end)
@@ -1063,7 +1071,7 @@ function Quick.ReasonLine(parent, onClick)
     local c = Quick.RefreshPalette()
     local line = PixelLayoutRegion(CreateFrame("Button", nil, parent))
     line:SetSize(380, 20)
-    line._label = SetReadableSize(FS(line, "caption", c.muted), 13)
+    line._label = SetReadableSize(CreateText(line, "caption", c.muted), 13)
     line._label:SetPoint("LEFT", line, "LEFT", 0, 0)
     line._label:SetJustifyH("LEFT")
     line:SetScript("OnClick", function(self) if self._msufClickable and onClick then onClick(self) end end)

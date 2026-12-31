@@ -8,7 +8,7 @@ local function Check(ok, message)
     checks = checks + 1
 end
 -- Native position popups: core-only first open, real setters and shared history.
-if arg[3] == "positions" then
+if arg[3] == "positions" or arg[3] == "popup-skin" then
     local flavor = arg[2] or "Mainline"
     local w = World.New(root, flavor)
     local env, ns = NamespaceView(w), w.core
@@ -27,6 +27,116 @@ if arg[3] == "positions" then
     Check(w:FirstFailure() == nil, "position core graph failed")
     env.MSUF_InitProfiles()
     ns.GF.EnsureDB()
+    if arg[3] == "popup-skin" then
+        local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+        -- Supply only the external provider contract. Core owns all widget colors and refreshes.
+        local text = { 0.91, 0.73, 0.52, 1 }
+        local muted, accent = { 0.51, 0.42, 0.34, 1 }, { 0.69, 0.48, 0.11, 1 }
+        local function OK() return true end
+        local client = { SkinFrame = OK, SkinButton = OK, SkinWindowAction = OK, SetActive = OK, Release = OK, ReleaseAll = OK }
+        local api = { IsEnabled = OK, OnAppearanceChanged = function() end }
+        function api:RegisterAddon() return client end
+        function api:GetAppearanceSnapshot() return { windowActionStyle = "custom" } end
+        function api:GetColor(token)
+            if token == "text" then return unpack(text) end
+            if token == "accent" then return unpack(accent) end
+            if token == "muted" then return unpack(muted) end
+            return 0.32, 0.36, 0.48, 1
+        end
+        w.env.MapkoSkin = { GetAPI = function() return api end }
+        for _, frame in ipairs(w.widgets.frames) do
+            local handler = frame:GetScript("OnEvent")
+            if frame:IsEventRegistered("PLAYER_LOGIN") and handler
+                and debug.getinfo(handler, "S").source:find("MSUF_MapkoSkin.lua", 1, true) then
+                handler(frame, "PLAYER_LOGIN")
+            end
+        end
+        Check(ns.MenuSkin.IsActive(), "skin did not connect")
+        env.MSUF_DB.player.powerBarDetached = true
+        Check(env.MSUF_SetMSUFEditModeDirect(true, "player"), "skin popup entry refused")
+        local function PanelLabel(panel, title)
+            for _, region in ipairs({ panel:GetRegions() }) do
+                if region.GetText and region:GetText() == title then return region end
+            end
+            error("missing panel label " .. title)
+        end
+        local em = env.MSUF_EM2
+        local function Matches(fs, color)
+            local r, g, b = fs:GetTextColor()
+            return r == color[1] and g == color[2] and b == color[3]
+        end
+        -- Build before the Unit factory ever refreshes its own palette.
+        local owner = env.CreateFrame("Frame", nil, env.UIParent)
+        owner:SetSize(180, 32)
+        owner.left, owner.bottom = 100, 120
+        Check(ns.EditModeAPI.RegisterElement("PopupTest", {
+            id = "bar", label = "Bar", getFrame = function() return owner end,
+            getPosition = function() return { x = 0, y = 0 } end, setPosition = OK,
+        }), "external summary registration failed")
+        local key = "external:popuptest:bar"
+        Check(em.ExternalPopup.Open(key), "external summary did not open")
+        local external
+        for _, f in ipairs(w.widgets.frames) do
+            if f:GetName() == "MSUF_EM2_ExternalPopup" then external = f end
+        end
+        MenuWorld.FireVisibilityScripts(external)
+        local summary = external._summaryFS
+        local initialSummary = summary:IsShown() and Matches(summary, text)
+        local status = em.QuickPopup.FS(external, "caption")
+        status:SetTextColor(1, 0.4, 0.35, 1)
+        em.ExternalPopup.Close()
+        for _, case in ipairs({ { "player", "Unit", { 0.17, 0.82, 0.39, 1 } },
+            { "castbar_player", "Cast", { 0.55, 0.29, 0.88, 1 } } }) do
+            em.Popups.Open(case[1])
+            local popup
+            for _, f in ipairs(w.widgets.frames) do
+                if f:GetName() == "MSUF_EM2_" .. case[2] .. "Popup" then popup = f end
+            end
+            Check(popup and popup:IsShown(), case[1] .. ": popup missing")
+            MenuWorld.FireVisibilityScripts(popup)
+            local labels = { popup.xBoxLabel:GetParent():GetParent()._titleFS,
+                popup.wBoxLabel:GetParent():GetParent()._titleFS, popup.xBoxLabel, popup.wBoxLabel, popup._titleFS }
+            local quickAccent = em.QuickPopup.FS(popup, "body", em.QuickPopup.RefreshPalette().title)
+            local hint
+            if case[1] == "player" then
+                Check(popup.dpbPanel:IsShown(), "detached power panel hidden")
+                labels[#labels + 1] = PanelLabel(popup.dpbPanel, "Detached power bar")
+                labels[#labels + 1] = PanelLabel(popup.trinketPanel, "PvP Trinket")
+                labels[#labels + 1] = popup.dpbXBoxLabel
+                hint = PanelLabel(popup.dpbPanel, "position, size and layer")
+                Check(Matches(hint, muted), "wrong initial detached hint")
+            end
+            Check(Matches(popup.screenSizeText, accent), "wrong initial screen readout")
+            for _, fs in ipairs(labels) do Check(Matches(fs, text), case[1] .. ": wrong initial color") end
+            local control = ns.UI.Font(popup, "GameFontHighlight", "Control", ns.UI.colors.text)
+            local reason = em.QuickPopup.ReasonLine(popup)
+            reason:SetReason("Link", true)
+            em.Popups.CloseAll()
+            local old, reasonColor = text, accent
+            text = case[3]
+            muted, accent = { 0.19, 0.28, 0.44, 1 }, { 0.93, 0.31, text[3], 1 }
+            api:OnAppearanceChanged("color", "text")
+            Check(not popup:IsShown() and Matches(control, old), "hidden repaint was not deferred")
+            em.Popups.Open(case[1])
+            Check(popup:IsShown() and Matches(control, text), "tracked sibling did not update on reopen")
+            Check(Matches(reason._label, reasonColor) or Matches(reason._label, accent), "skin replaced clickable reason color")
+            for _, fs in ipairs(labels) do
+                Check(Matches(fs, text), case[1] .. ": stale popup color for " .. fs:GetText())
+            end
+            if hint then Check(Matches(hint, muted), "stale detached hint") end
+            Check(Matches(popup.screenSizeText, accent), "stale screen readout")
+            Check(Matches(quickAccent, accent), "stale explicit Quick.FS accent")
+            em.Popups.CloseAll()
+        end
+        Check(initialSummary, "wrong initial external summary color")
+        Check(em.ExternalPopup.Open(key) and external:IsShown(), "external summary did not reopen")
+        Check(summary == external._summaryFS and Matches(summary, text), "stale external summary color")
+        Check(Matches(status, { 1, 0.4, 0.35 }), "skin replaced layout status red")
+        em.ExternalPopup.Close()
+        Check(#w.reported == 0, "skin popup reported an error")
+        print("PASS popup skin: " .. flavor .. " / " .. checks .. " checks")
+        return
+    end
     local apply, H, em = ns.ApplyService, ns.History, env.MSUF_EM2
     apply.QueueFlush, apply.Flush, apply.Quiesce = function() return true end, function() end, function() end
     env.MSUF_UFCore_NotifyConfigChanged = function() return true end

@@ -344,7 +344,7 @@ local function Build()
     end
     if frame._titleFS.SetWordWrap then frame._titleFS:SetWordWrap(false) end
     frame._titleFS:SetJustifyH("LEFT")
-    frame._summaryFS = Quick.FS(frame, "body")
+    frame._summaryFS = Quick.BodyText(frame)
     frame._summaryFS:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, -76)
     frame._summaryFS:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -20, -76)
     frame._summaryFS:SetJustifyH("LEFT")
