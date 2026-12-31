@@ -134,6 +134,65 @@ local function Preset(mw)
     end), "no preset choice"):GetValue()
 end
 
+-- Use the default viewport here so Maximize has room to grow before testing the small screen.
+do
+    local x, y, down = 0, 0, false
+    local menu = MenuWorld.Open(root, flavor, {
+        clientScriptBindings = true, nativeButtonLifecycle = true,
+        beforeCore = function(world)
+            world.env.GetCursorPosition = function() return x, y end
+            world.env.IsMouseButtonDown = function(button) return button == "LeftButton" and down end
+        end,
+    })
+    local frame = menu.win
+    local grip, caption = frame.resizeGrip, frame.maximizeButton
+    local function Settle()
+        for _ = 1, 60 do
+            local anim = frame._msuf2WindowLayoutAnim
+            if anim then anim.driver:GetScript("OnUpdate")(anim.driver, 1 / 60) end
+            menu:RunTimers()
+            if not frame._msuf2WindowLayoutAnim and #menu.world.widgets.timers == 0 then return end
+        end
+        error("menu window did not settle")
+    end
+    local function Toggle()
+        caption:Click("LeftButton")
+        Settle()
+    end
+    local function Resize(delta, cancel)
+        local _, _, _, left, top = frame:GetPoint(1)
+        local scale = frame:GetEffectiveScale()
+        x, y = (left + frame:GetWidth() - 13) * scale, (top - frame:GetHeight() + 13) * scale
+        down = true
+        grip:GetScript("OnMouseDown")(grip, "LeftButton")
+        assert(frame._msuf2ResizeState, "resize grip did not start")
+        x, y = x - delta, y + delta
+        local proxy = frame._msuf2ResizeProxy
+        proxy:GetScript("OnUpdate")(proxy, 1 / 60)
+        down = false
+        if cancel then frame:_msuf2CancelWindowInteractions() else grip:GetScript("OnMouseUp")(grip, "LeftButton") end
+        Settle()
+        assert(not frame._msuf2ResizeState and not proxy:IsShown())
+    end
+    Settle()
+    local w, h = frame:GetWidth(), frame:GetHeight()
+    Toggle()
+    local maxW, maxH = frame:GetWidth(), frame:GetHeight()
+    assert((maxW > w or maxH > h) and grip:IsVisible() and caption._msuf2ControlKind == "restore")
+    Resize(0)
+    assert(frame:GetWidth() == maxW and frame:GetHeight() == maxH and caption._msuf2ControlKind == "restore",
+        "stationary grip click lost Restore")
+    Toggle()
+    assert(frame:GetWidth() == w and frame:GetHeight() == h, "Restore lost the original window size")
+    Toggle()
+    Resize(40, true)
+    assert(frame:GetWidth() == maxW and frame:GetHeight() == maxH and caption._msuf2ControlKind == "restore",
+        "cancelled drag lost Restore")
+    Resize(40)
+    assert(frame:GetWidth() < maxW and frame:GetHeight() < maxH and caption._msuf2ControlKind == "maximize"
+        and frame._msuf2WindowState == "normal" and not frame._msuf2RestoreLayout, "drag did not commit a normal size")
+end
+
 local function PendingImport(menu, submit, name)
     local review = menu.core.ProfileImportReview
     local begin, job = review.BeginImport

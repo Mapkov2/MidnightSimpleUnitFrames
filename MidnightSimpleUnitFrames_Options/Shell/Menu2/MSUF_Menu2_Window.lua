@@ -960,8 +960,6 @@ local function InstallWindowInteractions(state)
         if not (cursorX and layout) then return false end
         f._msuf2LiveResizing = true
         f._msuf2ResizeMetricsDirty = nil
-        ResetWindowState(f)
-        M.RefreshWindowControls(f)
         f._msuf2ResizeState = {
             cursorX = cursorX,
             cursorY = cursorY,
@@ -1003,6 +1001,8 @@ local function InstallWindowInteractions(state)
         f._msuf2LiveResizing = nil
         f._msuf2FinishingResize = nil
         if apply and changed then
+            ResetWindowState(f)
+            M.RefreshWindowControls(f)
             local layout = { x = state.layout.x, yTop = state.layout.yTop, w = w, h = h }
             local current = CaptureFrameLayout(f)
             local settleStart = current and {
