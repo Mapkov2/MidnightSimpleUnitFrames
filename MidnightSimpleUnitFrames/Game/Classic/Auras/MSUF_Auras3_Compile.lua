@@ -77,9 +77,9 @@ local SORT_MODE = {
     ARRIVAL = 0,         -- aura instance ID; Reverse turns it into newest first
     PLAYER_FIRST = 1,    -- the menu's Default: own auras, then castable ones, then ID
     DURATION = 2,        -- longest first, own auras first on ties
-    EXPIRATION = 3,      -- soonest expiry first, own auras first on ties
+    EXPIRATION = 3,      -- own auras first, then soonest expiry
     EXPIRATION_ONLY = 4, -- soonest expiry first, then ID
-    NAME = 5,            -- by name, own auras first on ties
+    NAME = 5,            -- own auras first, then by name
     NAME_ONLY = 6,       -- by name, then ID
     BIG_DEFENSIVE = 7,   -- others' auras first, then latest expiry, then ID
     IMPORTANT = 8,       -- important spells first, then ID
@@ -767,10 +767,12 @@ local function ExpirationValue(data)
 end
 
 local function SortAurasExpiration(a, b)
+    local am, bm = sortOwnership[a.auraInstanceID] == true, sortOwnership[b.auraInstanceID] == true
+    if am ~= bm then return am end
     local ea = ExpirationValue(a)
     local eb = ExpirationValue(b)
     if ea ~= eb then return ea < eb end
-    return SortAuras(a, b)
+    return SortAurasID(a, b)
 end
 
 local function SortAurasExpirationOnly(a, b)
@@ -785,10 +787,12 @@ local function NameValue(data)
 end
 
 local function SortAurasName(a, b)
+    local am, bm = sortOwnership[a.auraInstanceID] == true, sortOwnership[b.auraInstanceID] == true
+    if am ~= bm then return am end
     local na = NameValue(a)
     local nb = NameValue(b)
     if na ~= nb then return na < nb end
-    return SortAuras(a, b)
+    return SortAurasID(a, b)
 end
 
 local function SortAurasNameOnly(a, b)

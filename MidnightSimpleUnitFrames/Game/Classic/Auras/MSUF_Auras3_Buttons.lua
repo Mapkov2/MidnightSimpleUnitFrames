@@ -635,43 +635,30 @@ local function SetIcon(button, icon)
     button._msufA3IconPlain = true
 end
 
-local function SetCount(button, text)
-    local count = button.Count
-    if not count then return end
-    if IsSecret(text) then
-        count:SetText(text)
-        button._msufA3Count = nil
-        button._msufA3CountPlain = nil
-        return
+local function SetCount(button, applications, unit, data)
+    local text = ""
+    if not IsSecret(applications) and type(applications) == "number" then
+        if applications > 1 then text = applications end
+    elseif data and GetAuraApplicationDisplayCount then
+        text = GetAuraApplicationDisplayCount(unit, data.auraInstanceID, 2, 999)
+        if IsSecret(text) then
+            local count = button.Count
+            if not count then return end
+            count:SetText(text)
+            button._msufA3Count = nil
+            button._msufA3CountPlain = nil
+            return
+        end
+        text = text or ""
     end
-    text = text or ""
     if button._msufA3CountPlain == true and button._msufA3Count == text then
         return
     end
+    local count = button.Count
+    if not count then return end
     count:SetText(text)
     button._msufA3Count = text
     button._msufA3CountPlain = true
-end
-
-local UpdateButtonStacks
-if GetAuraApplicationDisplayCount then
-    UpdateButtonStacks = function(button, unit, data)
-        local applications = data.applications
-        if not IsSecret(applications) and type(applications) == "number" then
-            SetCount(button, applications > 1 and applications or "")
-            return
-        end
-        SetCount(button, GetAuraApplicationDisplayCount(unit, data.auraInstanceID, 2, 999))
-    end
-else
-    UpdateButtonStacks = function(button, unit, data)
-        local applications = data.applications
-        if not IsSecret(applications) and type(applications) == "number" then
-            SetCount(button, applications > 1 and applications or "")
-        else
-            SetCount(button, "")
-        end
-    end
 end
 
 -- Classic never uses GetAuraDuration/SetCooldownFromDurationObject: no
@@ -725,7 +712,7 @@ local function UpdateButton(lane, button, unit, data)
         HideCooldown(button, cooldown)
     end
     if cfg.showStacks ~= false then
-        UpdateButtonStacks(button, unit, data)
+        SetCount(button, data.applications, unit, data)
     end
     if cfg.ownHighlight == true or button._msufA3OwnHighlight then
         UpdateOwnHighlight(button, cfg, lane.mine[data.auraInstanceID])
@@ -752,7 +739,7 @@ end
 local function UpdateButtonCooldownStacks(lane, button, unit, data)
     UpdateButtonHeader(lane, button, data)
     UpdateCooldown(button, button.Cooldown, unit, data)
-    UpdateButtonStacks(button, unit, data)
+    SetCount(button, data.applications, unit, data)
     ShowButton(button)
 end
 
@@ -769,13 +756,13 @@ local function UpdateButtonCooldownBucketsStacks(lane, button, unit, data)
     local cooldown = button.Cooldown
     UpdateCooldown(button, cooldown, unit, data)
     ApplyCooldownTextColor(cooldown, lane.config, data)
-    UpdateButtonStacks(button, unit, data)
+    SetCount(button, data.applications, unit, data)
     ShowButton(button)
 end
 
 local function UpdateButtonStacksOnly(lane, button, unit, data)
     UpdateButtonHeader(lane, button, data)
-    UpdateButtonStacks(button, unit, data)
+    SetCount(button, data.applications, unit, data)
     ShowButton(button)
 end
 
@@ -837,7 +824,7 @@ local function ShowMissingIndicator(lane, button, unit)
     button._msufA3WeaponEnchantSlot = nil
     SetIcon(button, lane.config.icon)
     if button.Cooldown then HideCooldown(button, button.Cooldown) end
-    SetCount(button, "")
+    SetCount(button, 0)
     UpdateButtonVisual(lane, button, unit, NO_AURA)
     ShowButton(button)
 end
@@ -882,7 +869,7 @@ function Buttons.PaintSample(lane, button, sample)
     SetIcon(button, sample.icon)
     if cfg.showCooldown then UpdateCooldown(button, button.Cooldown, "player", sample)
     else HideCooldown(button, button.Cooldown) end
-    SetCount(button, cfg.showStacks and sample.applications and sample.applications > 1 and sample.applications or "")
+    SetCount(button, cfg.showStacks and sample.applications)
     UpdateButtonVisual(lane, button, "player", sample)
     ShowButton(button)
 end

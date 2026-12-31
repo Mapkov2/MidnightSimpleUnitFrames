@@ -17,7 +17,9 @@
 -- not exceed them; when a change makes an operation cheaper, lower its budget
 -- in the same change. Raise one only together with a recorded reason.
 --
--- Arguments: repository root. Runs through .github/scripts/auras3_test_driver.lua.
+-- Arguments: repository root, optional Classic flavor for behavior checks instead of budgets.
+-- Runs through .github/scripts/auras3_test_driver.lua.
+local flavor = arg[2] or "Vanilla"
 local root = assert(arg[1], "repository root argument missing"):gsub("\\", "/"):gsub("/$", "")
 local ADDON = root .. "/MidnightSimpleUnitFrames/"
 
@@ -61,14 +63,17 @@ local NATIVE_BUDGET = {
 }
 local MEASURE_ONLY = os.getenv("MSUF_AURA_BUDGET_MEASURE") == "1"
 
+local dispellableFilter = flavor == "Vanilla" and "HARMFUL|RAID" or "HARMFUL|RAID_PLAYER_DISPELLABLE"
 local registered
 local namespace = {
-    Client = { IsClassic = true, DispellableDebuffFilter = "HARMFUL|RAID_PLAYER_DISPELLABLE" },
+    Client = { IsClassic = true, Family = "Classic", MaxArenaOpponents = flavor == "Vanilla" and 0 or 5,
+        DispellableDebuffFilter = dispellableFilter },
     MSUF_Auras3 = {},
     UF = {},
     ExportPublic = function(name, value) _G[name] = value; return value end,
 }
 _G.MSUF_NS, _G.MSUF = namespace, namespace
+_G.MSUF_MAX_ARENA_FRAMES = namespace.Client.MaxArenaOpponents
 _G.issecretvalue = function() return false end
 
 -- Widget stub ---------------------------------------------------------------------------
@@ -126,6 +131,9 @@ end
 
 -- Game API stubs ------------------------------------------------------------------------
 _G.UnitExists = function() return true end
+_G.UnitCanAssist = function(source, unit)
+    return source == "player" and (unit == "target" or unit == "player" or unit == "party1")
+end
 _G.UnitIsUnit = function(a, b) return a == b end
 _G.UnitInRange = function() return true, true end
 _G.UnitGUID = function(unit) return "GUID-" .. tostring(unit) end
@@ -155,7 +163,9 @@ local function Matches(aura, filter)
         return false
     end
     if filter:find("|PLAYER", 1, true) and aura.mine ~= true then return false end
-    if filter:find("RAID_PLAYER_DISPELLABLE", 1, true) and aura.dispelName == nil then return false end
+    if filter:find("RAID_PLAYER_DISPELLABLE", 1, true) or filter == dispellableFilter then
+        return aura.dispelName ~= nil
+    end
     return true
 end
 -- Fixed per-unit slot results: the stub hands back stored values, so the
@@ -252,6 +262,10 @@ function UF.RegisterElement(name, element) UF.elements[name] = element; register
 -- Load the real chain in the shipped TOC order ------------------------------------------
 local manifest = assert(loadfile(root .. "/tools/tests/client_manifest.lua"))()
 local chain = {
+    "Shell/EditMode/MSUF_EditMode_Geometry.lua", "Kernel/MSUF_Util.lua",
+    "State/MSUF_StateHelpers.lua", "State/MSUF_AuraDefaults.lua",
+    "State/Defaults/MSUF_Defaults_Schema.lua", "State/MSUF_Defaults.lua", "State/Defaults/MSUF_Defaults_Auras.lua",
+    "Libs/MSUFUnitFrames/MSUF_UF_Layers.lua",
     "Auras3/MSUF_Auras3_Core.lua", "Auras3/MSUF_Auras3_IconShape.lua", "Game/Classic/Auras/MSUF_Auras3_DataShared.lua",
     "Game/Classic/Auras/MSUF_Auras3_Visuals.lua", "Game/Classic/Auras/MSUF_Auras3_Features.lua",
     "Game/Classic/Auras/MSUF_Auras3_Compile.lua",
@@ -261,17 +275,21 @@ local chain = {
     "Game/Classic/Auras/MSUF_Auras3_Preview.lua",
 }
 local scanFunctionFound = false
-manifest.LoadSelected(root, "Vanilla", namespace, chain, function(path)
+-- The legacy driver expands Defaults into a Mainline group. Load each selected TOC file once.
+local function LoadPhysical(path)
+    local driver = _G.MSUF_Auras3TestLoader
+    local source = driver and driver.ReadSource(path) or Slice.Read(path)
     local line = 0
-    for text in (Slice.Read(path) .. "\n"):gmatch("([^\n]*)\n") do
+    for text in (source .. "\n"):gmatch("([^\n]*)\n") do
         line = line + 1
         if text:find("^local function FullScanLane%(") then
             scanSites["@" .. path .. ":" .. line] = true
             scanFunctionFound = true
         end
     end
-    return loadfile(path)
-end)
+    return (loadstring or load)(source, "@" .. path)
+end
+manifest.LoadSelected(root, flavor, namespace, chain, LoadPhysical)
 assert(scanFunctionFound, "FullScanLane was not found in the loaded backend")
 assert(registered and UF.elements.Auras == registered, "Classic aura element did not register")
 
@@ -310,7 +328,7 @@ end
 -- counts the C API stubs the backend reaches; the stubs stay unwrapped, so the
 -- instruction counts above are unchanged.
 local NATIVE = {}
-for _, name in ipairs({ "issecretvalue", "UnitExists", "UnitIsUnit", "UnitInRange", "UnitGUID", "GetTime" }) do
+for _, name in ipairs({ "issecretvalue", "UnitExists", "UnitCanAssist", "UnitIsUnit", "UnitInRange", "UnitGUID", "GetTime" }) do
     NATIVE[_G[name]] = name
 end
 for name, api in pairs(_G.C_UnitAuras) do NATIVE[api] = "C_UnitAuras." .. name end
@@ -335,6 +353,53 @@ local function BytesPerCall(fn, n)
     local after = collectgarbage("count")
     collectgarbage("restart")
     return (after - before) * 1024 / n
+end
+
+local function CheckPlayerFirst(scope, kind, mode, expected, reverse)
+    local group, custom = scope == "party1", scope == "custom1"
+    local unit = group and "party1" or "target"
+    local helpful = kind == "buff"
+    local list, spells = {}, {}
+    for i, row in ipairs({ { "B", 73, false }, { "R", 64, true }, { "T", 54, false }, { "P", 78, true } }) do
+        list[i] = Aura(helpful, { name = row[1], expirationTime = row[2], mine = row[3],
+            sourceUnit = row[3] and "player" or "party2", isFromPlayerOrPlayerPet = row[3] })
+        spells[i] = list[i].spellId
+    end
+    world[unit] = list
+    InvalidateSlots()
+    local layout = { enabled = true, showBuffs = helpful, showDebuffs = not helpful, maxBuffs = 1, maxDebuffs = 1,
+        [kind .. "SortMethod"] = mode, [kind .. "SortReverse"] = reverse }
+    local db = MSUF_DB.auras3
+    db.perUnit.target.layoutShared = layout
+    db.customContainers = nil
+    if custom then
+        local item = { enabled = true, auraType = kind:upper(), spellIDs = spells, filters = { enabled = true, onlyMine = false },
+            placed = { max = 1, sortMethod = mode, sortReverse = reverse } }
+        db.customContainers = { perUnit = { target = { items = { item } } } }
+    end
+    local frame = NewFrame(unit, group and { scope = "group", auras = layout } or {}, group and "party")
+    Apply(frame)
+    local lane = assert(frame._msufA3State.lanes[custom and "custom1" or kind])
+    local order = ""
+    for _, data in ipairs(lane.sorted) do order = order .. data.name end
+    assert(order == expected, scope .. " " .. kind .. " " .. mode .. ": " .. order .. " expected " .. expected)
+    assert(lane.visible == 1 and lane[1].auraInstanceID == lane.sorted[1].auraInstanceID)
+    assert(lane.visibleByID[lane[1].auraInstanceID] == 1)
+end
+
+if arg[2] then
+    for _, scope in ipairs({ "target", "party1", "custom1" }) do
+        for _, kind in ipairs({ "buff", "debuff" }) do
+            CheckPlayerFirst(scope, kind, "DEFAULT", "RPBT")
+            CheckPlayerFirst(scope, kind, "NAME_ONLY", "BPRT")
+            CheckPlayerFirst(scope, kind, "EXPIRATION_ONLY", "TRBP")
+            CheckPlayerFirst(scope, kind, "NAME", "PRBT")
+            CheckPlayerFirst(scope, kind, "EXPIRATION", "RPTB")
+            CheckPlayerFirst(scope, kind, "NAME", "TBRP", true)
+        end
+    end
+    print(flavor, "Classic aura behavior: ok")
+    return
 end
 
 -- World -----------------------------------------------------------------------------------
@@ -378,6 +443,7 @@ local targetState = assert(target._msufA3State, "target aura state missing")
 assert(targetState.lanes.buff.visible == 9 and targetState.lanes.debuff.visible == 6,
     "precondition: the target lanes did not render the unit's auras")
 local targetReapplyScans, targetReapplyConfigs = Steps(target, function() Apply(target) end)
+assert(target._msufA3DispelActive == true, "precondition: the friendly target's dispel border did not activate")
 Record("targetReapply", Instructions(function() Apply(target) end), BUDGET.targetReapply)
 RecordNative("targetReapply", function() Apply(target) end)
 
