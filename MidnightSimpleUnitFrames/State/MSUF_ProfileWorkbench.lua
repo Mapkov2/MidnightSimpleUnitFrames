@@ -627,11 +627,24 @@ local function IsPlace(name, change)
     end
     return PLACES[name] or name:find("[%l%d]Point$") or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
 end
+local function IsAuraTextSize(path, provider)
+    if provider then return false end
+    if #path == 4 and Fields.RootModules[path[1]] == "groupframes" then
+        return path[2] == "spellIndicators" and path[3] == "style"
+            or path[2] == "auras" and (path[3] == "buff" or path[3] == "debuff" or path[3] == "externals")
+    end
+    return #path == 8 and path[1] == "auras3" and path[2] == "customContainers" and path[3] == "perUnit"
+        and path[5] == "items" and path[7] == "placed"
+end
 function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do
         local name = tostring(change.path[#change.path])
         local key = kind == "positions" and IsPlace(name, change) and "position" or name:lower()
         local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true)
+                or (name == "stackSize" or name == "cooldownSize") and IsAuraTextSize(change.path, change.provider)
+                or (name == "trackedStackSize" or name == "trackedCooldownSize") and not change.provider
+                    and #change.path == 4 and change.path[2] == "auras" and change.path[3] == "buff"
+                    and Fields.RootModules[change.path[1]] == "groupframes"
                 or Fields.ReviewFontStyle(change.path, change.provider))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
                 or key == "x" or key == "y" or key:find("position", 1, true) or key == "blizzardeditmodesnapshot")

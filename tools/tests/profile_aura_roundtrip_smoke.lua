@@ -22,6 +22,52 @@ local function Configure(w, id)
     target.blacklist = { spells = {}, buffs = { spells = id and { [id] = true } or {} }, debuffs = { spells = {} } }
 end
 local function Export(w) return assert(API(w).MSUF_ExportSelectionToString("all")) end
+do -- Keep fonts distinguishes aura text from icon geometry in the same import.
+    local w = World(source)
+    local bench = w.core.ProfileWorkbench
+    local function Sizes(n, showStacks)
+        local party = DB(w).gf_party
+        local placed = w.core.MSUF_Auras3.MenuModel.CustomContainer("player", 4, true).placed
+        party.spellIndicators = { enabled = true, style = {} }
+        for _, style in ipairs({ party.auras.buff, party.auras.debuff, party.auras.externals,
+            party.spellIndicators.style, placed }) do
+            style.stackSize, style.cooldownSize = n, n + 1
+        end
+        party.auras.buff.size = n + 12
+        party.auras.buff.trackedStackSize, party.auras.buff.trackedCooldownSize = n, n + 1
+        party.auras.buff.trackedSize = n + 8
+        party.auras.buff.trackedShowStacks = showStacks
+    end
+    Sizes(16, false)
+    local text = Export(w)
+    Sizes(10, true)
+    local review = assert(bench.ReviewImport(text))
+    bench.Preserve(review, "fonts", true)
+    local found = 0
+    for _, row in ipairs(review.changes) do
+        local key = row.path[#row.path]
+        if key == "stackSize" or key == "cooldownSize"
+            or key == "trackedStackSize" or key == "trackedCooldownSize" then
+            assert(not row.selected, table.concat(row.path, "."))
+            found = found + 1
+        end
+    end
+    assert(found == 12, "missing aura text size rows: " .. found)
+    assert(bench.CommitReview(review))
+    local party = DB(w).gf_party
+    for _, style in ipairs({ party.auras.buff, party.auras.debuff, party.auras.externals,
+        party.spellIndicators.style, DB(w).auras3.customContainers.perUnit.player.items[4].placed }) do
+        assert(style.stackSize == 10 and style.cooldownSize == 11)
+    end
+    assert(party.auras.buff.size == 28, "Keep fonts blocked icon size")
+    local buff = party.auras.buff
+    assert(buff.trackedStackSize == 10 and buff.trackedCooldownSize == 11, "Keep fonts lost saved tracked sizes")
+    assert(buff.trackedSize == 24 and buff.trackedShowStacks == false, "Keep fonts blocked tracked geometry or false")
+    assert(bench.CommitReview(assert(bench.ReviewImport(text))))
+    assert(DB(w).gf_party.auras.buff.stackSize == 16, "ordinary import lost aura text sizes")
+    buff = DB(w).gf_party.auras.buff
+    assert(buff.trackedStackSize == 16 and buff.trackedCooldownSize == 17, "ordinary import lost tracked text sizes")
+end
 local function ImportJob(w, text, name, legacyRetail)
     local job = assert(w.core.HostAPI.Profiles_BeginImport(text, name, legacyRetail))
     local before = H.Literal(w.env.MSUF_GlobalDB)
