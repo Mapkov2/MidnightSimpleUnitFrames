@@ -522,7 +522,12 @@ function H.PrepareGroupSceneSamples(frame, scene, inputs)
     end
     local indicators = config and config.spellIndicators
     for _, slot in ipairs(indicators and indicators.slots or {}) do
-        SelectSpellSample(slot, slot, inputs)
+        -- Custom corners share these slots but have no editable spell.
+        if slot.specKey == nil then
+            slot.enabled = false
+        else
+            SelectSpellSample(slot, slot, inputs)
+        end
     end
     return config
 end

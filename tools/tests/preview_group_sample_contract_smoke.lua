@@ -271,6 +271,44 @@ if mode == nil then
     box:Refresh("SETTINGS")
     assert(model:IsShown() and box._msuf2LiveShown.name == "OwnName", "live sample not restored")
 end
+if flavor == "Mainline" and mode == nil then
+    local spec = "RestorationDruid"
+    conf.ciEnabled, conf.ciSlotTL = true, "custom"
+    conf.ciCustomTL = { spells = "774", filter = "HELPFUL|PLAYER", mode = "present" }
+    conf.spellIndicators = { enabled = true, spec = spec, specs = { [spec] = {
+        Rejuvenation = { enabled = true, placed = { type = "icon", anchor = "CENTER", x = 0, y = 0, size = 18 } },
+        Regrowth = { enabled = true, placed = { type = "icon", anchor = "CENTER", x = 25, y = 0, size = 18 } },
+    } } }
+    mw.core.MSUF_Auras3.EnsureDB().enabled = true
+    mw.core.GF.InvalidateCompiledSpecs("party")
+    M.GroupPage.SetCurrentSpellAura("party", "Rejuvenation", spec)
+    M.gfPreviewAllSpecSpellIcons = {}
+    box.layerVisibility.si = true
+    local function CheckSpells(all)
+        M.gfPreviewAllSpecSpellIcons.party = all or nil
+        box:Refresh("SETTINGS")
+        local corner, selected, other
+        for _, slot in ipairs(box._msufGFScene.scene.engineConfig.spellIndicators.slots) do
+            if slot.itemKey == "corner:TL" then corner = slot end
+        end
+        assert(corner, "custom corner missing from the compiled preview")
+        for _, handle in ipairs(M.PreviewSelectionBar.PlacedHandles(box)) do
+            local item = handle._cfgSpellItem
+            assert(handle._msufSpellIndicatorPlaced ~= corner, "custom corner became a selectable spell")
+            if item and item.specKey == spec then
+                if item.auraName == "Rejuvenation" then selected = handle end
+                if item.auraName == "Regrowth" then other = handle end
+            end
+        end
+        assert(selected and (other ~= nil) == all, "wrong regular spells in preview Tab order")
+        return selected
+    end
+    CheckSpells(false)
+    local spell = CheckSpells(true)
+    assert(box:NudgeHandleExact(spell._key, 1, 0))
+    assert(conf.spellIndicators.specs[spec].Rejuvenation.placed.x == 1, "spell nudge was not saved")
+    CheckSpells(false)
+end
 if flavor == "Forever" and mode == nil then
     local layers, mock = mw.core.UF.Layers, box._mock
     conf.buffCoverageEnabled = true
@@ -513,5 +551,10 @@ if mw.core.Client.IsClassic and mode == nil then
     selectSpell(a, false, true, false)
     selectSpell(b, false, false, true)
     selectSpell(b, true, true, true)
+    -- Classic spell lanes identify their source by index even without a spec key.
+    b.specKey = nil
+    mw.core.MSUF_Auras3.BumpRuntimeConfig()
+    selectSpell(a, false, true, false)
+    selectSpell(a, true, true, true)
 end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
