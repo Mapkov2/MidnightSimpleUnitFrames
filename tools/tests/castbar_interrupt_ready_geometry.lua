@@ -438,6 +438,51 @@ local function RunClient(flavor, ptr)
     end
 
     if flavor == "Mainline" then
+        local player = assert(Castbars.Frames.Get("player"))
+        local bar = player.statusBar
+        Restricted(false)
+        local id = Begin(player, "empower")
+        local oldWidth, oldHeight = bar:GetSize()
+        local tick = assert(player.empowerTicks[1])
+        assert(player.isEmpower and tick:IsShown() and not player.MSUF_empowerLayoutPending, "missing settled empower")
+        -- The shared widgets store sizes without emitting the native notification.
+        local changed = assert(bar:GetScript("OnSizeChanged"))
+        local function ResizeBar(width, height)
+            bar:SetSize(width, height)
+            changed(bar, width, height)
+        end
+        local function CheckStages()
+            local width, height = bar:GetSize()
+            local sign = bar:GetReverseFill() and -1 or 1
+            local left = 0
+            for i, stageEnd in ipairs(player.empowerStageEnds) do
+                local mark, segment = player.empowerTicks[i], player.empowerSegments[i]
+                local x = width * stageEnd / player.empowerTotalWithGrace
+                assert(math.abs(mark.points[1].x - sign * x) < .001, "stale empower position")
+                assert(mark:GetHeight() == height and mark.MSUF_flash:GetHeight() == height, "stale empower height")
+                assert(segment:IsShown() and math.abs(segment.points[1].x - sign * left) < .001
+                    and math.abs(segment:GetWidth() - (x - left)) < .001, "stale empower colour")
+                left = x
+            end
+            local hold = player.empowerSegments[#player.empowerStageEnds + 1]
+            assert(hold:IsShown() and math.abs(hold.points[1].x - sign * left) < .001
+                and math.abs(hold:GetWidth() - (width - left)) < .001 and hold.colorTexture[4] == .10, "bad empower hold")
+            assert(not player.MSUF_empowerLayoutPending, "settled layout kept updating")
+        end
+        CheckStages()
+        local _, clears = Writes(tick)
+        ResizeBar(oldWidth + 40, oldHeight)
+        ResizeBar(oldWidth + 40, oldHeight + 8)
+        world:Advance(.1)
+        CheckStages()
+        world:Advance(.1)
+        assert(select(2, Writes(tick)) == clears + 1, "resize burst must lay out once")
+        Finish(player, "empower", id)
+        ResizeBar(oldWidth, oldHeight)
+        assert(not player.MSUF_empowerLayoutPending, "inactive resize requested work")
+    end
+
+    if flavor == "Mainline" then
         local frame = Castbars.Frames.Get("target")
         Apply({ kickReadyTimeMarker = true, kickReadyTimeSegment = true })
         Restricted(false)

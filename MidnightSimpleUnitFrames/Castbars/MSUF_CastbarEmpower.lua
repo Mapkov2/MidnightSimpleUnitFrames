@@ -195,11 +195,8 @@ local function AnimateTickFlash(tick, flash)
     tick.MSUF_flashGroup = group
 end
 local function CreateTickBuilder(AnimateFlash)
-return function(frame, count)
-    if not frame or not frame.statusBar then return end
-
+return function(frame, count, barHeight)
     frame.empowerTicks = frame.empowerTicks or {}
-    local barHeight = frame.statusBar:GetHeight() or 18
 
     for index = 1, count do
         local tick = frame.empowerTicks[index]
@@ -289,10 +286,7 @@ local function IsEmpowerColorStagesEnabled()
     return cachedColorStages
 end
 
-local function LayoutEmpowerStageSegments(frame)
-    if not frame or not frame.isEmpower or not frame.statusBar then return end
-    if not frame.empowerStageEnds or not frame.empowerTotalWithGrace then return end
-
+local function LayoutEmpowerStageSegments(frame, barWidth, barHeight, reverseFill)
     if not IsEmpowerColorStagesEnabled() then
         if frame.empowerSegments then
             for index = 1, #frame.empowerSegments do
@@ -303,16 +297,8 @@ local function LayoutEmpowerStageSegments(frame)
         return
     end
 
-    local barWidth = frame.statusBar:GetWidth() or 0
-    if barWidth <= 1 then
-        frame.MSUF_empowerLayoutPending = true
-        return
-    end
-
     local total = frame.empowerTotalWithGrace
     local stageEnds = frame.empowerStageEnds
-    local barHeight = frame.statusBar:GetHeight() or 18
-    local reverseFill = (frame.statusBar.GetReverseFill and frame.statusBar:GetReverseFill()) or false
 
     local segmentCount = #stageEnds
     local lastStageEnd = stageEnds[#stageEnds] or 0
@@ -323,9 +309,11 @@ local function LayoutEmpowerStageSegments(frame)
 
     EnsureEmpowerStageSegments(frame, segmentCount)
 
-    local function LayoutSegment(index, startTime, endTime, color)
-        if not total or total <= 0 then return end
-
+    if total <= 0 then return end
+    local startTime = 0
+    for index = 1, segmentCount do
+        local hold = hasHoldSegment and index == segmentCount
+        local endTime = hold and total or stageEnds[index] or startTime
         local segment = frame.empowerSegments[index]
         if not segment then return end
 
@@ -343,12 +331,12 @@ local function LayoutEmpowerStageSegments(frame)
         local width = right - left
         if width < 0 then width = 0 end
 
-        local red, green, blue, alpha = 1, 1, 1, 0.18
-        if color then
-            red, green, blue, alpha = color[1], color[2], color[3], color[4]
+        if hold then
+            segment:SetColorTexture(1, 1, 1, 0.10)
+        else
+            local color = STAGE_SEGMENT_COLORS[index] or STAGE_SEGMENT_COLORS[#STAGE_SEGMENT_COLORS]
+            segment:SetColorTexture(color[1], color[2], color[3], color[4])
         end
-
-        segment:SetColorTexture(red, green, blue, alpha)
         segment:SetHeight(barHeight)
         segment:ClearAllPoints()
         if reverseFill then
@@ -359,21 +347,8 @@ local function LayoutEmpowerStageSegments(frame)
             segment:SetPoint("BOTTOMLEFT", frame.statusBar, "BOTTOMLEFT", left, 0)
         end
         segment:SetWidth(width)
+        startTime = endTime
     end
-
-    local previousEnd = 0
-    for index = 1, #stageEnds do
-        local stageEnd = stageEnds[index] or previousEnd
-        local color = STAGE_SEGMENT_COLORS[index] or STAGE_SEGMENT_COLORS[#STAGE_SEGMENT_COLORS]
-        LayoutSegment(index, previousEnd, stageEnd, color)
-        previousEnd = stageEnd
-    end
-
-    if hasHoldSegment then
-        LayoutSegment(#stageEnds + 1, previousEnd, total, { 1, 1, 1, 0.10 })
-    end
-
-    frame.MSUF_empowerLayoutPending = false
 end
 
 --- The reset of one tick's blink, built once per tick: a blink must not build
@@ -444,8 +419,8 @@ local function LayoutEmpowerTicks(frame)
     if not frame or not frame.isEmpower or not frame.statusBar then return end
     if not frame.empowerStageEnds or not frame.empowerTotalWithGrace then return end
 
-    local barWidth = frame.statusBar:GetWidth() or 0
-    if barWidth <= 1 then
+    local barWidth, barHeight = frame.statusBar:GetSize()
+    if issecretvalue(barWidth) or issecretvalue(barHeight) or not barWidth or barWidth <= 1 then
         frame.MSUF_empowerLayoutPending = true
         return
     end
@@ -454,8 +429,9 @@ local function LayoutEmpowerTicks(frame)
     local stageEnds = frame.empowerStageEnds
     local reverseFill = (frame.statusBar.GetReverseFill and frame.statusBar:GetReverseFill()) or false
 
-    LayoutEmpowerStageSegments(frame)
-    EnsureEmpowerTicks(frame, #stageEnds)
+    barHeight = barHeight or 18
+    LayoutEmpowerStageSegments(frame, barWidth, barHeight, reverseFill)
+    EnsureEmpowerTicks(frame, #stageEnds, barHeight)
 
     for index = 1, #stageEnds do
         local ratio = stageEnds[index] / total
@@ -475,7 +451,6 @@ local function LayoutEmpowerTicks(frame)
             glow:ClearAllPoints()
             glow:SetPoint("CENTER", tick, "CENTER", 0, 0)
             glow:SetWidth(TICK_GLOW_WIDTH)
-            glow:SetHeight(frame.statusBar:GetHeight() or 18)
         end
 
         local flash = tick.MSUF_flash
@@ -485,7 +460,6 @@ local function LayoutEmpowerTicks(frame)
             local flashWidth = TICK_BLINK_WIDTH * 3
             if flashWidth < 10 then flashWidth = 10 end
             flash:SetWidth(flashWidth)
-            flash:SetHeight(frame.statusBar:GetHeight() or 18)
         end
     end
 
@@ -605,9 +579,8 @@ local function PlayerCastbarEmpowerStart(frame, castState, isUpdate)
     if not frame.MSUF_empowerSizeHooked and frame.statusBar and frame.statusBar.HookScript then
         frame.MSUF_empowerSizeHooked = true
         frame.statusBar:HookScript("OnSizeChanged", function()
-            if frame.isEmpower and frame.MSUF_empowerLayoutPending then
-                LayoutEmpowerTicks(frame)
-            end
+            -- Coalesce size changes until the active empower's next manager update.
+            if frame.isEmpower then frame.MSUF_empowerLayoutPending = true end
         end)
     end
 
