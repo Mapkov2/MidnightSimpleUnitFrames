@@ -486,6 +486,46 @@ local function CheckCooldownTracking()
     assert(not tracked(b) and not tracked(d))
 end
 
+local function CheckWeaponRoutes()
+    local db = MSUF_DB.auras3
+    local layout = { showDebuffs = true }
+    db.perUnit.player = { layout = {}, filters = {}, layoutShared = layout }
+    local frame = NewFrame("player", {})
+    local debuff = Aura(false)
+    world.player = { debuff }
+    InvalidateSlots()
+    local function Check(shown, max, combat, expectWeapon)
+        layout.showBuffs, layout.maxBuffs = shown, max
+        namespace.MSUF_Auras3.InvalidateUnitRuntimeConfig("player")
+        Apply(frame)
+        local events = {}
+        for _, name in ipairs(registered.GetUnitlessEvents(frame)) do events[name] = true end
+        assert(layout.maxBuffs == max)
+        assert((events.WEAPON_SLOT_CHANGED == true) == expectWeapon, "weapon slot route at max " .. max)
+        assert((events.WEAPON_ENCHANT_CHANGED == true) == expectWeapon, "weapon enchant route at max " .. max)
+        assert((events.PLAYER_REGEN_DISABLED == true) == combat)
+        assert((events.PLAYER_REGEN_ENABLED == true) == combat)
+        Update(frame, "UNIT_AURA", { isFullUpdate = true })
+        assert(frame._msufA3State.lanes.debuff.visibleByID[debuff.auraInstanceID] == 1)
+    end
+    db.shared.showWeaponEnchants = false
+    Check(true, 1, false, false)
+    db.shared.showWeaponEnchants = true
+    for _, combat in ipairs({ false, true }) do
+        if combat then
+            local item = { enabled = true, auraType = "BUFF", spellIDs = { 17 }, filters = { raidInCombat = true } }
+            db.customContainers = { perUnit = { player = { items = { item } } } }
+        end
+        Check(true, 1, combat, true)
+        Check(false, 1, combat, false)
+        Check(true, 0, combat, false)
+        Check(true, 0.25, combat, false)
+        Check(true, 0.5, combat, true)
+        Check(true, 1, combat, true)
+        assert(db.shared.showWeaponEnchants)
+    end
+end
+
 local function CheckBarOnlyPreview()
     manifest.LoadSelected(root, flavor, namespace, {
         "Locales/MSUF_Localization.lua",
@@ -555,6 +595,7 @@ if arg[2] then
     end
     CheckBarOnly()
     CheckCooldownTracking()
+    CheckWeaponRoutes()
     CheckBarOnlyPreview()
     print(flavor, "Classic aura behavior: ok")
     return

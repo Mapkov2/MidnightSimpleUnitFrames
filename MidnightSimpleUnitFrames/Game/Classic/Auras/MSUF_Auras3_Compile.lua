@@ -1292,14 +1292,15 @@ local function CompileLane(runtimeUnit, shared, layout, sharedLayout, blacklist,
         or onlyMine == true or ownHighlight == true or (visualNeedsPlayer == true and visualDirect ~= true)
         or SORT_READS_OWNERSHIP[sortOrder] == true
 
+    local capacity = renderEnabled and Round(maxCount) or 0
     local lane = {
         kind = kind,
         unit = runtimeUnit,
         enabled = enabled == true,
         renderEnabled = renderEnabled == true,
         harmful = spec.harmful == true,
-        max = renderEnabled and Round(maxCount) or 0,
-        weaponEnchants = kind == "buff" and runtimeUnit == "player"
+        max = capacity,
+        weaponEnchants = kind == "buff" and runtimeUnit == "player" and capacity > 0
             and ReadBool(shared, layout, "showWeaponEnchants", false),
         cappedFilterScan = cappedFilterScan == true,
         ownHighlight = ownHighlight == true,
