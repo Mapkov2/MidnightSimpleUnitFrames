@@ -133,7 +133,7 @@ local SHAPED_PORTRAIT_BORDER = {
   DIAMOND = true,
   SHIELD = true,
 }
---- Beveled ring art, one file per portrait shape. The art is greyscale so the
+--- Beveled ring art for the default light. The art is greyscale so the
 --- configured border colour tints it: white reads as steel, a warm colour gives
 --- the classic gold look, and Class/Reaction colour keep working unchanged.
 local PORTRAIT_RING_ART = Visuals.PORTRAIT_RING_ART or {
@@ -142,6 +142,12 @@ local PORTRAIT_RING_ART = Visuals.PORTRAIT_RING_ART or {
   ROUNDED = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_rounded.tga",
   DIAMOND = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_diamond.tga",
   SHIELD = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_shield.png",
+}
+-- The asymmetric shield opening must stay upright as the light moves.
+local SHIELD_RING_LIGHT = {
+  RIGHT = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_shield_right.tga",
+  DOWN = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_shield_down.tga",
+  LEFT = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_shield_left.tga",
 }
 --- Pre-baked 90 degree rotations for the 8-argument SetTexCoord form
 --- (ULx,ULy, LLx,LLy, URx,URy, LRx,LRy). The art is lit from the top, so these
@@ -1483,15 +1489,20 @@ local function LayoutPortraitArtBorder(holder, p, shape, thick, direction, r, g,
   if not art then
     return false
   end
-  local texture = PORTRAIT_RING_ART[shape] or PORTRAIT_RING_ART.SQUARE
   local inflateX, inflateY = PortraitRingInflation(holder, p, thick)
   local key = shape .. "|" .. inflateX .. "|" .. inflateY .. "|" .. direction
   if holder._msufArtKey ~= key then
     art:ClearAllPoints()
     art:SetPoint("TOPLEFT", holder, "TOPLEFT", -inflateX, inflateY)
     art:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", inflateX, -inflateY)
+    local texture = PORTRAIT_RING_ART[shape] or PORTRAIT_RING_ART.SQUARE
+    local rotation = PORTRAIT_RING_ROTATION.UP
+    if shape == "SHIELD" then
+      texture = SHIELD_RING_LIGHT[direction] or texture
+    else
+      rotation = PORTRAIT_RING_ROTATION[direction] or rotation
+    end
     SetTextureCached(art, texture)
-    local rotation = PORTRAIT_RING_ROTATION[direction] or PORTRAIT_RING_ROTATION.UP
     art:SetTexCoord(rotation[1], rotation[2], rotation[3], rotation[4],
       rotation[5], rotation[6], rotation[7], rotation[8])
     -- SetTextureCached tracks the 4-argument coords; the 8-argument rotation
