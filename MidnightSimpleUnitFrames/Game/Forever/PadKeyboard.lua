@@ -107,18 +107,24 @@ local function Cursor(edit, text)
     return max(0, min(#text, cursor))
 end
 
--- The typed text with a cursor mark, its last 48 bytes when long.
+-- Keep both edges of the preview on UTF-8 boundaries.
 local function PaintLine()
     local edit = Keyboard.target
     if not (line and edit) then return end
     local text = edit:GetText() or ""
     local cursor = Cursor(edit, text)
-    local shown = text:sub(1, cursor):gsub("|", "||") .. "|cff38c7f0_|r" .. text:sub(cursor + 1):gsub("|", "||")
+    local shown
     if #text > 48 then
         local start = max(1, cursor - 40)
         while start > 1 and Continuation(text, start) do start = start - 1 end
+        local finish = cursor + 8
+        if finish < #text then
+            while finish > cursor and Continuation(text, finish + 1) do finish = finish - 1 end
+        end
         shown = "..." .. text:sub(start, cursor):gsub("|", "||") .. "|cff38c7f0_|r"
-            .. text:sub(cursor + 1, cursor + 8):gsub("|", "||")
+            .. text:sub(cursor + 1, finish):gsub("|", "||")
+    else
+        shown = text:sub(1, cursor):gsub("|", "||") .. "|cff38c7f0_|r" .. text:sub(cursor + 1):gsub("|", "||")
     end
     line:SetText(shown)
 end

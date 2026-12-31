@@ -77,4 +77,36 @@ local ids, count = Found()
 assert(count == 5 and select(2, ids:gsub(" menu2%.uf_%*%.auras%.", "")) == 5, "an area's word found" .. ids)
 Rebuild("deDE", AREA .. "\n" .. ID, " " .. WORD .. " |\n " .. WORD .. " |")
 assert(Found():find(" " .. ID .. " ", 1, true) == 1, "an area's word hides the setting that carries it:" .. Found())
+-- Forever's search keyboard must clip the preview between UTF-8 characters.
+if flavor == "Forever" then
+    local keyboard = mw.core.PadNavigation.Keyboard
+    local edit = assert(M.nav.searchBox)
+    -- The shared menu fixture's cursor methods are no-ops. Use its numeric storage on this field.
+    edit.SetCursorPosition, edit.GetCursorPosition = edit.SetValue, edit.GetValue
+    local ya = string.char(209, 143)
+    local source = string.rep("a", 41) .. "ab" .. ya:rep(5)
+    edit:SetText(source)
+    edit:SetCursorPosition(41)
+    keyboard.Open(edit)
+    local function Upvalue(fn, key)
+        for i = 1, 60 do
+            local name, value = debug.getupvalue(fn, i)
+            if name == key then return value end
+            if not name then break end
+        end
+        error("missing keyboard " .. key)
+    end
+    local line = Upvalue(Upvalue(keyboard.Open, "PaintLine"), "line")
+    local function CheckPreview(cursor, suffix)
+        assert(edit:GetText() == source and edit:GetCursorPosition() == cursor, "keyboard changed the field or cursor")
+        assert(line:GetText():match("|r(.*)$") == suffix, "wrong UTF-8 keyboard preview at byte " .. cursor)
+    end
+    CheckPreview(41, "ab" .. ya:rep(3))
+    keyboard.Press("right")
+    CheckPreview(42, "b" .. ya:rep(3))
+    keyboard.Press("right")
+    CheckPreview(43, ya:rep(4))
+    keyboard.Close()
+end
+
 print("search_locale_words_slot_smoke " .. flavor .. ": every language keeps its own words, areas give way to settings")
