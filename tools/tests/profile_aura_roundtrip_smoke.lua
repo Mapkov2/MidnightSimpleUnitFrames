@@ -306,6 +306,7 @@ blacklist.buffs.spells[1459] = true
 blacklist.buffs.rankFamilySpellIDs = true
 blacklist.debuffs.spells = { [1459] = true, ["1459"] = true }
 blacklist.debuffs.rankFamilySpellIDs = { [1459] = true, ["1459"] = true }
+DB(sender).gf_party.auras.debuff.blacklist = { spells = { [" 774 "] = true } }
 for lane, id in pairs({ buff = "1459", debuff = "__NoLongerKnown__" }) do
     DB(sender).gf_raid.auras[lane].blacklist = { spells = { [id] = true }, rankFamilySpellIDs = true }
     DB(sender).gf_mythicraid.auras[lane].blacklist = { spells = { [id] = true }, rankFamilySpellIDs = { [id] = true } }
@@ -335,6 +336,34 @@ for _, target in ipairs(clients) do
         assert(List(same)[sourceSpell] == true and DB(same)[key] == nil)
 
         local model = same.core.MSUF_Auras3.MenuModel
+        do
+            -- Remove the value emitted by the editor, not the original spelling in the profile.
+            local saved = DB(same).gf_party.auras.debuff.blacklist.spells
+            local rows = model.GroupBlacklistEntries("party", "debuff")
+            assert(saved[" 774 "] and #rows == 1 and rows[1].value == "774")
+            assert(model.RemoveGroupBlacklistSpell("party", "debuff", rows[1].value), "cannot remove padded group spell")
+            assert(not next(saved) and model.GroupBlacklistCount("party", "debuff") == 0)
+            saved[" __NoLongerKnown__ "], saved.__NoLongerKnown__ = true, false
+            rows = model.GroupBlacklistEntries("party", "debuff")
+            assert(#rows == 1 and rows[1].value == " __NoLongerKnown__ ")
+            assert(model.RemoveGroupBlacklistSpell("party", "debuff", rows[1].value))
+            assert(saved[" __NoLongerKnown__ "] == nil and saved.__NoLongerKnown__ == false)
+
+            local raid = DB(same).gf_raid.auras.buff.blacklist.spells
+            local mythic = DB(same).gf_mythicraid.auras.buff.blacklist.spells
+            raid[17], raid[" 17 "], raid["#17"] = true, true, false
+            mythic[" 17 "], mythic["17"] = true, false
+            local revision = same.core.GF.GetCompiledSpecRevision
+            local r, m = revision("raid"), revision("mythicraid")
+            assert(model.GroupBlacklistCount("raid", "buff") == 2)
+            assert(model.RemoveGroupBlacklistSpell("raid", "buff", "17"))
+            assert(raid[17] == nil and raid[" 17 "] == nil and raid["#17"] == false and raid["1459"])
+            assert(mythic[" 17 "] == nil and mythic["17"] == false and mythic["1459"])
+            assert(revision("raid") ~= r and revision("mythicraid") ~= m)
+            r, m = revision("raid"), revision("mythicraid")
+            assert(not model.RemoveGroupBlacklistSpell("raid", "buff", "17"))
+            assert(revision("raid") == r and revision("mythicraid") == m)
+        end
         -- A manual re-add must not inherit the imported preset's rank matching.
         local party = DB(same).gf_party.auras.buff.blacklist
         local family = party.rankFamilySpellIDs

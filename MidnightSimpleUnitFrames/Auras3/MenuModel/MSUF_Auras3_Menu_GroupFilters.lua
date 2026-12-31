@@ -399,7 +399,7 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
     end
 
     function Model.RemoveGroupBlacklistSpell(scope, groupKey, value)
-        local raw = tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local raw = tostring(value or "")
         local spellID = SpellIDFromInput(raw)
         scope = NormalizeGroupScope(scope)
         groupKey = NormalizeKind(groupKey)
@@ -412,14 +412,14 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
             if type(spells) ~= "table" then return end
             local removed = false
             if spellID then
-                for key in pairs(spells) do
-                    if GroupBlacklistSpellID(key) == spellID then
+                -- Match the menu row, which can also represent a spell name or a padded ID.
+                for key, enabled in pairs(spells) do
+                    if enabled == true and SpellIDFromInput(key) == spellID then
                         spells[key] = nil
                         removed = true
                     end
                 end
-            end
-            if raw ~= "" and spells[raw] ~= nil then
+            elseif raw ~= "" and spells[raw] == true then
                 spells[raw] = nil
                 removed = true
             end
