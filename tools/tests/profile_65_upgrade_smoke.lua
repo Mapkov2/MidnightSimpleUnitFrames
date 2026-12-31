@@ -225,4 +225,25 @@ if flavor == "Forever" then
         and fresh.env.MSUF_GlobalDB.profiles.Created.bars.manaGainPulse == true,
         "new Forever factory profile lost its current mana defaults")
 end
+-- Only a saved bars switch can override the older general border setting.
+local function CheckOutline(kind, legacy, bars, expected)
+    local payload = { general = { useBarBorder = legacy, barBorderStyle = "THICK" }, bars = bars }
+    local text = H.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = kind, payload = payload })
+    assert(fresh.core.PublicGlobals.MSUF_ImportFromString(text))
+    local db = fresh.env.MSUF_DB
+    local border = fresh.core.UF.Config.CompileSpec("player", {}, false, db).border
+    assert(db.bars.barOutlineThickness == expected and border.thickness == expected,
+        kind .. " migrated border width to " .. tostring(db.bars.barOutlineThickness) .. " instead of " .. expected)
+    assert(border.enabled == (expected > 0))
+end
+assert(fresh.env.MSUF_DB.bars.barOutlineThickness == 1)
+CheckOutline("all", false, {}, 0)
+assert(fresh.env.MSUF_DB.bars.showBarBorder == true, "the width slider must be able to restore the outline")
+CheckOutline("all", false, { showBarBorder = true }, 3)
+CheckOutline("unitframe", false, { barOutlineThickness = 5 }, 5)
+CheckOutline("unitframe", false, nil, 5)
+CheckOutline("unitframe", false, { powerBarHeight = 6 }, 0)
+CheckOutline("all", true, { showBarBorder = false }, 0)
+CheckOutline("all", true, { barOutlineThickness = 0 }, 0)
+assert(#C.Errors(fresh) == 0)
 print("PASS profile_65_upgrade_smoke " .. flavor .. ": 9 historical states, active/inactive, import, restore, switch, reload and fresh defaults")

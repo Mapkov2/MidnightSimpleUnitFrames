@@ -319,6 +319,7 @@ local function MSUF_Defaults_Stage_SeedBarsTableDefaults(profileDB)
     if profileDB.bars == nil then
         profileDB.bars = {}
     end
+    local savedShowBarBorder = profileDB.bars.showBarBorder
     MSUF.DefaultsSchema.Fill(profileDB.bars, MSUF.DefaultsSchema.Values.BarsShowTargetPowerBar)
     if profileDB.bars.classPowerSmoothFill == nil then
         profileDB.bars.classPowerSmoothFill = profileDB.bars.smoothPowerBar == true
@@ -357,14 +358,10 @@ local function MSUF_Defaults_Stage_SeedBarsTableDefaults(profileDB)
         --- New slider-based bar outline. Backwards compatible default:
         --- - If legacy border is off -> 0
         --- - Else map legacy style to a sensible thickness
-        local enabled = true
-        if profileDB.general and profileDB.general.useBarBorder == false then
-            enabled = false
+        if savedShowBarBorder == nil and profileDB.general then
+            savedShowBarBorder = profileDB.general.useBarBorder
         end
-        if profileDB.bars.showBarBorder ~= nil then
-            enabled = (profileDB.bars.showBarBorder ~= false)
-        end
-        if not enabled then
+        if savedShowBarBorder == false then
             profileDB.bars.barOutlineThickness = 0
         else
             local style = (profileDB.general and profileDB.general.barBorderStyle) or "THIN"
