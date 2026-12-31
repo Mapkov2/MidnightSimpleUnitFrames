@@ -163,8 +163,11 @@ local function MSUF_Defaults_Stage_SeedFontDefaults(profileDB, g)
         "gf_party", "gf_raid", "gf_mythicraid",
     }) do
         local scope = profileDB[key]
-        if type(scope) == "table" and scope.fontSlug == true then
-            scope.fontMonochrome = false
+        if type(scope) == "table" and scope.fontSlug == true and MSUF.StateHelpers.LegacyFontKeyActive(scope, "fontSlug") then
+            if scope.fontMonochrome ~= nil or scope.fontOverride ~= nil
+                or type(scope.fontStyle) ~= "table" or scope.fontStyle.fontSlug == nil then
+                scope.fontMonochrome = false
+            end
             if scope.boldText == true then scope.boldText = false end
             if scope.fontOutline == "THICKOUTLINE" then scope.fontOutline = "OUTLINE" end
         end

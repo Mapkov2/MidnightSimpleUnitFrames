@@ -167,12 +167,36 @@ for _, kind in ipairs({ "party", "raid" }) do
   local count, all = Count(kind, function(frame) return OutlineSize(frame) == 6 end)
   Check(count == all, ("Bar outline thickness 6 shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
 end
-db.general.fontMonochrome = true
-Apply.RequestFonts("test", "shared")
-Settle()
-for _, kind in ipairs({ "party", "raid" }) do
-  local count, all = Count(kind, Monochrome)
-  Check(count == all, ("The monochrome font shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
+do
+  local refresh, calls = GF.RefreshFonts, {}
+  GF.RefreshFonts = function(kind, ...)
+    calls[#calls + 1] = kind or "all"
+    return refresh(kind, ...)
+  end
+  local function Fonts(scope, expected, second)
+    calls = {}
+    Apply.RequestFonts("test", scope)
+    if second then Apply.RequestFonts("test", second) end
+    Apply.Flush()
+    assert(table.concat(calls, ",") == expected, scope .. " refreshed groups: " .. table.concat(calls, ","))
+  end
+  db.general.fontMonochrome = true
+  Fonts("shared", "all")
+  local epoch = h.env.MSUF_FontApplyEpoch
+  Settle()
+  assert(h.env.MSUF_FontApplyEpoch > epoch and table.concat(calls, ",") == "all,all", "missing or repeated font probe")
+  for _, kind in ipairs({ "party", "raid" }) do
+    local count, all = Count(kind, Monochrome)
+    Check(count == all, ("The monochrome font shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
+  end
+  Fonts("gf_party", "party")
+  Fonts("gf_priority", "priority")
+  Fonts("gf_raid", "raid,mythicraid")
+  Fonts("gf_mythicraid", "mythicraid")
+  Fonts("target", "")
+  Fonts("gf_party", "all", "gf_raid")
+  GF.RefreshFonts = refresh
+  Settle()
 end
 
 -- The samples are made-up members: what happens to the player behind them leaves them as they are.

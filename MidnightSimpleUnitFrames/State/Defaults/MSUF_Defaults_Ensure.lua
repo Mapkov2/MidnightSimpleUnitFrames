@@ -293,8 +293,7 @@ MSUF.ProfileMigrations = (function()
         for _, key in ipairs(groups) do
             local scope = profile[key]
             if type(scope) == "table" then
-                if scope.fontOverride == nil and not StateHelpers.HasNameShorteningFontOwnership(scope)
-                    and StateHelpers.HasScopedFontOverrideValue(scope, StateHelpers.ProfileIOSpec) then
+                if scope.fontOverride == nil and StateHelpers.HasLegacyFontOverrideValue(scope, true) then
                     scope.fontOverride = true
                 end
                 if scope.fontOverride == true and not StateHelpers.HasScopedFontOverrideValue(scope, MSUF_DEFAULTS_SPEC) then

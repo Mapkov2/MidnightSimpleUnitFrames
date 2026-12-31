@@ -696,6 +696,8 @@ local function ResolveNameColorFlags(general, conf)
   return classColor, npcColor, npcClassColor
 end
 
+Config.ResolveNameColorFlags = ResolveNameColorFlags
+
 local function ResolveHealthTextColorMode(general, conf)
   local value = general and general.colorHealthTextByHealth
   if conf and FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then

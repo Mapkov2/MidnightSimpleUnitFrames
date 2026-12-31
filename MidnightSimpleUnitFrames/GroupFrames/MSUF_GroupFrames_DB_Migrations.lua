@@ -183,9 +183,17 @@ end
 ---
 --- DB init
 ---
-local function applyDefaults(dst, src)
+local function CustomCut(format)
+    return format == "CUT" or format == "ABBREV_CUT"
+end
+
+local function applyDefaults(dst, src, general)
+    -- A saved or inherited cut reads missing details from All frames.
+    -- Writing 0 or false here would turn inheritance into a local choice.
+    local cut = CustomCut(dst.nameFormat) or type(general) == "table" and CustomCut(general.nameFormat)
+        and (dst.nameFormat == nil or not MSUF.UF.FontKeyOwned(dst, "nameFormat"))
     for k, v in pairs(src) do
-        if dst[k] == nil then
+        if dst[k] == nil and not (cut and (k == "nameMaxChars" or k == "nameNoEllipsis")) then
             dst[k] = v
         end
     end
@@ -871,7 +879,7 @@ local DB_REPAIR_STEPS = {
     --- Party is the only scope that owns portrait config.
     { name = "portraitSizeMode", run = MigratePortraitSizeMode, scopes = PARTY_ONLY },
     { name = "defaults", scopes = ALL_SCOPES,
-      run = function(conf, scope) applyDefaults(conf, scope.defaults) end },
+      run = function(conf, scope, db) applyDefaults(conf, scope.defaults, db.general) end },
     { name = "gridCenterPosition",
       run = function(conf, scope) GF.MigrateGroupPositionToGridCenter(conf, scope.kind) end },
     --- Migrate flat aura keys to nested tables

@@ -98,6 +98,69 @@ if not arg[3] then
     assert(H.Literal(ledger.UnitOwners) == H.Literal(owners), "unit owner aliases changed")
     local slots = ledger.ArenaSlots
     for i = 4, slots do wide[#wide + 1] = "arena" .. i end
+    local helpers = world.core.StateHelpers
+    local function FontSwitch(scope, expected, group)
+        local profile = { [group and "gf_party" or "target"] = scope }
+        helpers.NormalizeProfileTextAliases(profile, "profileio")
+        if group then world.core.ProfileMigrations.CompleteImportedGroupFontOwnership(profile) end
+        assert(scope.fontOverride == expected, "wrong font scope " .. H.Literal(scope))
+        local first = H.Literal(scope)
+        assert(not helpers.NormalizeProfileTextAliases(profile, "profileio"))
+        if group then world.core.ProfileMigrations.CompleteImportedGroupFontOwnership(profile) end
+        assert(H.Literal(scope) == first, "font scope changed on replay")
+    end
+    for _, group in ipairs({ false, true }) do
+        FontSwitch({ nameFormat = "FULL" }, nil, group)
+        FontSwitch({ textBackdrop = false }, true, group)
+        FontSwitch({ nameColorMode = "DEFAULT", useGlobalFontColor = true }, nil, group)
+        FontSwitch({ useGlobalFontColor = false }, true, group)
+        FontSwitch({ nameColorMode = "CUSTOM" }, true, group)
+        FontSwitch({ fontOverride = false, textBackdrop = false }, false, group)
+        FontSwitch({ fontOverride = true, textBackdrop = false, fontStyle = { textBackdrop = true } }, true, group)
+        for _, owner in ipairs({ false, true }) do
+            FontSwitch({ textBackdrop = false, fontStyle = { textBackdrop = owner } }, nil, group)
+            FontSwitch({ fontTextAlpha = .7, fontStyle = { fontTextAlpha = owner } }, nil, group)
+            FontSwitch({ fontTextAlpha = .7, textBackdrop = false, fontStyle = { fontTextAlpha = owner } }, true, group)
+            FontSwitch({ useGlobalFontColor = false, fontStyle = { useGlobalFontColor = owner } }, nil, group)
+            FontSwitch({ nameColorMode = "CUSTOM", fontStyle = { nameColorMode = owner } }, nil, group)
+        end
+    end
+    FontSwitch({ nameFormat = "FULL", nameMaxChars = 0, nameNoEllipsis = false }, nil, true)
+    FontSwitch({ nameFormat = "CUT", nameMaxChars = 9, nameNoEllipsis = false, fontStyle = { nameFormat = true } }, nil, true)
+    FontSwitch({ useGlobalFontColor = false, fontR = .2, fontG = .4, fontB = .6, fontStyle = { useGlobalFontColor = true } }, nil, true)
+    FontSwitch({ nameMaxChars = 12 }, true, true)
+    FontSwitch({ nameMaxChars = 12, textBackdrop = false, fontStyle = { textBackdrop = true } }, true, true)
+    FontSwitch({ nameMaxChars = 0, nameNoEllipsis = false, fontStyle = { textBackdrop = true } }, nil, true)
+    FontSwitch({ nameMaxChars = 12, fontStyle = { nameMaxChars = true } }, nil, true)
+    FontSwitch({ shortenNameMaxChars = 12 }, nil, false)
+    for _, master in ipairs({ false, true }) do
+        for _, owner in ipairs({ false, true }) do
+            local mask = { nameShortenEnabled = owner, nameMaxChars = owner, nameNoEllipsis = owner,
+                nameClipSide = owner, shortenNameClipSide = not owner }
+            local unit = { fontOverride = master, fontStyle = mask, nameShortenEnabled = true, nameMaxChars = 9,
+                nameNoEllipsis = false, nameClipSide = "RIGHT" }
+            FontSwitch(unit, master, false)
+            assert(mask.shortenNames == owner and mask.shortenNameMaxChars == owner and mask.shortenNameShowDots == owner
+                and mask.shortenNameClipSide == not owner and unit.shortenNameShowDots == true, "unit alias ownership")
+            local group = { fontOverride = master, fontStyle = { shortenNameMaxChars = owner, shortenNameShowDots = owner },
+                shortenNameMaxChars = 9, shortenNameShowDots = true }
+            FontSwitch(group, master, true)
+            if owner then
+                assert(group.fontStyle.nameMaxChars and group.fontStyle.nameNoEllipsis
+                    and group.nameMaxChars == 9 and group.nameNoEllipsis == false, "active group alias ownership")
+            else
+                assert(group.nameMaxChars == nil and group.nameNoEllipsis == nil
+                    and group.shortenNameMaxChars == 9 and group.shortenNameShowDots == true
+                    and group.fontStyle.shortenNameMaxChars == false and group.fontStyle.shortenNameShowDots == false,
+                    "an inherited group alias filled active fields")
+            end
+        end
+    end
+    local function ActiveFormat(mode, own)
+        local scope = { fontOverride = true, nameFormat = mode, fontStyle = { nameFormat = own } }
+        return helpers.HasScopedFontOverrideValue(scope, helpers.DefaultsSpec)
+    end
+    assert(ActiveFormat("ABBREV_SHORT", true) and not ActiveFormat("INVALID") and not ActiveFormat("FULL", false))
     Contexts(world, world.env.MSUF_DB, "factory")
     local adversarial = {}
     for _, key in ipairs(wide) do

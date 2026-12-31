@@ -11,6 +11,213 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- An older profile can own the name format without any length or shadow fields.
+if flavor == "Mainline" then
+    local w = World()
+    local api, config, db = w.core.PublicGlobals, w.core.UF.Config, w.env.MSUF_DB
+    db.general.nameFormat, db.general.shortenNameMaxChars = "CUT", 11
+    db.target = { width = 253, fontOverride = true, nameFormat = "FULL" }
+    db.focus = { width = 253, fontOverride = true, nameFormat = "ABBREV" }
+    db.pet = { width = 253, fontOverride = false, nameFormat = "FULL" }
+    db.targettarget = { width = 253, fontOverride = true, nameFormat = "FULL", fontStyle = { nameFormat = false } }
+    db.gf_party = { fontOverride = true, nameFormat = "ABBREV" }
+    db.gf_raid = { nameFormat = "FULL", nameMaxChars = 0, nameNoEllipsis = false }
+    db.gf_mythicraid = { nameFormat = "ABBREV" }
+    local text = assert(api.MSUF_ExportSelectionToString("all"))
+    assert(api.MSUF_ImportIntoNewProfile("Name formats", text))
+    db = w.env.MSUF_DB
+    config.Refresh()
+    local function Name(unit)
+        local s = config.GetSpec(unit).text
+        return w.core.UFText.FormatName({}, "Alexandriana Brightwhisper", s.nameFormat,
+            s.nameShortenMax, s.nameShortenDots, s.nameShortenSide)
+    end
+    assert(db.target.fontOverride == true and Name("target") == "Alexandriana Brightwhisper", "lost FULL on import")
+    assert(db.focus.fontOverride == true and Name("focus") == "A. Brightwhisper", "lost ABBREV on import")
+    assert(db.gf_party.fontOverride == true and db.gf_party.nameFormat == "ABBREV", "lost party format on repair")
+    for _, key in ipairs({ "gf_raid", "gf_mythicraid" }) do
+        local group = db[key]
+        assert(not group.fontOverride and not w.core.UF.FontKeyOwned(group, "nameFormat"), key .. " activated an unowned format on repair")
+    end
+    assert(db.pet.fontOverride == false and config.GetSpec("pet").text.nameFormat == "CUT")
+    assert(db.targettarget.fontStyle.nameFormat == false and config.GetSpec("targettarget").text.nameFormat == "CUT")
+end
+-- Missing details follow the shared CUT, even with a saved style or a mask on an empty field.
+if flavor == "Mainline" then
+    local w = World()
+    local api, gf, config = w.core.PublicGlobals, w.core.GF, w.core.UF.Config
+    local db, home = w.env.MSUF_DB, w.env.MSUF_ActiveProfile
+    db.general.nameFormat, db.general.shortenNameMaxChars = "CUT", 11
+    db.general.shortenNameClipSide, db.general.shortenNameShowDots = "LEFT", false
+    db.gf_party = { fontOverride = true, nameFormat = "ABBREV_CUT", nameMaxChars = 0, nameNoEllipsis = false }
+    db.gf_raid = { fontOverride = true, nameFormat = "CUT", nameMaxChars = 17, nameClipSide = "RIGHT", nameNoEllipsis = true }
+    db.focustarget = { width = 315, fontTextAlpha = .7, nameClipSide = "RIGHT", nameNoEllipsis = false,
+        fontStyle = { fontTextAlpha = true, nameClipSide = false, nameNoEllipsis = false,
+            shortenNameClipSide = true, shortenNameShowDots = true } }
+    local failures = {}
+    local function Check(stage)
+        db = w.env.MSUF_DB
+        local function Text(kind)
+            return gf.CompileSpecFromConf(kind, db["gf_" .. kind], 5, db.general, db).text
+        end
+        local mythic, party, raid = Text("mythicraid"), Text("party"), Text("raid")
+        local saved = db.gf_mythicraid
+        if mythic.nameFormat ~= "CUT" or mythic.nameShortenMax ~= 11 or mythic.nameShortenDots ~= false
+            or mythic.nameShortenSide ~= "LEFT" or saved.nameMaxChars ~= nil or saved.nameClipSide ~= nil
+            or saved.nameNoEllipsis ~= nil then
+            failures[#failures + 1] = stage .. " filled missing inherited group CUT details"
+        end
+        assert(party.nameFormat == "ABBREV_CUT" and party.nameShortenMax == 0 and party.nameShortenDots == true,
+            stage .. " lost saved zero or false")
+        assert(raid.nameShortenMax == 17 and raid.nameShortenSide == "RIGHT" and raid.nameShortenDots == false,
+            stage .. " changed explicit raid details")
+        config.Refresh()
+        local spec = config.GetSpec("focustarget").text
+        if spec.nameShortenSide ~= "LEFT" or spec.nameShortenDots ~= false then
+            failures[#failures + 1] = stage .. " copied a disabled alias into an owned unit field"
+        end
+    end
+    local function Exercise(name, group)
+        db.gf_mythicraid = group
+        Check("before repair")
+        gf.RepairGroupDB(db)
+        Check("after repair")
+        assert(api.MSUF_ImportIntoNewProfile(name, assert(api.MSUF_ExportSelectionToString("all"))))
+        Check("first import")
+        assert(api.MSUF_ImportFromString(assert(api.MSUF_ExportSelectionToString("all"))))
+        Check("second import")
+        assert(api.MSUF_SwitchProfile(home) and api.MSUF_SwitchProfile(name))
+        Check("switch back")
+        assert(db.gf_mythicraid.fontOverride == group.fontOverride, "import changed the group switch")
+    end
+    Exercise("Sparse names", { fontOverride = true, shortenNameMaxChars = 9, shortenNameShowDots = true,
+        fontStyle = { shortenNameMaxChars = false, shortenNameShowDots = false, nameMaxChars = false, nameNoEllipsis = false } })
+    Exercise("Masked names", { fontOverride = false, shortenNameMaxChars = 9, shortenNameClipSide = "RIGHT", shortenNameShowDots = true,
+        fontStyle = { nameMaxChars = true, nameClipSide = true, nameNoEllipsis = true } })
+    assert(#failures == 0, table.concat(failures, ", "))
+end
+-- A field edited on its own must not claim the other fields during import.
+if flavor == "Mainline" then
+    local w = World()
+    local api, gf, db = w.core.PublicGlobals, w.core.GF, w.env.MSUF_DB
+    db.general.nameFormat, db.general.shortenNameMaxChars, db.general.shortenNameShowDots = "CUT", 11, false
+    db.general.nameColorMode, db.general.nameColorR = "CUSTOM", .13
+    db.gf_party = { nameMaxChars = 12, nameNoEllipsis = false, fontStyle = { nameMaxChars = true } }
+    db.gf_raid = { nameFormat = "CUT", nameMaxChars = 9, nameClipSide = "RIGHT", nameNoEllipsis = false,
+        fontStyle = { nameFormat = true } }
+    db.gf_mythicraid = { useGlobalFontColor = false, fontR = .2, fontG = .4, fontB = .6,
+        nameFormat = "CUT", shortenNameMaxChars = 9, shortenNameShowDots = true,
+        fontStyle = { useGlobalFontColor = true, nameFormat = true, shortenNameMaxChars = false, shortenNameShowDots = false } }
+    db.target = { width = 315, fontOverride = true, fontShadowStrength = "SOFT", fontStyle = { fontShadowStrength = false },
+        fontShadowOpacity = .55, fontShadowDistance = 1 }
+    db.focus = { width = 315, fontShadowStrength = "SOFT", fontStyle = { fontShadowStrength = false, fontShadowOpacity = true },
+        fontShadowOpacity = .8 }
+    db.general.fontSlug, db.general.fontMonochrome = false, false
+    db.focustarget = { width = 315, fontTextAlpha = .7, nameMaxChars = 9, nameNoEllipsis = false,
+        shortenNameMaxChars = 9, shortenNameShowDots = true,
+        fontStyle = { fontTextAlpha = true, nameMaxChars = false, nameNoEllipsis = false } }
+    db.pettarget = { width = 315, nameMaxChars = 9, nameNoEllipsis = false }
+    db.player = { width = 315, fontOverride = false, fontShadowStrength = "SOFT", fontShadowOpacity = .8,
+        fontStyle = { fontShadowOpacity = true } }
+    db.targettarget = { width = 315, fontOverride = false, fontShadowStrength = "SOFT", fontShadowOpacity = .8,
+        fontStyle = { fontShadowStrength = true, fontShadowOpacity = false } }
+    db.pet = { width = 315, fontSlug = true, fontMonochrome = true, boldText = true,
+        fontStyle = { fontSlug = false, fontMonochrome = true, boldText = true } }
+    db.boss = { width = 315, fontOverride = true, fontShadowStrength = "DEEP", fontShadowDistance = 1,
+        fontStyle = { fontShadowDistance = false } }
+    db.arena = { width = 315, fontSlug = true, fontMonochrome = true }
+    db.general.fontShadowOpacity, db.general.fontShadowDistance, db.general.textBackdrop = .9, 1, true
+    local failures = {}
+    local function Check(ok, message)
+        if not ok then failures[#failures + 1] = message end
+    end
+    for pass = 1, 2 do
+        assert(api.MSUF_ImportFromString(assert(api.MSUF_ExportSelectionToString("all"))))
+        db = w.env.MSUF_DB
+        assert(not db.gf_party.fontOverride and db.gf_party.fontStyle.nameNoEllipsis == nil, "inherited ellipsis was claimed")
+        gf.InvalidateCompiledSpecs("party")
+        assert(gf.CompileSpec("party").text.nameShortenDots == false, "inherited dots changed")
+        assert(not db.gf_raid.fontOverride and db.gf_raid.fontStyle.nameMaxChars == nil, "CUT details activated the group style")
+        assert(not db.gf_mythicraid.fontOverride, "pinned group RGB activated the group style")
+        assert(db.target.fontShadowOpacity == .55 and db.target.fontShadowDistance == 1
+            and w.core.UF.FontKeyOwned(db.target, "fontShadowOpacity") and w.core.UF.FontKeyOwned(db.target, "fontShadowDistance"),
+            "inactive shadow preset masked active metrics")
+        assert(db.focus.fontShadowOpacity == .8 and db.focus.fontStyle.fontShadowDistance == false, "inactive preset replaced opacity")
+        local config = w.core.UF.Config
+        config.Refresh()
+        local inherited, legacy = config.GetSpec("focustarget").text, config.GetSpec("pettarget").text
+        local owners = db.focustarget.fontStyle
+        Check(db.focustarget.fontOverride == nil and owners.shortenNameMaxChars == false
+            and owners.shortenNameShowDots == false and inherited.nameShortenMax == 11 and inherited.nameShortenDots == false,
+            "disabled name aliases became active")
+        Check(legacy.nameShortenMax == 9 and legacy.nameShortenDots == true, "unmarked name aliases no longer migrate")
+        Check(db.player.fontOverride == false and db.player.fontStyle.fontShadowOpacity == true
+            and db.player.fontShadowOpacity == .8 and config.GetSpec("player").fontShadowAlpha == .8,
+            "disabled whole style replaced a marked opacity")
+        local groupText = gf.CompileSpecFromConf("mythicraid", db.gf_mythicraid, 5, db.general, db).text
+        Check(groupText.nameShortenMax == 11 and groupText.nameShortenDots == false,
+            "disabled legacy group aliases filled sparse CUT details")
+        Check(db.targettarget.fontOverride == false and config.GetSpec("targettarget").fontShadowAlpha == .55
+            and db.targettarget.fontStyle.fontShadowOpacity == false and db.targettarget.fontShadowOpacity == .8,
+            "active SOFT or dormant opacity lost")
+        Check(db.boss.fontOverride == true and config.CompileSpec("boss1", {}, false, db).fontShadowX == 2
+            and db.boss.fontStyle.fontShadowDistance == false and db.boss.fontShadowDistance == 1,
+            "active DEEP or dormant distance lost")
+        Check(db.pet.fontOverride == nil and db.pet.fontStyle.fontSlug == false and db.pet.fontMonochrome == true
+            and db.pet.boldText == true and config.GetSpec("pet").fontFlags == "THICKOUTLINE,MONOCHROME",
+            "disabled slug discarded active flags")
+        Check(db.arena.fontOverride == true and db.arena.fontMonochrome == false, "legacy slug stopped normalizing")
+    end
+    assert(#failures == 0, table.concat(failures, ", "))
+end
+if flavor == "Mainline" then
+    local w = World()
+    local api, config, db = w.core.PublicGlobals, w.core.UF.Config, w.env.MSUF_DB
+    local g = db.general
+    g.nameColorMode, g.nameColorR, g.nameColorG, g.nameColorB = "CUSTOM", .13, .37, .96
+    db.target = { width = 315, textBackdrop = false, fontStyle = { textBackdrop = true } }
+    db.focus = { width = 315, fontOverride = false, textBackdrop = false, fontStyle = { textBackdrop = true } }
+    db.gf_raid = { textBackdrop = false, fontStyle = { textBackdrop = true } }
+    db.player = { width = 315, fontShadowOpacity = .8, fontStyle = { fontShadowOpacity = true } }
+    db.pet = { width = 315, fontShadowDistance = 2, fontStyle = { fontShadowDistance = true } }
+    db.arena = { width = 315, fontSlug = true, fontStyle = { fontSlug = true } }
+    db.boss = { width = 315, fontShadowStrength = "SOFT", fontStyle = { fontShadowStrength = false } }
+    db.targettarget = { width = 315, fontShadowStrength = "SOFT", fontStyle = { fontShadowStrength = true } }
+    for _, key in ipairs({ "focustarget", "pettarget" }) do
+        local scope = db[key]
+        assert(scope.fontOverride == nil, key .. " factory switch")
+        scope.enabled, scope.showName = true, true
+        scope.fontTextAlpha, scope.fontStyle = .7, { fontTextAlpha = true }
+    end
+    for pass = 1, 2 do
+        local text = assert(api.MSUF_ExportSelectionToString("all"))
+        local payload = assert(api.MSUF_TryDecodeCompactString(text)).msuf6.payload
+        assert(api.MSUF_ImportFromString(text))
+        db = w.env.MSUF_DB
+        config.Refresh()
+        assert(db.gf_raid.fontOverride == nil and db.gf_raid.fontStyle.nameNoEllipsis == nil
+            and db.gf_raid.fontStyle.nameMaxChars == nil, "group repair promoted a masked shadow")
+        assert(db.arena.fontOverride == nil, "rendering migration promoted a masked setting")
+        for _, key in ipairs({ "boss", "targettarget" }) do
+            local scope = db[key]
+            assert(scope.fontOverride == nil and scope.fontShadowOpacity == .55 and scope.fontShadowDistance == 1
+                and scope.fontStyle.fontShadowOpacity == (key == "targettarget")
+                and scope.fontStyle.fontShadowDistance == (key == "targettarget"), "legacy shadow owner was lost")
+        end
+        assert(db.player.fontOverride == nil and db.pet.fontOverride == nil, "shadow migration promoted a masked metric")
+        for _, key in ipairs({ "focustarget", "pettarget", "target", "focus" }) do
+            local spec = config.GetSpec(key)
+            local r, g, b, a = w.core.UFText.NameTextColor({ MSUFSpec = spec, MSUFUnitKey = key }, key)
+            assert(db[key].fontOverride == payload[key].fontOverride and r == .13 and g == .37 and b == .96,
+                key .. " lost the shared name color on import " .. pass)
+            if key == "target" or key == "focus" then
+                assert(db[key].textBackdrop == false and db[key].fontStyle.textBackdrop == true)
+            else
+                assert(a == .7 and db[key].fontStyle.fontTextAlpha == true)
+            end
+        end
+    end
+end
 -- Wago can re-encode both the portable and full sections with CBOR text
 -- strings. Independent fixture (canonical CBOR, raw deflate): the portable
 -- player is 190 wide, the full profile is 242 wide.

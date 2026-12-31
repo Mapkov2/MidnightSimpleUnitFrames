@@ -279,17 +279,40 @@ local function MSUF_ResolveFontShadowMetrics(opacity, distance, legacyStrength, 
 end
 ExportPublic("MSUF_ResolveFontShadowMetrics", MSUF_ResolveFontShadowMetrics)
 
+local function MigrateShadowMetric(scope, owners, active, key, value)
+    local marker = owners and owners.fontShadowStrength
+    -- A dormant legacy preset cannot replace an existing metric or change who owns it.
+    if not active and (scope[key] ~= nil or owners and owners[key] ~= nil) then return end
+    scope[key] = value
+    if marker ~= nil and owners[key] == nil then owners[key] = marker end
+end
+
 local function MSUF_Defaults_NormalizeFontShadowScope(scope, populateDefaults)
     if type(scope) ~= "table" then return end
     if scope.fontShadowStrength ~= nil then
-        scope.fontShadowOpacity, scope.fontShadowDistance =
-            MSUF_ResolveFontShadowMetrics(nil, nil, scope.fontShadowStrength)
+        local opacity, distance = MSUF_ResolveFontShadowMetrics(nil, nil, scope.fontShadowStrength)
+        local owners = type(scope.fontStyle) == "table" and scope.fontStyle or nil
+        local active = populateDefaults or StateHelpers.LegacyFontKeyActive(scope, "fontShadowStrength")
+        -- The active preset takes precedence in the renderer. It cannot be split
+        -- without losing either its effect or a deliberately inherited metric.
+        if active and not populateDefaults and owners
+            and (owners.fontShadowOpacity == false or owners.fontShadowDistance == false) then return end
+        MigrateShadowMetric(scope, owners, active, "fontShadowOpacity", opacity)
+        MigrateShadowMetric(scope, owners, active, "fontShadowDistance", distance)
+        if owners then owners.fontShadowStrength = nil end
         scope.fontShadowStrength = nil
         return
     end
     if populateDefaults or scope.fontShadowOpacity ~= nil or scope.fontShadowDistance ~= nil then
-        scope.fontShadowOpacity, scope.fontShadowDistance = MSUF_ResolveFontShadowMetrics(
-            scope.fontShadowOpacity, scope.fontShadowDistance)
+        local opacity, distance = MSUF_ResolveFontShadowMetrics(scope.fontShadowOpacity, scope.fontShadowDistance)
+        -- Do not turn the missing half of an individually edited shadow into a legacy override.
+        local owners = not populateDefaults and scope.fontOverride == nil and scope.fontStyle
+        if type(owners) == "table" and (owners.fontShadowOpacity ~= nil or owners.fontShadowDistance ~= nil) then
+            if scope.fontShadowOpacity ~= nil then scope.fontShadowOpacity = opacity end
+            if scope.fontShadowDistance ~= nil then scope.fontShadowDistance = distance end
+        else
+            scope.fontShadowOpacity, scope.fontShadowDistance = opacity, distance
+        end
     end
 end
 

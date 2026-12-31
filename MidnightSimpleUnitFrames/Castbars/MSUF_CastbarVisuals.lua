@@ -736,6 +736,8 @@ local function ResolveTimeTextFontSize(g, prefix)
     return Clamp(size, 6, 128)
 end
 
+Visuals.ResolveTimeTextFontSize = ResolveTimeTextFontSize
+
 local function ApproxTimeTextReserve(frame, g, prefix, statusW)
     local size = ResolveTimeTextFontSize(g, prefix)
     local format = tostring(DetailString(g, prefix, "TimeFormat", nil, "CURRENT")
