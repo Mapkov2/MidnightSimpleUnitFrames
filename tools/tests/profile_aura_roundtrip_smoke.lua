@@ -188,6 +188,70 @@ do
     end
 end
 
+-- The editor and the compiled native filter must agree on imported value lists.
+if source == "Mainline" then
+    local from, to = World(source), World(source)
+    Configure(from)
+    DB(from).auras3.perUnit.target.blacklist.buffs.spells = {
+        1459, { spellID = 1459 }, { id = 17 }, { spellID = 1459, enabled = false },
+        ["#1459"] = false, [1459] = 18,
+    }
+    assert(API(to).MSUF_ImportIntoNewProfile("Values", Export(from)))
+    to = Reload(to, source)
+    local model = to.core.MSUF_Auras3.MenuModel
+    local function Excluded()
+        local auras = to.core.MSUF_Auras3
+        auras.InvalidateUnitRuntimeConfig("target")
+        local filters = auras.ResolveUnitFrameConfig("target").lanes.buff.candidateFilters
+        return filters and filters.excludeSpellIDs or {}
+    end
+    local before = Excluded()
+    assert(before[1459] and before[17] and before[18] and not before[1])
+    local entries, rows = model.BlacklistEntries("target", "buff"), {}
+    assert(model.BlacklistCount("target", "buff") == 3 and #entries == 3, "missing imported blacklist rows")
+    for _, row in ipairs(entries) do rows[row.value] = row.spellID end
+    assert(rows["1459"] == 1459 and rows["17"] == 17 and rows["18"] == 18)
+    assert(model.RemoveBlacklistSpell("target", "1459", "buff"))
+    assert(not model.RemoveBlacklistSpell("target", "1459", "buff"))
+    local saved = List(to)
+    assert(saved[1] == nil and saved[2] == nil and saved[3].id == 17 and saved[1459] == 18)
+    assert(saved[4].enabled == false and saved["#1459"] == false)
+    local after = Excluded()
+    assert(not after[1459] and after[17] and after[18] and model.BlacklistCount("target", "buff") == 2)
+    assert(model.ClearBlacklistSpells("target", "buff") == 2 and not next(Excluded()))
+
+    local function CheckReAdd(name, textValue, numericValue)
+        DB(from).auras3.perUnit.target.blacklist.buffs.spells = {
+            1459, ["1459"] = textValue, [1459] = numericValue, ["#1459"] = false,
+        }
+        assert(API(to).MSUF_ImportIntoNewProfile(name, Export(from)))
+        local function Check(has1459)
+            local ids, current = Excluded(), List(to)
+            assert(ids[17] and (ids[1459] == true) == has1459, "editing 1459 lost another exclusion")
+            local count = has1459 and 2 or 1
+            local entries = model.BlacklistEntries("target", "buff")
+            assert(model.BlacklistCount("target", "buff") == count and #entries == count)
+            local visible = {}
+            for _, row in ipairs(entries) do visible[row.value] = true end
+            assert(visible["17"] and (visible["1459"] == true) == has1459)
+            assert(current["#1459"] == false and H.Literal(current["1459"]) == H.Literal(textValue))
+            if numericValue ~= nil then assert(H.Literal(current[1459]) == H.Literal(numericValue)) end
+        end
+        Check(true)
+        assert(model.RemoveBlacklistSpell("target", "1459", "buff"))
+        Check(false)
+        assert(model.AddBlacklistSpell("target", "1459", "buff"))
+        Check(true)
+        assert(not model.AddBlacklistSpell("target", "1459", "buff"))
+        assert(API(to).MSUF_ImportIntoNewProfile(name .. "Back", Export(to)))
+        to = Reload(to, source)
+        model = to.core.MSUF_Auras3.MenuModel
+        Check(true)
+    end
+    CheckReAdd("Text", 17)
+    CheckReAdd("Both", { spellID = 1459, enabled = false }, { id = 17 })
+end
+
 local sender = World(source)
 local sourceSpell, localSpell, editedSpell = "299991", "299992", "299993"
 Configure(sender, sourceSpell)

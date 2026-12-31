@@ -321,13 +321,30 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return values, unreadable, (#values == 0 and (tonumber(secretSkipped) or 0) > 0)
     end
 
+    -- Only the native filter accepts spell IDs stored as values.
+    local ImportedSpellID = A3.SpellIndicators and A3.SpellIndicators.ImportedSpellID
+    local function ListedSpell(key, enabled)
+        if enabled == true then return SpellIDFromInput(key) or key end
+        if enabled and ImportedSpellID then return ImportedSpellID(key, enabled) end
+    end
+
     function Model.AddBlacklistSpell(scope, value, kind, preset)
         local spellID = SpellIDFromInput(value)
         if not spellID then return false end
         value = tostring(spellID)
         local changed = false
         ForEachFrameBlacklist(scope, true, kind, function(list)
-            changed = AddBlacklistSpellToList(list, value, preset) or changed
+            local spells = ImportedSpellID and type(list) == "table" and list.spells
+            if type(spells) == "table" and spells[value] ~= nil and spells[value] ~= true then
+                -- An imported decimal key can hold another spell or a disabled record.
+                for stored, enabled in pairs(spells) do
+                    if ListedSpell(stored, enabled) == spellID then return end
+                end
+                spells[#spells + 1] = spellID
+                changed = true
+            else
+                changed = AddBlacklistSpellToList(list, value, preset) or changed
+            end
         end)
         return changed
     end
@@ -409,13 +426,6 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return changed
     end
 
-    -- Only the native filter accepts spell IDs stored as values.
-    local ImportedSpellID = A3.SpellIndicators and A3.SpellIndicators.ImportedSpellID
-    local function ListedSpell(key, enabled)
-        if enabled == true then return SpellIDFromInput(key) or key end
-        if enabled and ImportedSpellID then return ImportedSpellID(key, enabled) end
-    end
-
     function Model.RemoveBlacklistSpell(scope, value, kind)
         local raw = tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
         local spellID = SpellIDFromInput(raw)
@@ -446,18 +456,17 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return changed
     end
 
-    --- One saved key per blocked spell, and their count. A profile can hold the
-    --- same spell under several keys (number, text, name); the party and raid
-    --- list counts it once as well (Model.GroupBlacklistCount).
+    -- Multiple saved keys or imported values can represent one editable spell.
     local function ListedSpells(scope, kind)
         local list = EnsureBlacklist(scope, false, kind)
         local spells = type(list) == "table" and list.spells
         local listed, count = {}, 0
         if type(spells) ~= "table" then return listed, count end
         for key, enabled in pairs(spells) do
-            if enabled == true then
-                local value = tostring(SpellIDFromInput(key) or key)
-                if listed[value] == nil then listed[value], count = key, count + 1 end
+            local spell = ListedSpell(key, enabled)
+            if spell ~= nil then
+                local value = tostring(spell)
+                if listed[value] == nil then listed[value], count = spell, count + 1 end
             end
         end
         return listed, count
