@@ -33,6 +33,8 @@ local function Instance(id)
     local details = GetDetailsAddon()
     local instance = details and details:GetInstance(tonumber(id))
     if type(instance) ~= "table" or not instance.baseframe then return nil end
+    -- A window embedded in a chat tab is placed by its chat window.
+    if instance.baseframe:GetParent() ~= UIParent then return nil end
     if type(instance.IsEnabled) == "function" then
         local enabled = instance.IsEnabled(instance)
         if enabled ~= true then return nil end
@@ -107,6 +109,18 @@ end
 local function Restore(id, state, reason)
     local root = type(state) == "table" and (Instance(state.rootId) or Root(id))
     if not (root and type(state.members) == "table") then return false end
+    -- Scale first: scaling a snapped window makes Details! save the live positions of its whole group.
+    for i = 1, #state.members do
+        local entry, member = state.members[i], Instance(state.members[i].id)
+        local scale = tonumber(entry.scale)
+        if member and scale and scale ~= MemberScale(member)
+            and type(member.SetWindowScale) == "function" then
+            member.SetWindowScale(member, scale, false)
+        end
+    end
+    -- Every window is placed, not only the root: Details! re-aligns a snapped group around the window it was
+    -- last dragged by, and since October 2026 BaseFrameSnap no longer applies the saved position itself.
+    local placed = false
     for i = 1, #state.members do
         local entry, member = state.members[i], Instance(state.members[i].id)
         local position = member and type(member.posicao) == "table" and member.posicao[entry.mode]
@@ -115,16 +129,14 @@ local function Restore(id, state, reason)
             position.x, position.y = x, y
             if tonumber(entry.w) then position.w = tonumber(entry.w) end
             if tonumber(entry.h) then position.h = tonumber(entry.h) end
-        end
-        local scale = tonumber(entry.scale)
-        if member and scale and scale ~= MemberScale(member)
-            and type(member.SetWindowScale) == "function" then
-            member.SetWindowScale(member, scale, false)
+            if type(member.RestoreMainWindowPositionNoResize) == "function" then
+                member:RestoreMainWindowPositionNoResize()
+                placed = true
+            end
         end
     end
     if type(root.BaseFrameSnap) == "function" then root:BaseFrameSnap()
-    elseif type(root.RestoreMainWindowPositionNoResize) == "function" then root:RestoreMainWindowPositionNoResize()
-    else return false end
+    elseif not placed then return false end
     if reason ~= "preview" then Save(Group(root)) end
     return true
 end
@@ -132,14 +144,11 @@ end
 local function Move(id, request)
     local state, root = request and request.state, Root(id)
     if type(state) ~= "table" or not root then return false end
-    local x = (tonumber(state.x) or 0) + (tonumber(request.deltaX) or 0)
-    local y = (tonumber(state.y) or 0) + (tonumber(request.deltaY) or 0)
-    state.x, state.y = x, y
+    local deltaX, deltaY = tonumber(request.deltaX) or 0, tonumber(request.deltaY) or 0
+    state.x, state.y = (tonumber(state.x) or 0) + deltaX, (tonumber(state.y) or 0) + deltaY
     for i = 1, #(state.members or {}) do
-        if tonumber(state.members[i].id) == Id(root) then
-            state.members[i].x, state.members[i].y = x, y
-            break
-        end
+        local entry = state.members[i]
+        entry.x, entry.y = (tonumber(entry.x) or 0) + deltaX, (tonumber(entry.y) or 0) + deltaY
     end
     return Restore(id, state, request.phase)
 end
