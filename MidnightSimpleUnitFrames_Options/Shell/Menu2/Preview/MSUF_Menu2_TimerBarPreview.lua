@@ -50,11 +50,14 @@ local function ReadOffsets(handle)
     return x, tonumber(g[time and "castbarPlayerTimeOffsetY" or "castbarPlayerTextOffsetY"]) or 0
 end
 -- Moving an inherited text freezes its current anchor: both axes and the anchor go in one write (Bars.SaveTextPosition).
-local function WriteOffsets(handle, x, y)
+local function WriteOffsets(handle, x, y, reason)
     local fields = handle._fields
     local id, part = fields.timerId, fields.timerPart
+    if part == "bar" then
+        local nudge = reason == "UNIT_PREVIEW_NUDGE" or reason == "UNIT_PREVIEW_EM2_NUDGE"
+        return Bars.SavePosition(id, x, y, nudge)
+    end
     x, y = floor(x + 0.5), floor(y + 0.5)
-    if part == "bar" then return Bars.SavePosition(id, x, y) end
     local _, position = TextAnchor(handle._preview._msuf2TimerSample, part)
     return Bars.SaveTextPosition(id, part, position, x, y)
 end

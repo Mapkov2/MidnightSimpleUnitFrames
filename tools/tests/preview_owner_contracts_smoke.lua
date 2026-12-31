@@ -27,6 +27,8 @@ local function Watch(owner, key, name)
     end
 end
 local mw = Open(root, "Mainline", { open = false, beforeCore = function(world)
+    world.env.GetMirrorTimerInfo = function() return "UNKNOWN" end
+    world.env.GetMirrorTimerProgress = function() return 0 end
     local load = world.LoadFile
     function world:LoadFile(path, addon, ns)
         if path:match("MSUF_Menu2_UnitPreview_Render.lua$") then
@@ -135,4 +137,44 @@ for _, owner in ipairs(groupOwners) do
     end
 end
 box:Hide()
+
+-- Both nudge routes move the saved timer point by a delta, including on imported profiles.
+do
+    local core, env = mw.core, mw.env
+    local bars, preview = core.TimerBars, core.UFPreview
+    -- An unmodified arrow press with no edit box focused.
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    env.IsControlKeyDown = function() return false end
+    env.IsShiftKeyDown = env.IsControlKeyDown
+    -- Bind the active profile before seeding offsets in this unopened menu.
+    local profile = mw.M.EnsureDB()
+    assert(bars.IsAvailable("breath") and bars.Set("breath", "x", 10) and bars.Set("breath", "y", 200))
+    local cfg = core.Castbars.Config.Source(false).general.castbarTimers.breath
+    local function At(x, y)
+        return core.Castbars.Config.Source(false) == profile and profile.general.castbarTimers.breath == cfg
+            and cfg.x == x and cfg.y == y
+    end
+    local parent = env.CreateFrame("Frame", nil, env.UIParent)
+    parent:SetSize(900, 400)
+    local panel = env.CreateFrame("Frame", nil, env.UIParent)
+    panel._msufGetCurrentKey = function() return "player" end
+    local player = preview._BuildPreview(parent, panel, 900, 400)
+    player:Show()
+    player.canvas:SetSize(400, 200)
+    mw.M.TimerBarPreview.Show(player, "breath")
+    local bar = assert(player.handleTimer_breath_bar, "missing Breath preview handle")
+    assert(bar._msuf2CommandAction.set())
+    assert(At(10, 200), "Breath preview lost the initial timer position")
+    assert(core.UFPreviewInput.ArrowKeyDown(bar, "LEFT"))
+    assert(At(9, 200), "integer timer nudge changed")
+    assert(bars.Set("breath", "x", 10.25) and bars.Set("breath", "y", 200.375))
+    assert(At(10.25, 200.375), "fractional timer position was not saved")
+    assert(core.UFPreviewInput.ArrowKeyDown(bar, "RIGHT"))
+    assert(At(11.25, 200.375), "RIGHT lost fractional timer offsets")
+    assert(selection.NudgeSelectedDelta(player, 0, -1))
+    assert(At(11.25, 199.375), "vertical timer nudge lost fractional offsets")
+    assert(selection.WriteOffsets(bar, 10.25, 200.375, "UNIT_PREVIEW_DRAG"))
+    assert(At(10, 200), "timer drag no longer snaps")
+    player:Hide()
+end
 print("PASS preview owner contracts: " .. checks .. " required domain/field cases")
