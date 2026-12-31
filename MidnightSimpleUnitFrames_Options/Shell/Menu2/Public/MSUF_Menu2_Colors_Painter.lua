@@ -1331,13 +1331,13 @@ function PainterBuild.ResourcesStrip(state)
         resourceHost:SetPoint("TOPLEFT", resourceRow, "TOPLEFT", 12, -28)
         resourceHost:SetSize(barW, 22)
         local roots, samples = {}, { {}, {} }
-        local function ResourceScene(index, spec, full)
+        local function ResourceScene(index, spec, value)
             local root = roots[index]
             if not root then root = MSUF.GF.NewPreviewScene(resourceHost) roots[index] = root end
             root:Activate()
             local sample = samples[index]
             M.ClassPowerPreview.SceneStatic(sample, spec, M.ClassPowerPreview.ClassForSpec(spec))
-            M.ClassPowerPreview.SceneValues(sample, spec, full and spec.segments or spec.value)
+            M.ClassPowerPreview.SceneValues(sample, spec, value)
             local scene = root:ClassPower({ sample = sample, playerWidth = barW, playerHeight = 22 })
             local function FitResource()
                 local container = scene.CP.container
@@ -1371,18 +1371,34 @@ function PainterBuild.ResourcesStrip(state)
             T.SetTranslatedText(resourceLabel, Tr("Class Resource") .. " - " .. Tr(preview.resourceLabel() or ""))
             local powerToken = M.colorsPowerToken or "MANA"
             local powerType = 0
-            for key, token in pairs(MSUF.Require("MSUF_CP_CONST", FILE).POWER_TYPE_TOKENS) do if token == powerToken then powerType = key break end end
+            local constants = MSUF.Require("MSUF_CP_CONST", FILE)
+            for key, token in pairs(constants.POWER_TYPE_TOKENS) do if token == powerToken then powerType = key break end end
             powerSurface:Refresh({ power = .62, powerType = powerType, powerToken = powerToken })
             local selected = M.colorsCPToken or "COMBO_POINTS"
-            local spec
-            for _, candidate in pairs(M.ClassPowerPreviewSpecs) do
-                if candidate.token == selected and (not spec or candidate.key < spec.key) then spec = candidate end
+            local stagger = constants.STAGGER
+            local spec, value
+            -- All three tints share one Brewmaster sample. The fill selects the painted tier.
+            if selected == stagger.TOKENS[1] or selected == stagger.TOKENS[2] or selected == stagger.TOKENS[3] then
+                spec = M.ClassPowerPreviewSpecs.monk_brewmaster
+                if spec then
+                    if selected == stagger.TOKENS[1] then value = stagger.YELLOW_TRANSITION * .5
+                    elseif selected == stagger.TOKENS[3] then value = (1 + stagger.RED_TRANSITION) * .5
+                    elseif spec.value < stagger.YELLOW_TRANSITION or spec.value >= stagger.RED_TRANSITION then
+                        value = (stagger.YELLOW_TRANSITION + stagger.RED_TRANSITION) * .5
+                    end
+                end
+            else
+                for _, candidate in pairs(M.ClassPowerPreviewSpecs) do
+                    if candidate.token == selected and (not spec or candidate.key < spec.key) then spec = candidate end
+                end
             end
-            -- A spec without a class bar has no sample of its own: the default one stands in.
-            local own = M.GetClassPowerPreviewSpec()
-            spec = spec or own.mode ~= "none" and own or M.ClassPowerPreviewSpecs[M.GetClassPowerPreviewSpecKey()]
-            ResourceScene(1, spec, false)
-            if preview.fullEnabled() then ResourceScene(2, spec, true)
+            if not spec then
+                -- A spec without a class bar has no sample of its own: the default one stands in.
+                local own = M.GetClassPowerPreviewSpec()
+                spec = own.mode ~= "none" and own or M.ClassPowerPreviewSpecs[M.GetClassPowerPreviewSpecKey()]
+            end
+            ResourceScene(1, spec, value or spec.value)
+            if preview.fullEnabled() then ResourceScene(2, spec, spec.segments)
             elseif roots[2] then roots[2]:Deactivate() end
         end
         strip:Hide()

@@ -28,21 +28,17 @@ local report = arg[3] == "report"
 assert(rawget(_G, "MSUF_Auras3TestLoader") == nil,
     "menu_preview_repaint_budget_smoke boots the real TOC graph; run it with plain Lua 5.1")
 
-local World = assert(loadfile(root .. "/tools/tests/client_world.lua"),
-    "menu_preview_repaint_budget_smoke: tools/tests/client_world.lua is missing")()
+local Menu = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 
 local function Check(condition, message)
     if not condition then error(flavor .. ": " .. message, 2) end
 end
 
-local world = World.New(root, flavor)
--- Blizzard's boss frame count, read by the core at load (the harness has none).
-world.env.MAX_BOSS_FRAMES = 5
 -- Working curves in C_CurveUtil's shape (every client ships it): health
 -- gradients evaluate to real colours, so the tick/refresh parity below
 -- compares colour values instead of harness placeholders. Linear by default,
 -- step for any other curve type.
-do
+local function InstallCurves(world)
     local base = world.env.C_CurveUtil
     local function NewCurve()
         local xs, ys = {}, {}
@@ -83,16 +79,13 @@ do
     end
     world.env.C_CurveUtil = setmetatable({ CreateCurve = NewCurve, CreateColorCurve = NewCurve }, { __index = base })
 end
-world:Boot()
-local failure = world:FirstFailure()
-Check(failure == nil, "load failed in " .. tostring(failure and failure.file) .. ": " .. tostring(failure and failure.message))
+-- Use the menu's CheckButton support without opening the window or replacing the real apply service.
+local world = Menu.Open(root, flavor, { open = false, keepFlush = true, beforeCore = InstallCurves }).world
 
 local env, MSUF = world.env, world.core
 local widgets = world.widgets
 local methods = widgets.Methods
-for _, key in ipairs({ "SetStartPoint", "SetEndPoint", "SetThickness", "SetAutoFocus", "SetMaxLetters",
-    "EnableKeyboard", "SetNumeric", "SetTextInsets", "ClearFocus", "SetCursorPosition", "HighlightText",
-    "SetPropagateKeyboardInput", "SetPropagateMouseWheel", "SetValueStep", "SetObeyStepOnDrag" }) do
+for _, key in ipairs({ "SetStartPoint", "SetEndPoint", "SetThickness" }) do
     if not methods[key] then methods[key] = function() end end
 end
 methods.GetFont = methods.GetFont or function() return "Fonts\\FRIZQT__.TTF", 12, "OUTLINE" end
@@ -228,7 +221,6 @@ local function CheckRepaint(label, result)
     Check(result.kb < REPAINT_KB_CEILING, string.format("%s costs %.2f KB per repaint (ceiling %d KB)", label, result.kb, REPAINT_KB_CEILING))
 end
 
-MSUF.Require("MSUF_EnsureDB", "menu_preview_repaint_budget_smoke")(true)
 local M = MSUF.MSUF2
 -- A key without a compiled spec (a unit the client has no frames for) must
 -- not recompile the unit config on every repaint.
@@ -662,6 +654,71 @@ for _, scope in ipairs({ "party", "raid" }) do
     Check(type(recompiled) == "table" and recompiled ~= first,
         "the group " .. scope .. " preview spec kept its identity across a recompile (stale Auras3 lanes)")
     group:Hide()
+end
+
+-- Follow the real resource dropdown and swatch through the queued Colors strip repaint.
+if flavor == "Mainline" then
+    local mw = Menu.Open(root, flavor, { clientScriptBindings = true, beforeCore = function(w)
+        Menu.InstallNativeUnitInputs(w)
+        local e = w.env
+        e.UnitClass = function() return "Rogue", "ROGUE", 4 end
+        e.UnitPowerType = function() return e.Enum.PowerType.Energy, "ENERGY" end
+        e.GetSpecialization = function() return 1 end
+        e.GetSpecializationInfo = function() return 259, "Assassination" end
+        -- Let the addon use its numeric defaults instead of the sandbox's missing-global placeholders.
+        e.SPEC_MONK_BREWMASTER, e.SPEC_MONK_WINDWALKER = false, false
+        e.STAGGER_YELLOW_TRANSITION, e.STAGGER_RED_TRANSITION = false, false
+    end })
+    local menu, gf = mw.M, mw.core.GF
+    local scene, create = nil, gf.NewPreviewScene
+    gf.NewPreviewScene = function(...)
+        local preview = create(...)
+        local paint = preview.ClassPower
+        preview.ClassPower = function(...)
+            scene = paint(...)
+            return scene
+        end
+        return preview
+    end
+    assert(menu.GetClassPowerPreviewSpec().key == "rogue_combo")
+    assert(mw:Select("opt_colors"))
+    menu.ColorsSetPainterCategory("resources")
+    mw:RunTimers()
+    local section = assert(menu.cache.opt_colors.sections.colors_class_power)
+    menu.Widgets.EnsureSectionContent(section)
+    section._msuf2CollapsibleEntry.SetOpenImmediate(true)
+    mw:RunTimers()
+    local function Widget(path)
+        local id = menu.ControlMeta("opt_colors", "advanced", "class_power.editor." .. path).controlId
+        return assert(menu.RuntimeControlCatalog.Get(id).widget)
+    end
+    local selector, swatch = Widget("resource_selector"), Widget("foreground_color")
+    local function SelectResource(token)
+        selector:SetValue(token)
+        selector._msuf2OnValueChanged(token)
+        mw:RunTimers()
+        assert(menu.colorsCPToken == token and scene.CP.visible and scene.CP.container:IsVisible(), token)
+    end
+    local function CheckTier(token, r, g, b)
+        SelectResource(token)
+        assert(scene.opts.sample.class == "MONK" and scene.CP.currentMax == 1, token .. " needs one Brewmaster bar")
+        swatch._msuf2OnColorChanged(r, g, b)
+        mw:RunTimers()
+        local bar = scene.CP.bars[1]
+        assert(bar:IsShown() and bar._msufCPR == r and bar._msufCPG == g and bar._msufCPB == b, token .. " tint")
+    end
+    CheckTier("STAGGER_YELLOW", .17, .23, .69)
+    CheckTier("STAGGER_RED", .31, .84, .05)
+    CheckTier("STAGGER_GREEN", .82, .12, .43)
+    SelectResource("STAGGER_YELLOW")
+    assert(scene.opts.sample.count == 42 and scene.CP.bars[1]._msufCPR == .17, "Moderate sample changed")
+    SelectResource("HOLY_POWER")
+    assert(scene.opts.sample.class == "PALADIN" and scene.opts.sample.count == 3 and scene.CP.currentMax == 5,
+        "lost Holy Power preview")
+    -- Explicit Combo Points uses the first matching key, druid_feral, even on a Rogue.
+    SelectResource("COMBO_POINTS")
+    assert(scene.opts.sample.class == "DRUID" and scene.opts.sample.count == 3 and scene.CP.currentMax == 5,
+        "lost Feral Combo Points preview")
 end
 
 print(string.format("menu_preview_repaint_budget_smoke: ok (%s)", flavor))
