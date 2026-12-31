@@ -230,6 +230,53 @@ if arg[4] == "--questions" then
     assert(not M.cache.uf_player and not M.cache.gf_indicators,
         "question coverage survey built a destination")
 end
+if flavor == "Mainline" then
+    local raid = M.GroupPage.SpellIndicators("raid").specs
+    local party = M.GroupPage.SpellIndicators("party").specs
+    local spec = "RestorationDruid"
+    local function Custom(ids)
+        return { ["1459"] = { enabled = true, custom = true, spellID = 1459, spells = ids, display = "Arcane Intellect" } }
+    end
+    local function Indicators(query)
+        field:SetText("")
+        field:GetScript("OnTextChanged")(field, true)
+        field:SetText(query)
+        field:GetScript("OnTextChanged")(field, true)
+        for pass = 1, 1000 do
+            if #mw.world.widgets.timers == 0 then break end
+            mw:RunTimers(1000)
+        end
+        local palette, hits = field._msuf2SearchPalette, {}
+        assert(palette:IsShown() and palette.paintedQuery == query and not M.searchResultsPending, query)
+        for _, row in ipairs(palette.visibleResults) do
+            local target = row.exactTarget
+            if target and target.prepareKind == "groupSpellIndicator" then
+                local scope = target.prepareValue:match("^(%a+):RestorationDruid:1459$")
+                if scope then
+                    assert(not hits[scope], "duplicate custom indicator in " .. scope)
+                    hits[scope] = row
+                end
+            end
+        end
+        return hits
+    end
+    raid[spec] = Custom("1459,21562")
+    assert(Indicators("21562").raid, "missing Raid-only custom indicator")
+    party[spec] = Custom("1459")
+    local extra = Indicators("21562")
+    assert(extra.raid and not extra.party, "Party hid or inherited the extra Raid spell ID")
+    local primary = Indicators("1459")
+    assert(primary.raid and primary.party, "same primary ID collapsed distinct group destinations")
+    for scope, name in pairs({ party = "Party", raid = "Raid" }) do
+        assert(M.Search.FormatBreadcrumb(primary[scope]):find(" > " .. M.Tr(name) .. " > ", 1, true),
+            "wrong group in custom indicator breadcrumb: " .. scope)
+    end
+    party[spec] = nil
+    local remaining = Indicators("1459")
+    assert(remaining.raid and not remaining.party and Indicators("21562").raid, "stale scope after Party removal")
+    field:SetText("")
+    field:GetScript("OnTextChanged")(field, true)
+end
 -- Interrupt the next input with a full, warm catalog. The menu closes on
 -- combat entry and must drop the completed index as well as the pending job.
 local state, widgets = M.Search._RenderContext.SEARCH_STATE, mw.world.widgets

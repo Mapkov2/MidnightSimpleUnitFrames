@@ -585,6 +585,7 @@ local function EmitSpellIndicatorRows(steps, emit, seenIDs)
     for _, kind in ipairs(GROUP_KINDS) do
         local gf = SupportsGroup(kind) and db["gf_" .. kind]
         local specs = type(gf) == "table" and type(gf.spellIndicators) == "table" and gf.spellIndicators.specs or nil
+        local scopedCrumb
         for _, specKey in ipairs(SortedKeys(specs)) do
             local specCfg = specs[specKey]
             local sInfo = specInfo[specKey]
@@ -592,8 +593,9 @@ local function EmitSpellIndicatorRows(steps, emit, seenIDs)
             local specDisplayTr = Tr(specDisplay)
             Each(steps, SortedKeys(specCfg), function(auraName)
                 local entry = specCfg[auraName]
-                local dedupe = specKey .. "\031" .. auraName
-                if type(entry) == "table" and (entry.custom == true or tonumber(auraName)) and not emitted[dedupe] then
+                if type(entry) ~= "table" or (entry.custom ~= true and not tonumber(auraName)) then return end
+                local prepareValue = kind .. ":" .. specKey .. ":" .. auraName
+                if not emitted[specKey .. "\031" .. auraName] and not emitted[prepareValue] then
                     local primary = tonumber(entry.spellID) or tonumber(auraName)
                     local liveName = SafeSpellName(primary)
                     local label = liveName or PlainString(entry.display) or tostring(primary or auraName)
@@ -611,8 +613,10 @@ local function EmitSpellIndicatorRows(steps, emit, seenIDs)
                             PushText(kw, kwSeen, SafeSpellName(idText))
                         end
                     end
-                    emitted[dedupe] = true
-                    EmitSpellIndicatorRow(emit, label, groupCrumb, sectionLabel, specDisplayTr, kind .. ":" .. specKey .. ":" .. auraName, kw)
+                    emitted[prepareValue] = true
+                    -- The result list distinguishes buttons without control IDs by their hint and label.
+                    scopedCrumb = scopedCrumb or (groupCrumb .. " > " .. Tr(editUnits["gf_" .. kind]))
+                    EmitSpellIndicatorRow(emit, label, scopedCrumb, sectionLabel, specDisplayTr, prepareValue, kw)
                 end
             end)
         end

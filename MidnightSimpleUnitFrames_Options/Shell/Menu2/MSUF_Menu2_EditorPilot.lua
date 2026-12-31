@@ -298,6 +298,8 @@ local function ResultScope(page, exact)
     if scopeSelectors[exact.prepareKind] then
         prepared = ScopeName(exact.prepareValue)
         if not prepared then return nil, "invalid scope" end
+    elseif exact.prepareKind == "groupSpellIndicator" then
+        prepared = ScopeName((exact.prepareValue or ""):match("^([%a]+):"))
     elseif exact.prepareKind == "groupAuraWorkspace" or exact.prepareKind == "groupStatus" then
         prepared = ScopeName((exact.prepareValue or ""):match("^([%a]+)_"))
     end
