@@ -134,12 +134,42 @@ if locale == "enUS" or locale == "enGB" then
     end
     for question, key in pairs({
         ["How do I hide the combat timer?"] = "gameplay.enableCombatTimer",
-        ["How do I show only dispellable debuffs?"] = "auras3.perUnit.player.filters.debuffs.includeDispellable",
         ["Show target buffs"] = "auras3.perUnit.target.layoutShared.showBuffs",
         ["Hide target debuffs"] = "auras3.perUnit.target.layoutShared.showDebuffs",
     }) do
         local first = api.SearchPages(question)[1]
         assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong setting for " .. question)
+    end
+    -- Classic exposes ownership filters in this lane, without the native group dispel switch.
+    local question = "How do I show only dispellable debuffs?"
+    local hits = api.SearchPages(question)
+    local key = "auras3.perUnit.player.filters.debuffs.includeDispellable"
+    local lane = "menu2.uf_player.auras.unit-workspace.lane.debuff.filters."
+    if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
+        local dispel, mine = lane .. "includedispellable", lane .. "only-mine"
+        local unavailable = flavor .. " exposed " .. key
+        local function CheckTarget(row)
+            local t = row.exactTarget
+            assert(not t or (t.settingKey ~= key and t.controlId ~= dispel), unavailable)
+            return t
+        end
+        local ownership
+        for _, row in ipairs(records) do
+            local t = CheckTarget(row)
+            if t and t.controlId == mine then ownership = t end
+        end
+        assert(ownership and ownership.settingKey == "auras3.perUnit.player.filters.debuffs.onlyMine"
+            and ownership.prepareKind == "unitAuraWorkspace" and ownership.prepareValue == "debuff_filters",
+            flavor .. " missing the player debuff ownership filter")
+        -- Related suggestions may appear. No other switch answers this exact player-lane request.
+        for _, row in ipairs(hits) do
+            local t = CheckTarget(row)
+            assert(not row.exactQueryHit, "wrong exact answer for " .. question .. " / " .. tostring(t and t.controlId or row.label))
+        end
+    else
+        local t = hits[1] and hits[1].exactTarget
+        assert(t and t.settingKey == key and t.controlId == lane .. "includedispellable"
+            and t.prepareKind == "unitAuraWorkspace" and t.prepareValue == "debuff_filters", "wrong setting for " .. question)
     end
     if flavor == "Mainline" then
         local function CheckPart(query, value, key)
@@ -189,6 +219,48 @@ if flavor == "Mainline" and locale == "enUS" then
     assert(field:GetText() == recent, "clicking history after Escape lost the query")
     field:SetText("")
     field:GetScript("OnTextChanged")(field, true)
+end
+if locale == "enUS" and (flavor == "Mainline" or flavor == "Vanilla") then
+    local expected = { party = true, raid = true, mythicraid = flavor == "Mainline" or nil }
+    local function countScope(row)
+        local scope = row.exactTarget.prepareValue:match("^(%a+)_buff_blacklist$")
+        assert(expected[scope], "unexpected or repeated Add custom buff scope")
+        expected[scope] = nil
+    end
+    local leader
+    for _, row in ipairs(api.SearchPages("Add custom buff")) do
+        if row.key == "gf_auras" and row.kind == "button" and row.labelNorm == "add custom buff" then
+            assert(not leader, "Add custom buff split across groups")
+            leader = row
+            countScope(row)
+            for _, member in ipairs(row.foldMembers or {}) do countScope(member) end
+        end
+    end
+    assert(leader and not next(expected), "missing Add custom buff group scope")
+end
+if flavor == "Mainline" and locale == "enUS" then
+    local prefix = "menu2.gf_auras.auras.group-workspace.lane."
+    local buff, debuff = prefix .. "buff.bars.bar-texture", prefix .. "debuff.bars.bar-texture"
+    local function textures(query, scope)
+        local found, first = {}
+        for _, row in ipairs(api.SearchPages(query)) do
+            local target = row.exactTarget
+            local id = target and target.controlId
+            if row.kind ~= "section" and (id == buff or id == debuff) then
+                assert(not found[id] and not row.foldNames and not row.foldMembers, "duplicate texture scope for " .. query)
+                if scope then
+                    local lane = id == buff and "buff" or "debuff"
+                    assert(target.prepareValue == scope .. "_" .. lane .. "_bars", "wrong texture lane for " .. query)
+                end
+                found[id], first = true, first or id
+            end
+        end
+        assert(found[buff] and found[debuff], "missing separate Buffs and Debuffs textures for " .. query)
+        return first
+    end
+    textures("aura bar texture")
+    textures("raid aura bar texture", "raid")
+    assert(textures("raid debuff aura bar texture", "raid") == debuff, "explicit Debuffs texture lost priority")
 end
 if arg[4] == "topics" then
     print("header topics " .. flavor .. " " .. locale .. " PASS")

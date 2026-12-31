@@ -722,6 +722,14 @@ local function GroupFoldKey(rec)
     local scope, setting = tostring(Search.StaticIndex.TargetField(rec, "settingKey")):match("^gf_(%a+)%.(.+)$")
     local name = GROUP_FOLD_NAMES[scope]
     if not name then return nil end
+    -- Renderer keys span independent lanes, while action IDs can include the group scope.
+    if setting == "auras.renderer" and rec.exactTarget.prepareKind == "groupAuraWorkspace" then
+        local view = rec.exactTarget.prepareValue
+        if type(view) ~= "string" then return nil end
+        local owner, part = view:match("^(%a+)_(.+)$")
+        if owner ~= scope then return nil end
+        setting = part
+    end
     return "gf\031" .. rec.key .. "\031" .. tostring(rec.kind) .. "\031" .. tostring(rec.labelNorm) .. "\031" .. setting, M.Tr(name)
 end
 function SearchIndexBuild.FoldKey(rec)
