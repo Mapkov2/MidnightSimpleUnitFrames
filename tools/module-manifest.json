@@ -18567,6 +18567,7 @@
     "Text",
     "Text Size",
     "Text on bar",
+    "The menu language %s could not be loaded, so MSUF uses %s. Turn on \"Midnight Simple Unit Frames - Locales\" in the AddOns list, then type /reload outside combat.",
     "The previous settings could not be restored; the history entry was kept.",
     "The saved Priority Frames list is full.",
     "This deletes every MSUF profile and setting on this account.",

@@ -54,6 +54,8 @@ local function CheckLivePack(lang, loader, full)
     end
 end
 
+local localeWarning = "The menu language %s could not be loaded, so MSUF uses %s. Turn on \"Midnight Simple Unit Frames - Locales\" in the AddOns list, then type /reload outside combat."
+
 -- A shifted field in a packed row must fail even when the loader still runs.
 local function CheckRuntimeTranslations(supported)
     local folder = root .. "/MidnightSimpleUnitFrames/Locales/"
@@ -70,6 +72,10 @@ local function CheckRuntimeTranslations(supported)
     for lang in pairs(supported) do
         local active = catalog[lang]
         Check(active, "no runtime translations for " .. lang)
+        if lang ~= "enUS" and lang ~= "enGB" then
+            Check(active[localeWarning] and active[localeWarning] ~= localeWarning,
+                lang .. " missing compact language pack warning")
+        end
         local options, full = {}, {}
         local pack = assert(loadfile(folder .. lang .. ".lua"))
         setfenv(pack, setmetatable({ _G = { MSUF = {} } }, { __index = _G }))
@@ -222,18 +228,25 @@ for _, case in ipairs({ { "deDE", "deDE" }, { "deDE", "frFR" }, { "enUS", "deDE"
     local suffix, addon = w.client.tocSuffix, "MidnightSimpleUnitFrames"
     w:LoadGraph(addon, World.Graph(root, World.CoreTOC(suffix), client, gameType), w.core)
     w.env.MSUF_DB = { general = { menuLocale = saved } }
-    local ns, calls, warned = w.core, 0, false
+    local ns, calls, warned = w.core, 0, 0
     ns.FinalizeLocale()
     local L = ns.L
     if shared then ns.RegisterLocale(saved).SuiteOnly = "Suite" end
-    ns.Chat = function(tone, message) warned = tone == "warn" and message:find("Locales", 1, true) end
+    local expected = ns.ChatLine("warn", localeWarning, ns.LOCALE_NAMES[saved], ns.LOCALE_NAMES[client])
+    local translated = ns.Translate(localeWarning) ~= localeWarning
     w.env.C_AddOns.LoadAddOn = function() calls = calls + 1 return false, "DISABLED" end
     w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(suffix), client, gameType), w.options)
     Check(not w:FirstFailure(), w:FirstFailure() and w:FirstFailure().message)
     Check(ns.OptionsLODReady and ns.LocaleAddonLoaded and ns.LOCALE == client
         and L == ns.L and L == ns.LocaleRegistry[client] and L["Search all settings"] ==
             (client == "deDE" and "Global suchen" or "Search all settings"), "client language missing with disabled companion")
-    Check(calls == (saved == client and 0 or 1) and (not not warned) == (saved ~= client),
+    for _, line in ipairs(w.prints) do
+        if line:find("Midnight Simple Unit Frames - Locales", 1, true) then
+            warned = warned + 1
+            Check(translated and line == expected, saved .. " missing translated language pack warning")
+        end
+    end
+    Check(calls == (saved == client and 0 or 1) and warned == calls,
         "wrong companion request or fallback warning")
     Check(L.Edit == (client == "deDE" and "Bearbeiten" or "Edit") and L.Slot == (client == "deDE" and "Steckplatz" or "Slot"),
         "compact override leaked into the fallback menu")
