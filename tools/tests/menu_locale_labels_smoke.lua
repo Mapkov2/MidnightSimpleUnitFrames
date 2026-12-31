@@ -224,6 +224,67 @@ Type(duration, "aus", 0, "Aus")
 Type(duration, "45s", 45, "45s")
 Type(duration, " off ", 0, "Aus")
 
+-- A name typed in the editor stays literal even when it is also a translation key.
+do
+    local prefix = "auras3.customContainers.perUnit.player.items.1."
+    local id = "auras3.player.custom.1."
+    local function Reveal(key)
+        local widget, row, editor = Rows.Show(mw, "player", prefix .. key)
+        return M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(editor, row)), widget, editor
+    end
+    local function Click(button)
+        assert(button:IsVisible() and button:IsEnabled())
+        World.FireScript(button, "OnClick", "LeftButton")
+        mw:RunTimers()
+    end
+    local enabled = Reveal("enabled")
+    if not enabled.get() then enabled.write(true) end
+    mw:RunTimers()
+    local function CheckName(name)
+        local access, box = Reveal("name")
+        if name then
+            box:SetText(name)
+            World.FireScript(box, "OnEnterPressed")
+            mw:RunTimers()
+        end
+        local expected = name or M.Format("Custom %d", 1)
+        assert(access.get() == expected)
+        local effect, _, editor = Reveal("frame.type")
+        if effect.get() ~= "border" then effect.write("border") end
+        mw:RunTimers()
+        Click(editor.layerButton)
+        local popup = assert(M.LayerOverview.popup)
+        local function Find(suffix)
+            for i = 1, popup._visibleCount do
+                local row = popup._rows[i]
+                if row._data and row._data.id == id .. suffix and row:IsVisible() then return row end
+            end
+        end
+        assert(Find("layer")._label:GetText() == expected, "layer overview translated the container name " .. expected)
+        Click(popup._more)
+        local full = M.Format("%s Full-Frame Effect", expected)
+        assert(Find("layer")._label:GetText() == expected and Find("frame.layer")._label:GetText() == full)
+        if name == "Target" then
+            local strata = {}
+            for _, row in ipairs(M.CollectFrameStrataRows()) do strata[row.id] = row.label end
+            assert(strata[id .. "strata"] == M.Format("%s Icons", name) and strata[id .. "frame.strata"] == full)
+            popup._search:SetText(name)
+            World.FireScript(popup._search, "OnTextChanged", true)
+            mw:RunTimers()
+            assert(popup._searching and Find("layer") and Find("frame.layer"), "literal search lost the effect")
+            local data = Find("layer")._data
+            assert(M.LayerOverview.SetLayerValue(data, data.layer == 9 and 8 or 9))
+            assert(M.GetHistoryState().undoLabel == M.Format("%s: %s", M.Tr("Layer"), name))
+        end
+        M.LayerOverview.Hide()
+        mw:RunTimers()
+        assert(Reveal("name").get() == expected)
+    end
+    CheckName(nil)
+    CheckName("Target_Q7")
+    CheckName("Target")
+end
+
 -- Blizzard's default pet frame keeps its player frame, so the switch that brings the pet frame back says so. The player's own does not.
 local nativeTooltip, lines = mw.env.GameTooltip, {}
 local function Keep(_, text) lines[#lines + 1] = tostring(text) end

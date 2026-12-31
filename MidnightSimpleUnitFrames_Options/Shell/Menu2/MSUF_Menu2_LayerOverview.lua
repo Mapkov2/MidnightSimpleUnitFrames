@@ -418,18 +418,19 @@ local function AuraCustomRows(sink, auras, scope)
         local item = items and items[index]
         local present = type(item) == "table"
         local token = tostring(present and item.id or index)
-        local fallback = index == 4
-            and (scope.key == "player" and "Defensive Buffs" or "Dots on target")
-            or M.Format("Custom %d", index)
-        local label = tostring(present and item.name or fallback)
+        local preset = index == 4 and (scope.key == "player" and "Defensive Buffs" or "Dots on target")
+        local name = present and item.name
+        local label = tostring(name or preset or M.Format("Custom %d", index))
+        local rawLabel = name and label ~= (preset or "Custom " .. index)
+        local shown = rawLabel and label or Tr(label)
         local enabled = present and item.enabled == true
         local frame = present and type(item.frame) == "table" and item.frame or nil
         local frameEnabled = enabled == true and frame ~= nil and frame.type ~= nil and frame.type ~= "none"
-        local frameLabel = string.format(Tr("%s Full-Frame Effect"), Tr(label))
+        local frameLabel = M.Format("%s Full-Frame Effect", shown)
         local function Emit(kind, suffix, rowLabel, value, default, rowEnabled, editKind)
             sink[kind](sink, {
                 id = "auras3." .. scope.key .. ".custom." .. token .. "." .. suffix,
-                area = "Unit Auras", scope = scope.label, label = rowLabel,
+                area = "Unit Auras", scope = scope.label, label = rowLabel, rawLabel = rawLabel,
                 value = value, default = default, enabled = rowEnabled,
                 settingKey = "auras3.customContainers." .. scope.key .. "." .. index .. "." .. suffix,
                 paths = { "auras3.customContainers.perUnit." .. scope.key .. ".items." .. index .. "." .. suffix },
@@ -437,7 +438,7 @@ local function AuraCustomRows(sink, auras, scope)
             })
         end
         Emit("Layer", "layer", label, present and item.layer or nil, 9, enabled, "aura-custom")
-        Emit("Strata", "strata", M.Format("%s Icons", Tr(label)), present and item.strata or nil, "AUTO", enabled, "aura-custom")
+        Emit("Strata", "strata", M.Format("%s Icons", shown), present and item.strata or nil, "AUTO", enabled, "aura-custom")
         Emit("Layer", "frame.layer", frameLabel, frame and frame.layer, 0, frameEnabled, "aura-custom-frame")
         Emit("Strata", "frame.strata", frameLabel, frame and frame.strata, "AUTO", frameEnabled, "aura-custom-frame")
     end
@@ -726,7 +727,8 @@ end
 
 local function RunLayerHistory(row, callback, fieldLabel)
     if type(M.RunWithHistory) == "function" then
-        return M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("%s: %s", Tr(fieldLabel or "Layer"), Tr(tostring(row.label)))),
+        local label = row.rawLabel and row.label or Tr(tostring(row.label))
+        return M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("%s: %s", Tr(fieldLabel or "Layer"), label)),
             "layer-overview:" .. tostring(row.id), callback)
     end
     return callback()
