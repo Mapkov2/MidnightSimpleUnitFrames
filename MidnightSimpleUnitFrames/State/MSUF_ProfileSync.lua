@@ -441,7 +441,7 @@ local function ScreenPlaceFamily(key)
     if DETACHED_SCREEN_PLACE[key] then return "detached" end
     if Fields.ScreenPlace[key] then return "frame" end
 end
-local function ScaleScreenPositionChanges(changes, group, source, target, pending)
+local function ScaleScreenPositionChanges(changes, group, source, target, member)
     local scaled, variantPlaceRoot, blockedReferenceRoot = nil, {}, {}
     local function MarkVariantPlaces(db)
         local entries = db.profileVariants and db.profileVariants.entries or {}
@@ -473,6 +473,24 @@ local function ScaleScreenPositionChanges(changes, group, source, target, pendin
             blockedReferenceRoot[path[1]] = true
         end
     end
+    -- A full copy owns its change list. When a reference stays local, equal raw
+    -- coordinates may describe different positions. Compare those after scaling.
+    local rawCount = #changes
+    if member then
+        for root in pairs(blockedReferenceRoot) do
+            local from, to = source[root], member[root]
+            if type(from) == "table" and type(to) == "table"
+                and from.screenPositionMode == "relativeHeight" and to.screenPositionMode == "relativeHeight"
+                and (from.screenPositionHeight ~= to.screenPositionHeight or from.screenPositionWidth ~= to.screenPositionWidth) then
+                for key in pairs(Fields.ScreenPlace) do
+                    local value = from[key]
+                    if type(value) == "number" and value ~= 0 and value == to[key] then
+                        changes[#changes + 1] = { path = { root, key }, value = value }
+                    end
+                end
+            end
+        end
+    end
     for index, field in ipairs(changes) do
         local path, key = field.path, field.path[#field.path]
         local value = field.value
@@ -483,7 +501,7 @@ local function ScaleScreenPositionChanges(changes, group, source, target, pendin
         elseif #path == 2 and blockedReferenceRoot[path[1]] and SCREEN_PLACE_MEMBER[key] then
             BeginCopy(index)
             scaled[index] = false
-        elseif #path == 2 and not pending and SCREEN_PLACE_MEMBER[key] then
+        elseif #path == 2 and not member and SCREEN_PLACE_MEMBER[key] then
             BeginCopy(index)
             scaled[index] = false
         elseif #path == 2 and Fields.ScreenPlace[key] and type(value) == "number" then
@@ -492,7 +510,7 @@ local function ScaleScreenPositionChanges(changes, group, source, target, pendin
             local targetMode = Fields.Read(target, { root, "screenPositionMode" })
             local sourceHeight = Fields.Read(source, { root, "screenPositionHeight" })
             local targetHeight = Fields.Read(target, { root, "screenPositionHeight" })
-            if (not pending or blockedReferenceRoot[root])
+            if (not member or blockedReferenceRoot[root])
                 and sourceMode == "relativeHeight" and targetMode == "relativeHeight"
                 and type(sourceHeight) == "number" and type(targetHeight) == "number"
                 and sourceHeight >= 400 and sourceHeight <= 10000
@@ -522,6 +540,9 @@ local function ScaleScreenPositionChanges(changes, group, source, target, pendin
             if value ~= field.value then
                 BeginCopy(index)
                 scaled[index] = { path = path, value = value, remove = field.remove }
+            elseif index > rawCount then
+                BeginCopy(index)
+                scaled[index] = false
             elseif scaled then
                 scaled[index] = field
             end
@@ -1105,7 +1126,7 @@ local function ApplyMemberChanges(profile, group, source, changes, pending, layo
     end
     local entries = target.profileVariants and target.profileVariants.entries
     local isExternal = entries and entries[1] and Fields.IsExternal
-    changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
+    changes = ScaleScreenPositionChanges(changes, group, source, target, member)
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
             local excluded

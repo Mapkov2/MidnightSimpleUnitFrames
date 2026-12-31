@@ -2895,9 +2895,10 @@ do
 end
 -- A group can exclude an axis whose stored value already equals the source;
 -- the exclusion still retains the target reference for scaling its sibling.
-do
+-- A numerically equal Y also needs conversion when the target keeps its reference.
+for _, initialY in ipairs({ 4, 60 }) do
     local first = { player = { offsetX = 81, offsetY = 60, screenPositionMode = "relativeHeight", screenPositionHeight = 1200 } }
-    local second = { player = { offsetX = 81, offsetY = 4, screenPositionMode = "relativeHeight", screenPositionHeight = 600 } }
+    local second = { player = { offsetX = 81, offsetY = initialY, screenPositionMode = "relativeHeight", screenPositionHeight = 600 } }
     MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
     MSUF_ActiveProfile, MSUF_DB = "First", first
     assert(S.Replace({
@@ -2906,7 +2907,7 @@ do
     }))
     assert(S.Flush(true))
     assert(second.player.offsetX == 81 and second.player.offsetY == 30 and second.player.screenPositionHeight == 600,
-        "an unchanged excluded X failed to retain the target reference for Y scaling")
+        "an unchanged excluded X failed to retain the target reference for Y scaling, starting Y=" .. initialY)
 end
 -- An older stored member must run the same one-time migration as a profile
 -- switch before current settings are written into it.
