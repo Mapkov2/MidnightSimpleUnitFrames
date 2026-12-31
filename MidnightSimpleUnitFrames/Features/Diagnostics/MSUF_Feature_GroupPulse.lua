@@ -195,6 +195,14 @@ local function ForEachGroupFrame(fn)
   return false
 end
 
+local function StartWindow()
+  for _, bucket in pairs(buckets) do
+    bucket.calls = 0
+    bucket.seconds = 0
+  end
+  startedAt = GetTimePreciseSec()
+end
+
 local function Enable()
   if not ForEachGroupFrame(WrapFrame) then
     print("|cff7fd5ffMSUF|r group pulse: no group-frame adapter available")
@@ -202,7 +210,7 @@ local function Enable()
   end
   WrapKnownDrivers()
   enabled = true
-  startedAt = GetTimePreciseSec()
+  StartWindow()
   print("|cff7fd5ffMSUF|r group pulse ON — fight, then /msufgp dump")
 end
 
@@ -215,11 +223,7 @@ local function Disable()
 end
 
 local function Reset()
-  for _, bucket in pairs(buckets) do
-    bucket.calls = 0
-    bucket.seconds = 0
-  end
-  startedAt = GetTimePreciseSec()
+  StartWindow()
   print("|cff7fd5ffMSUF|r group pulse buckets reset")
 end
 

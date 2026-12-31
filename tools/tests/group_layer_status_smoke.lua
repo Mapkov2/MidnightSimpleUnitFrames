@@ -7,8 +7,13 @@ local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local reasons, offline, npc = {}, {}, {}
 local inside, phaseReads, observedUnit = false, 0, nil
 local afk = false
+local pulseTime, timing = 100, false
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     local env = world.env
+    env.GetTimePreciseSec = function()
+        if timing then pulseTime = pulseTime + 1 / 1024 end
+        return pulseTime
+    end
     env.type, env.issecretvalue = type, issecretvalue
     env.Enum = setmetatable({ PhaseReason = { Sharding = 1, Phasing = 2 } }, { __index = env.Enum })
     env.IsInInstance = function() return inside, inside and "party" or "none" end
@@ -560,6 +565,48 @@ if forever then
     owner:Release()
 end
 local violations = stop()
+
+-- Each successful /msufgp on starts a fresh window, including after route restoration.
+do
+    local pulse = assert(h.env.SlashCmdList.MSUFGROUPPULSE)
+    local route = assert(frame.UNIT_HEALTH)
+    local function Dump(at)
+        pulseTime = at
+        local prints = h.world.prints
+        local first = #prints + 1
+        pulse("dump")
+        return table.concat(prints, "\n", first)
+    end
+    local function Empty(at)
+        local out = Dump(at)
+        assert(out:find("1.0s window, event routes total 0.00ms (0.000ms/s), 0 dispatches", 1, true)
+            and not out:find("UNIT_HEALTH") and not out:find("inside routes:"), "stale GroupPulse window: " .. out)
+    end
+    pulse("on")
+    Empty(101)
+    timing = true
+    frame:GetScript("OnEvent")(frame, "UNIT_HEALTH", "party1")
+    timing = false
+    local first = Dump(110)
+    assert(first:find("10.0s window", 1, true) and first:find("1 dispatches", 1, true)
+        and first:match("UNIT_HEALTH%s+[%d%.]+ms%s+1 calls") and not first:find("total 0.00ms", 1, true))
+    pulse("off")
+    assert(frame.UNIT_HEALTH == route and Dump(111):find("UNIT_HEALTH"), "off lost the last sample or route")
+    pulseTime = 200
+    pulse("on")
+    Empty(201)
+    frame:GetScript("OnEvent")(frame, "UNIT_HEALTH", "party1")
+    local fresh = Dump(202)
+    assert(fresh:find("total 0.00ms (0.000ms/s), 1 dispatches", 1, true) and fresh:find("UNIT_HEALTH"),
+        "cached route lost a call or retained old time")
+    pulse("reset")
+    Empty(203)
+    frame:GetScript("OnEvent")(frame, "UNIT_HEALTH", "party1")
+    pulse("on")
+    Empty(204)
+    pulse("off")
+    assert(frame.UNIT_HEALTH == route)
+end
 assert(#violations == 0, table.concat(violations, "\n"))
 assert(#h.violations == 0, "protected write: " .. tostring(h.violations[1]))
 print("group_layer_status_smoke: PASS (" .. flavor .. ": party/raid, events, instance, secrets, combat, disabled)")
