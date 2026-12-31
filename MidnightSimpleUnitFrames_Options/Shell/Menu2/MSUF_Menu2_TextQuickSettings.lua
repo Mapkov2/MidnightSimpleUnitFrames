@@ -457,7 +457,7 @@ end
 
 function W.EditorNameColorTarget(scope, invoke)
     local target = EditorRGBTarget(CustomNameTarget(scope, true), invoke)
-    function target.getRGB() return M.GlobalFontsParts.CustomNameColorRGB(scope) end
+    function target.getRGB() return invoke(M.GlobalFontsParts.CustomNameColorRGB, scope) end
     return target
 end
 
@@ -493,10 +493,14 @@ function W.GroupFontColorTarget(scope, editor)
     return target
 end
 
+function W.EditorGroupFontColorTarget(scope, invoke)
+    return EditorRGBTarget(W.GroupFontColorTarget(scope, true), invoke)
+end
+
 local function DefaultFontTarget(scope, group, invoke)
     if group and GlobalPage().GroupFontRGB(scope) then
-        local target = W.GroupFontColorTarget(scope, invoke ~= nil)
-        return invoke and EditorRGBTarget(target, invoke) or target
+        if invoke then return W.EditorGroupFontColorTarget(scope, invoke) end
+        return W.GroupFontColorTarget(scope, false)
     end
     return GlobalFontTarget(group and CurrentKind() == "status")
 end

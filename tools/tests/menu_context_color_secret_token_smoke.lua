@@ -141,4 +141,32 @@ for _, scope in ipairs({ "all frames", "party", "raid", "mythicraid" }) do
         OpenParts(Size(ui), scope)
     end, restricted)
 end
+-- Deferred swatches keep the selector's scope, but resolve the live owner of the mode on each paint.
+if flavor == "Mainline" then
+    local db, gp, parts = M.EnsureDB(), M.GlobalPage, M.GlobalFontsParts
+    local raid, mythic = db.gf_raid, db.gf_mythicraid
+    raid.fontOverride, raid.fontStyle, raid.nameColorR = false, nil, 0.9
+    mythic.fontOverride, mythic.fontStyle = false, { nameColorMode = true }
+    mythic.nameColorMode, mythic.nameColorR, mythic.nameColorG, mythic.nameColorB = "CUSTOM", 0.12, 0.36, 0.78
+    db.general.nameColorMode, db.general.nameColorR, db.general.nameColorG = "CUSTOM", 0.4, 0.5
+    local function Swatch(scope) return gp.FontTextColorValuesFor(scope, "name")[3].swatchColor end
+    local function Exact(scope) return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(Swatch, scope) end
+    local combined, raidOnly, mythicOnly = Swatch("gf_raid"), Exact("gf_raid"), Exact("gf_mythicraid")
+    assert(gp.FontTextColorModeGetFor("gf_raid", "name") == "CUSTOM" and not M.editorFontScope)
+    assert(Same(combined(), { 0.12, 0.36, 0.78, 1 }), "Raid swatch missed the Mythic mode owner")
+    assert(raidOnly()[1] == 0.4 and parts.CustomNameColorRGB("gf_raid") == 0.4, "Raid source read the partner")
+    raid.fontStyle, raid.nameColorMode, raid.nameColorG, raid.nameColorB = { nameColorMode = true }, "CUSTOM", nil, 0.2
+    assert(Same(combined(), { 0.9, 1, 0.2, 1 }), "first owner must supply all channels, including missing green")
+    assert(mythicOnly()[1] == 0.12 and parts.CustomNameColorRGB("gf_mythicraid") == 0.12, "Mythic source changed")
+    raid.fontStyle.nameColorMode, mythic.fontStyle.nameColorMode = false, false
+    assert(combined()[1] == 0.4, "unowned color did not follow All frames")
+    local function Custom(scope) return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(gp.FontScopeHasCustom, scope) end
+    assert(not Custom("shared") and not Custom("gf_raid") and not gp.FontScopeHasCustom("gf_raid"), "false mask counted")
+    mythic.fontStyle.textBackdrop, mythic.textBackdrop = true, false
+    assert(Custom("gf_mythicraid") and not Custom("gf_raid") and gp.FontScopeHasCustom("gf_raid"), "saved false lost")
+    db.target.fontOverride, db.target.fontStyle, db.target.fontTextAlpha = false, { fontTextAlpha = true }, 0.7
+    assert(Custom("target") and not gp.FontOverrideGetFor("target"), "a single alpha must not enable the master switch")
+    db.target.fontOverride, db.target.fontStyle = true, nil
+    assert(Custom("target"), "whole-style ownership lost")
+end
 print("PASS context colours take the no-unit fallback for restricted unit answers: " .. flavor)

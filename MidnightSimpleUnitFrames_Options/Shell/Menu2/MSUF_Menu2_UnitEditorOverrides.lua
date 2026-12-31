@@ -149,10 +149,14 @@ local AURA_BORDER_FIELDS = {
     hlPrioOrder = true, hlPrioEnabled = true, highlightPrioEnabled = true,
 }
 local OUTLINE_FONT_FIELDS = { boldText = true, noOutline = true, fontOutline = true }
-local NAME_FORMAT_FIELDS = {
-    nameFormat = true, shortenNames = true, shortenNameMaxChars = true, shortenNameClipSide = true, shortenNameShowDots = true,
-    nameShortenEnabled = true, nameMaxChars = true, nameClipSide = true, nameNoEllipsis = true,
+-- Profiles may retain both unit and group spellings. Read/reset the whole
+-- setting, but continue writing only the destination renderer's keys.
+local NAME_FORMAT_KEYS = {
+    "nameFormat", "shortenNames", "shortenNameMaxChars", "shortenNameClipSide", "shortenNameShowDots",
+    "nameShortenEnabled", "nameMaxChars", "nameClipSide", "nameNoEllipsis", "shortenNameFrontMaskPx",
 }
+local NAME_FORMAT_FIELDS = {}
+for _, key in ipairs(NAME_FORMAT_KEYS) do NAME_FORMAT_FIELDS[key] = true end
 local UNIT_NAME_KEYS = { "nameFormat", "shortenNames", "shortenNameMaxChars", "shortenNameClipSide", "shortenNameShowDots" }
 local GROUP_NAME_KEYS = { "nameFormat", "nameShortenEnabled", "nameMaxChars", "nameClipSide", "nameNoEllipsis" }
 local FONT_COMPANIONS = {
@@ -197,8 +201,8 @@ local function OwnsBarKey(conf, key)
     return MSUF.UF.BarKeyOwned(conf, key)
 end
 
-local function OwnsFontKey(conf, key)
-    return conf[key] ~= nil and MSUF.UF.FontKeyOwned(conf, key)
+local function OwnsFontKey(scope, conf, key)
+    return MSUF.UF.FontKeyOwned(conf, key) and M.GlobalPage.FontFieldActive(scope, conf, key)
 end
 
 local function FontKeysForScope(scope, field)
@@ -206,7 +210,7 @@ local function FontKeysForScope(scope, field)
         return IsGroupScope(scope) and { "fontOutline" } or { "boldText", "noOutline" }
     end
     if NAME_FORMAT_FIELDS[field] then
-        return IsGroupScope(scope) and GROUP_NAME_KEYS or UNIT_NAME_KEYS
+        return NAME_FORMAT_KEYS
     end
     return FONT_COMPANIONS[field] or { field }
 end
@@ -215,7 +219,7 @@ local function Customized(scope, conf, kind, field)
     if not conf then return false end
     if kind == "font" then
         for _, key in ipairs(FontKeysForScope(scope, field)) do
-            if OwnsFontKey(conf, key) then return true end
+            if OwnsFontKey(scope, conf, key) then return true end
         end
         return false
     end
@@ -223,6 +227,10 @@ local function Customized(scope, conf, kind, field)
     if not keys then return OwnsBarKey(conf, field) end
     for _, key in ipairs(keys) do if OwnsBarKey(conf, key) then return true end end
     return false
+end
+
+function Overrides.HasNameFormat(scope, conf)
+    return Customized(scope, conf, "font", "nameFormat")
 end
 
 local function RefreshTargetScope(scope, kind, field)
@@ -408,7 +416,7 @@ local function TransferFont(destScope, sourceScope, source, field, into)
         end
     else
         for _, key in ipairs(FontKeysForScope(destScope, field)) do
-            if OwnsFontKey(source, key) then
+            if OwnsFontKey(sourceScope, source, key) then
                 dest[key] = M.DeepCopy(source[key])
                 M.GlobalPage.SetFontKeyOwner(dest, key, true)
             else
@@ -520,7 +528,7 @@ local function OwnsOther(scope, conf, g, kind, field)
                 or side ~= (g.shortenNameClipSide or (IsGroupScope(scope) and "RIGHT" or "LEFT"))
         end
         for _, key in ipairs(FontKeysForScope(scope, field)) do
-            if OwnsFontKey(conf, key) and not Same(conf[key], g[key]) then return true end
+            if OwnsFontKey(scope, conf, key) and not Same(conf[key], g[key]) then return true end
         end
         return false
     end
@@ -588,7 +596,7 @@ local function PromoteToDefault(sourceScope, kind, field)
             end
         else
             for _, key in ipairs(FontKeysForScope(sourceScope, field)) do
-                if OwnsFontKey(source, key) then g[key] = M.DeepCopy(source[key]) end
+                if OwnsFontKey(sourceScope, source, key) then g[key] = M.DeepCopy(source[key]) end
             end
         end
         ResetFontField(sourceScope, source, field)

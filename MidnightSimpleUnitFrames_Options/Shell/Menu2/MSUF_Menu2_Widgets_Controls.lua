@@ -1267,6 +1267,7 @@ end
 W.TypedForOtherProfile = TypedForOtherProfile
 local function CurrentSliderEdit(edit, value)
     return not TypedForOtherProfile(edit) and (edit._msuf2EditStartValue == nil or value == edit._msuf2EditStartValue)
+        and (not edit._msuf2CurrentEdit or edit:_msuf2CurrentEdit())
 end
 --- Value edit box of a slider: Enter and focus loss commit, Escape restores.
 local function WireSliderEditBox(slider, edit, FormatValue)

@@ -174,7 +174,8 @@ local function RestoreFontOwners(entry, fields, captured)
 end
 local function ScopeRead(scope, flag, sharedTable, key, default)
     scope = NormalizeScopeKey(scope)
-    if IsFrameScope(scope) and (flag == "hlOverride" or flag == "fontOverride") then
+    if IsFrameScope(scope) and (flag == "hlOverride" or flag == "fontOverride")
+        or scope == "nameplates" and flag == "fontOverride" then
         local db, keys = DB(), ScopeDBKeys(scope)
         local owned = flag == "hlOverride" and MSUF.UF.BarKeyOwned or MSUF.UF.FontKeyOwned
         for i = 1, #(keys or {}) do
@@ -601,15 +602,15 @@ local function BarsFlagForKey(scope, key)
 end
 -- ScopeDBKeys of the group scopes, kept static: page refreshes ask per scope value,
 -- and the selector and current-scope values are already canonical.
-local GROUP_TEXTURE_SCOPES = { gf_party = { "gf_party" }, gf_raid = { "gf_raid", "gf_mythicraid" } }
-local function GroupTextureScopeKeys(scope)
+local GROUP_SCOPES = { gf_party = { "gf_party" }, gf_raid = { "gf_raid", "gf_mythicraid" } }
+local function GroupScopeKeys(scope)
     if (scope == M.editorBarsScope or scope == M.editorFontScope) and groupEditorScopes[scope] then return groupEditorScopes[scope] end
-    local keys = GROUP_TEXTURE_SCOPES[scope]
+    local keys = GROUP_SCOPES[scope]
     if keys or scope == "shared" or UNIT_SCOPE_KEYS[scope] then return keys end
-    return GROUP_TEXTURE_SCOPES[NormalizeScopeKey(scope)]
+    return GROUP_SCOPES[NormalizeScopeKey(scope)]
 end
 local function GroupTexturesOwned(scope, key)
-    local keys = GroupTextureScopeKeys(scope)
+    local keys = GroupScopeKeys(scope)
     if not keys then return false end
     local db = DB()
     for i = 1, #keys do
@@ -619,7 +620,7 @@ local function GroupTexturesOwned(scope, key)
 end
 -- The texture key a group scope's frames draw; nil when they draw the shared one.
 local function GroupTextureRead(scope, key)
-    local keys = GroupTextureScopeKeys(scope)
+    local keys = GroupScopeKeys(scope)
     if not keys then return nil end
     local db = DB()
     for i = 1, #keys do
@@ -631,7 +632,7 @@ end
 -- A Bars page texture pick owns the group textures (true); Custom settings on, off
 -- or Reset hands them back to that switch (nil).
 local function SetGroupTextureOwner(scope, owned)
-    local keys = GroupTextureScopeKeys(scope)
+    local keys = GroupScopeKeys(scope)
     if not keys then return end
     local db = DB()
     for i = 1, #keys do
@@ -666,10 +667,85 @@ local function FontOverrideGetFor(scope)
     scope = NormalizeScopeKey(scope)
     return scope ~= "shared" and ScopeHasOverride(scope, "fontOverride")
 end
+-- Presence alone cannot tell whether an owned field affects the renderer.
+-- A group format can own raw details. Only unit names read the class flag.
+local function FontFieldActive(scope, entry, key)
+    if key == "nameClassColor" then return not IsGFScope(scope) end
+    if entry[key] ~= nil or key == "nameColorMode" then return true end
+    if key == "nameFormat" then return IsGFScope(scope) end
+    if key == "nameShortenEnabled" and IsGFScope(scope) then
+        local format = MSUF.UF.FontKeyOwned(entry, "nameFormat") and entry.nameFormat or G().nameFormat
+        return MSUF.UFText.ResolveNameFormat(format) == nil
+    end
+    return false
+end
+local function FontScopeHasCustom(scope)
+    local keys = ScopeDBKeys(scope)
+    if not keys then return false end
+    local db = DB()
+    for i = 1, #keys do
+        local entry = db[keys[i]]
+        if entry and entry.fontOverride == true then return true end
+        local style = entry and entry.fontStyle
+        if type(style) == "table" then
+            for key, own in pairs(style) do
+                if own == true and M.FontScopeKeys[key] and FontFieldActive(scope, entry, key) then return true end
+            end
+        end
+    end
+    return false
+end
+local GROUP_NAME_ALIASES = {
+    nameShortenEnabled = "shortenNames", nameMaxChars = "shortenNameMaxChars",
+    nameClipSide = "shortenNameClipSide", nameNoEllipsis = "shortenNameShowDots",
+}
+local function KeepGroupAliasInactive(entry, key)
+    local alias = GROUP_NAME_ALIASES[key]
+    local owners = entry.fontStyle
+    if entry[alias] ~= nil and (type(owners) ~= "table" or owners[alias] == nil) then
+        SetFontKeyOwner(entry, alias, false)
+    end
+end
+-- Owning a cut makes all raw details visible to the renderer. A value lent by
+-- the style switch is still inherited unless the player edited that field.
+local function PreserveGroupCutDetails(entry)
+    local owns = MSUF.UF.FontKeyOwned
+    local hasFormat = owns(entry, "nameFormat")
+    local owners = type(entry.fontStyle) == "table" and entry.fontStyle
+    for key in pairs(GROUP_NAME_ALIASES) do
+        if key ~= "nameShortenEnabled" and entry[key] ~= nil and not (owners and owners[key] == true) then
+            local _, temporary = M.ControlSchema.OriginalValue(entry, key)
+            if temporary or not hasFormat and not owns(entry, key) then
+                M.ControlSchema.Companion(entry, key, true, nil)
+                KeepGroupAliasInactive(entry, key)
+            end
+        end
+    end
+end
 local function SeedGFFontOverride(entry, enabled)
+    local owners = type(entry.fontStyle) == "table" and entry.fontStyle
+    if enabled and entry.fontOverride ~= true and owners then
+        -- A separately owned format or detail can have a deliberate gap.
+        -- Do not let the master reactivate a dormant spelling on the next import.
+        for key in pairs(GROUP_NAME_ALIASES) do
+            if (owners.nameFormat == true or owners[key] == true) and entry[key] == nil then
+                KeepGroupAliasInactive(entry, key)
+            end
+        end
+    end
+    if owners and owners.nameFormat == true then return end
+    -- A saved cut owns even zero and false. Older styles used the shortening
+    -- switch without a format. On disable still release any temporary seeds.
+    if enabled then
+        local format = entry.nameFormat
+        if owners and owners.nameFormat == false then format = nil end
+        if format == "CUT" or format == "ABBREV_CUT" then return end
+        if (format == nil or format == "LEGACY") and (entry.nameShortenEnabled == true
+            or entry.nameShortenEnabled == nil and (tonumber(entry.nameMaxChars) or 0) > 0) then return end
+    end
     local general = G()
     local function Detail(key, value, inherited)
-        if not enabled and type(entry.fontStyle) == "table" and entry.fontStyle[key] == true then
+        if not enabled and owners and owners[key] == true then
             M.ControlSchema.ForgetProjection(entry, key)
             return
         end
@@ -700,7 +776,9 @@ local function FontOverrideSetFor(scope, enabled, reason)
             for _, colorKey in ipairs(FONT_NAME_COLOR_KEYS) do
                 if owners[colorKey] == nil then
                     local value = entry[colorKey]
-                    local explicit = value ~= nil and value ~= false and not (colorKey == "nameColorMode" and value == "DEFAULT")
+                    -- Nameplates store an explicit Default as false flags and mark inherited copies separately.
+                    local explicit = value ~= nil and (scope == "nameplates"
+                        or value ~= false and not (colorKey == "nameColorMode" and value == "DEFAULT"))
                     M.ControlSchema.Companion(owners, colorKey, true, explicit)
                 end
             end
@@ -708,7 +786,13 @@ local function FontOverrideSetFor(scope, enabled, reason)
             local owners = entry.fontStyle
             if type(owners) == "table" then
                 for _, colorKey in ipairs(FONT_NAME_COLOR_KEYS) do
-                    M.ControlSchema.Companion(owners, colorKey, false)
+                    if scope == "nameplates" and owners[colorKey] == false and entry[colorKey] ~= nil then
+                        -- A dormant copy must remain inherited when the scope is enabled again.
+                        M.ControlSchema.ForgetProjection(owners, colorKey)
+                    else
+                        M.ControlSchema.Companion(owners, colorKey, false)
+                        if scope == "nameplates" and owners[colorKey] == true then owners[colorKey] = nil end
+                    end
                 end
                 if not next(owners) then entry.fontStyle = nil end
             end
@@ -735,8 +819,14 @@ local function FontOutlineGetFor(scope)
         if G().boldText == true then return "THICKOUTLINE" end
         return "OUTLINE"
     end
-    if FontScopeGetFor(scope, "noOutline", false) then return "NONE" end
-    if FontScopeGetFor(scope, "boldText", false) then return "THICKOUTLINE" end
+    -- Resolve the pair together, as ResolveFontFlags does. A missing half
+    -- of a local outline must not pick up a second choice from All frames.
+    local entry = scope ~= "shared" and DB()[scope]
+    local owned = MSUF.UF.FontKeyOwned
+    if not (entry and (entry.noOutline ~= nil or entry.boldText ~= nil)
+        and (owned(entry, "noOutline") or owned(entry, "boldText"))) then entry = G() end
+    if entry.noOutline then return "NONE" end
+    if entry.boldText then return "THICKOUTLINE" end
     return "OUTLINE"
 end
 local function FontOutlineSetFor(scope, value, reason)
@@ -774,27 +864,29 @@ local function NormalizeFontTextColorKind(scope, kind)
     if kind == "power" or kind == "resource" or kind == "power_text" then return "power" end
     return nil
 end
+local function FontNameColorOwner(scope, keys)
+    local db = DB()
+    for i = 1, keys and #keys or 1 do
+        local entry = db[keys and keys[i] or scope]
+        if MSUF.UF.FontKeyOwned(entry, "nameColorMode") then return entry end
+    end
+end
 local function FontTextColorModeGetFor(scope, kind)
     scope = NormalizeScopeKey(scope)
     kind = NormalizeFontTextColorKind(scope, kind)
     if kind == "group" then
-        local db, keys = DB(), ScopeDBKeys(scope)
-        for i = 1, #(keys or {}) do
-            local entry = db[keys[i]]
-            if entry and MSUF.UF.FontKeyOwned(entry, "nameColorMode") then
-                local value = tostring(entry.nameColorMode or "DEFAULT"):upper()
-                if value == "CLASS" or value == "CUSTOM" then return value end
-                return "DEFAULT"
-            end
+        local entry = FontNameColorOwner(scope, GroupScopeKeys(scope))
+        if entry then
+            local value = tostring(entry.nameColorMode or "DEFAULT"):upper()
+            if value == "CLASS" or value == "CUSTOM" then return value end
+            return "DEFAULT"
         end
         if tostring(G().nameColorMode or ""):upper() == "CUSTOM" then return "CUSTOM" end
         return G().nameClassColor == true and "CLASS" or "DEFAULT"
     elseif kind == "player" then
-        -- CUSTOM is stored in nameColorMode, the same key group frames use. The
-        -- legacy nameClassColor boolean stays in sync on write, so the engine's
-        -- fallback and older profiles keep resolving CLASS/DEFAULT correctly.
-        if tostring(FontScopeGetFor(scope, "nameColorMode", "") or ""):upper() == "CUSTOM" then return "CUSTOM" end
-        return FontScopeGetFor(scope, "nameClassColor", false) and "CLASS" or "DEFAULT"
+        local class, _, _, custom = MSUF.UF.Config.ResolveNameColorFlags(G(), scope ~= "shared" and DB()[scope])
+        if custom ~= nil then return "CUSTOM" end
+        return class and "CLASS" or "DEFAULT"
     elseif kind == "npc" then
         if FontScopeGetFor(scope, "nameNpcClassColor", false) then return "CLASS" end
         return FontScopeGetFor(scope, "npcNameRed", false) and "NPC" or "DEFAULT"
@@ -1143,9 +1235,10 @@ M.Assign(GlobalPage, {
     UNIT_SCOPE_KEYS = UNIT_SCOPE_KEYS, GRADIENT_DIR_KEYS = GRADIENT_DIR_KEYS, PRIORITY_LABELS = PRIORITY_LABELS,
     DB = DB, G = G, Bars = Bars,
     ReadG = ReadG, Targeted = Targeted, SetG = SetG, ReadGBool = ReadGBool, SetGBool = SetGBool,
-    ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys,
+    ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys, GroupScopeKeys = GroupScopeKeys,
     KeepBarGeometry = KeepBarGeometry, RestoreBarGeometry = RestoreBarGeometry,
     SetBarKeyOwner = ReplaceBarKeyOwner, CaptureBarOwners = CaptureBarOwners, RestoreBarOwners = RestoreBarOwners,
+    PreserveGroupCutDetails = PreserveGroupCutDetails,
     SetFontKeyOwner = SetFontKeyOwner, CaptureFontOwners = CaptureFontOwners, RestoreFontOwners = RestoreFontOwners,
     ScopeHasOverride = ScopeHasOverride, ScopeSetOverride = ScopeSetOverride, ScopeRead = ScopeRead, ScopeWrite = ScopeWrite,
     GradientKeyActive = GradientKeyActive, MarkGradientKey = MarkGradientKey,
@@ -1156,8 +1249,10 @@ M.Assign(GlobalPage, {
     SetGroupTextureOwner = SetGroupTextureOwner,
     ApplyFontsFor = ApplyFontsFor, FontScopeGetFor = FontScopeGetFor, FontScopeSetFor = FontScopeSetFor,
     FontOverrideGetFor = FontOverrideGetFor, FontOverrideSetFor = FontOverrideSetFor,
+    FontScopeHasCustom = FontScopeHasCustom, FontFieldActive = FontFieldActive,
     FontOutlineGetFor = FontOutlineGetFor, FontOutlineSetFor = FontOutlineSetFor,
     FontShadowMetricsFor = FontShadowMetricsFor,
+    FontNameColorOwner = FontNameColorOwner,
     FontTextColorModeGetFor = FontTextColorModeGetFor, FontTextColorModeSetFor = FontTextColorModeSetFor,
     FontScopeGet = FontScopeGet, FontScopeSet = FontScopeSet, BarScopeGet = BarScopeGet, BarScopeSet = BarScopeSet,
     BarScopeGetBars = BarScopeGetBars, BarScopeSetBars = BarScopeSetBars, NormalizeFontKey = NormalizeFontKey,
