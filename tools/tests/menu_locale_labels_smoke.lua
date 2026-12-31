@@ -109,6 +109,33 @@ for _, choice in ipairs(M.UnitPage.CurrentStatusSpec("player").symbols) do
 end
 assert(thrown == "Wurfwaffen", "the thrown weapon icon reads " .. tostring(thrown))
 
+-- Only the outline section names are disabled. The solid entry remains selectable.
+do
+    local picker = Rows.Show(mw, "all frames", "bars.barOutlineTexture")
+    picker:Click()
+    mw:RunTimers()
+    local headers, solid = {}, nil
+    for _, row in ipairs(mw.world.widgets.frames) do
+        local item = row._msuf2Item
+        if row._msuf2Owner == picker and row:IsVisible() and type(item) == "table" then
+            local text = row._msuf2Text:GetText()
+            if item.header then
+                assert(row._msuf2DropdownDisabled, "outline category became selectable")
+                headers[item.text] = text
+            elseif item.value == "" then
+                solid = not row._msuf2DropdownDisabled and text
+            elseif item.translate == false then
+                assert(text == item.text, "literal outline media name changed")
+            end
+        end
+    end
+    assert(solid == "Keine (einfarbig)", "missing or disabled localized solid outline")
+    assert(headers["True Outline"] == "Echte Kontur" and headers.Texture == "Textur", "untranslated outline category")
+    picker:Click()
+    mw:RunTimers()
+    ui = Rows.Open(mw, "player")
+end
+
 -- 3. Slider boxes show words in the menu language and accept them again, next to the English ones.
 local function Slider(scope, matches)
     if ui.scope ~= scope then ui:SetScope(scope) mw:RunTimers() end

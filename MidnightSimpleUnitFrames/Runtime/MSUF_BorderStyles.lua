@@ -132,7 +132,7 @@ end
 --- ring. True edgeFiles get a prefix; existing statusbar values stay unchanged.
 function B.FrameList(solidText)
     local items = {
-        { text = "True Outline", header = true, disabled = true, translate = false, texturePath = "frame" },
+        { text = "True Outline", header = true, disabled = true, texturePath = "frame" },
         { value = "", text = solidText or "None (solid color)" },
     }
     local styles = B.List()
@@ -146,7 +146,7 @@ function B.FrameList(solidText)
             }
         end
     end
-    items[#items + 1] = { text = "Texture", header = true, disabled = true, translate = false }
+    items[#items + 1] = { text = "Texture", header = true, disabled = true }
     local textures = StatusbarItems()
     for i = 1, #(textures or {}) do
         local item = textures[i]
