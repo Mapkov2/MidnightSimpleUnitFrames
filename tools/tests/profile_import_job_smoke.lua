@@ -269,6 +269,28 @@ do
         "the Wago import lost the full profile")
     assert(db.general.fontKey == "Interface\\AddOns\\SharedMedia\\fonts\\Grüße.otf", "the Wago import changed the font path")
 end
+-- Full imports carry the Edit Mode backdrop. Partial imports must keep the local choice.
+do
+    local world = World()
+    local grid = world.core.Optional("MSUF_EM2").Grid
+    local api = world.core.PublicGlobals
+    assert(grid.GetBgAlpha() == .55)
+    for _, kind in ipairs({ "gameplay", "castbar", "groupframe", "colors", "unitframe" }) do
+        grid.SetBgAlpha(.55)
+        local text = assert(api.MSUF_ExportSelectionToString(kind))
+        grid.SetBgAlpha(0)
+        assert(api.MSUF_ImportFromString(text))
+        assert(grid.GetBgAlpha() == 0, kind .. " changed the local backdrop")
+    end
+    for _, alpha in ipairs({ 0, .05, .55, .85 }) do
+        grid.SetBgAlpha(alpha)
+        local text = assert(api.MSUF_ExportSelectionToString("all"))
+        grid.SetBgAlpha(.4)
+        assert(api.MSUF_ImportFromString(text))
+        assert(grid.GetBgAlpha() == alpha, "lost imported backdrop " .. alpha)
+    end
+    assert(#C.Errors(world) == 0)
+end
 -- An import into a new profile replaces even settings that a partial string
 -- never mentions. Apply the final profile's aura style, not the old profile's.
 if flavor == "Mainline" or flavor == "Forever" then

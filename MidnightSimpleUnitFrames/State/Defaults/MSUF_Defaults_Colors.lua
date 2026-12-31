@@ -174,10 +174,10 @@ function barColorStages.Modes(profileDB, g)
     if g.editModeBgAlpha == nil or type(g.editModeBgAlpha) ~= "number" then
         g.editModeBgAlpha = 0.75
     else
-        if g.editModeBgAlpha < 0.1 then
-            g.editModeBgAlpha = 0.1
-        elseif g.editModeBgAlpha > 0.8 then
-            g.editModeBgAlpha = 0.8
+        if g.editModeBgAlpha < 0 then
+            g.editModeBgAlpha = 0
+        elseif g.editModeBgAlpha > 0.85 then
+            g.editModeBgAlpha = 0.85
         end
     end
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.CoreUseClassColors)
