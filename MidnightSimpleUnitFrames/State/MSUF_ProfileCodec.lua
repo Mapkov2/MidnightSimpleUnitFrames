@@ -463,10 +463,11 @@ do
     local function TryEncodeCompactPayload(E, tbl, prefix, sizeError)
         local bin = E.SerializeCBOR(tbl)
         assert(type(bin) == "string", "MSUF: native CBOR serialization failed")
+        -- Profile limits cover the complete envelope, including both portable and native copies.
+        if sizeError and not MSUF.IsValidProfileCBOR(bin) then return nil, sizeError end
         --- Profile exports require the native compression contract.
         local payload = TryBlizzardCompress(E, bin)
         assert(type(payload) == "string", "MSUF: native profile compression failed")
-        -- Only profile snapshots opt into the reader's limit. Other compact transports own their size policy.
         if sizeError and #payload > MSUF_PROFILE_IMPORT_LIMITS.compressedBytes then return nil, sizeError end
         local b64 = E.EncodeBase64(payload)
         assert(type(b64) == "string", "MSUF: native profile base64 encoding failed")

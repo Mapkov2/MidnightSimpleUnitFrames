@@ -417,6 +417,7 @@ local ARGUMENT_BYTES = { [24] = 1, [25] = 2, [26] = 4, [27] = 8 }
 local SIMPLE_VALUES = { [20] = true, [21] = true, [22] = true, [25] = true, [26] = true, [27] = true }
 
 local function CheckedNativeCBOR(s, limits)
+    if #s > limits.decodedBytes then return nil end
     local byte = string.byte
     local length, position, nodes, depth = #s, 1, 0, 0
     local maxNodes, maxDepth = limits.nodes, limits.depth
@@ -498,6 +499,10 @@ local function TryDecompressNativeProfile(encoding, blob, method)
     if stop < #blob then blob = blob:sub(1, stop) end
     local payload = inflate(blob, method)
     return type(payload) == "string" and payload or nil
+end
+
+function MSUF.IsValidProfileCBOR(payload)
+    return type(payload) == "string" and CheckedNativeCBOR(payload, MSUF.ProfileIOImportLimits) ~= nil
 end
 
 MSUF.TryDeserializeNativeCBOR = TryDeserializeNativeCBOR

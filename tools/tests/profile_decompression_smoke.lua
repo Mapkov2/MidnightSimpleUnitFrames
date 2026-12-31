@@ -62,6 +62,35 @@ local oversized = string.rep("x", ns.ProfileIOImportLimits.compressedBytes + 1)
 assert(decode("MSUF3:" .. E.EncodeBase64(oversized)) == nil)
 assert(calls == beforeCalls, "oversized input reached native decompression")
 
+-- A highly compressible profile can exceed the reader's budget before it hits the compressed cap.
+do
+    local encode, limits = ns.PublicGlobals.MSUF_EncodeCompactTableMSUF3, ns.ProfileIOImportLimits
+    local sizeError = "profile exceeds snapshot limits"
+    local list = {}
+    for i = 1, limits.nodes - 3 do list[i] = false end -- map, key and array also count
+    local envelope = { payload = list }
+    local restored = assert(decode(assert(encode(envelope, sizeError))))
+    assert(#restored.payload == #list and restored.payload[#list] == false, "node limit did not round-trip")
+    list[#list + 1] = true
+    local text, reason = encode(envelope, sizeError)
+    assert(text == nil and reason == sizeError, "profile one node over the limit published")
+
+    local nested = false
+    for i = 1, limits.depth do nested = { nested } end
+    assert(decode(assert(encode(nested, sizeError))), "depth limit did not round-trip")
+    text, reason = encode({ nested }, sizeError)
+    assert(text == nil and reason == sizeError, "profile one level over the limit published")
+    assert(encode({ nested }), "generic transport inherited profile limits")
+
+    local decodedBytes = limits.decodedBytes
+    limits.decodedBytes = #plain
+    assert(decode(assert(encode(sample, sizeError))).marker == sample.marker)
+    limits.decodedBytes = #plain - 1
+    text, reason = encode(sample, sizeError)
+    limits.decodedBytes = decodedBytes
+    assert(text == nil and reason == sizeError, "profile one decoded byte over the limit published")
+end
+
 -- Control the compressor output at the exact import boundary, independent of client compression ratios.
 do
     local api, limit = ns.PublicGlobals, ns.ProfileIOImportLimits.compressedBytes
