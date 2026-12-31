@@ -516,7 +516,7 @@ local function RetitleSize(control, env, decl)
         local title, bar = control._msuf2Title or control._msuf2Label
         if not title then return end
         Specs.Run(decl, function() bar = select(2, P.ResolvePlacedSpellIndicatorControlVisibility(P.PlacedConfig(Group(env.unit), false))) end)
-        M.Theme.SetTranslatedText(title, bar and "Height" or "Size")
+        M.Theme.SetTranslatedText(title, M.Tr(bar and "Height" or "Size"))
     end)
 end
 local function SpellRows()

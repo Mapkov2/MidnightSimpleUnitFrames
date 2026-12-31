@@ -259,6 +259,30 @@ for key, colors in pairs({ ["Level Text"] = 5, ["Threat %"] = 3 }) do
     end
 end
 
+-- Reusing the indicator size slider for a bar must also update the localized title.
+do
+    local conf = mw.core.GF.GetConf("party").spellIndicators
+    local spec = client == "Mainline" and "AugmentationEvoker"
+        or (client == "Forever" or client == "Vanilla") and "ClassicDruid" or "DisciplinePriest"
+    conf.enabled, conf.spec = true, spec
+    local function Field(suffix)
+        return Rows.Show(mw, "party", function(row)
+            return row.control and row.control:match("group%.spell%.(.+)$") == suffix
+        end)
+    end
+    local selectAura = Field("selected_aura")
+    local aura = spec == "AugmentationEvoker" and "EbonMight" or spec == "ClassicDruid" and "Regrowth" or "PainSuppression"
+    selectAura._msuf2CommandAction.set(aura)
+    mw:RunTimers()
+    for _, mode in ipairs({ "icon", "bar", "icon" }) do
+        Field("selected.placed.type")._msuf2CommandAction.set(mode)
+        mw:RunTimers()
+        local slider = Field("placed.size")
+        local title = slider._msuf2Title or slider._msuf2Label
+        assert(title:GetText() == (mode == "bar" and "Höhe" or "Größe"), "wrong indicator size label for " .. mode)
+    end
+end
+
 -- 5. The color picker gives its German words the width they need, in both sizes. Widths as the client draws them.
 local methods = mw.world.widgets.Methods
 local unbounded = methods.GetUnboundedStringWidth
