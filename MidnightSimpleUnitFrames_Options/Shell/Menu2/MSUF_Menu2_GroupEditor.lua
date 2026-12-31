@@ -898,6 +898,8 @@ local function CreateBox(ui)
     ui.groupBox:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage, ui)
     M.PreviewSelectionBar.SetFrameSize(ui.groupBox, GroupFrameSize)
+    -- A search can select the aura part before this deferred preview exists.
+    if ui.inspectedKey then M.PreviewSelectionBar.BindAuraSize(ui.groupBox, ui, ui.partByKey[ui.inspectedKey]) end
     ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
     ui.groupBox._stage:HookScript("OnSizeChanged", function() UpdateLayoutGrid(ui) end)
     local box = ui.groupBox

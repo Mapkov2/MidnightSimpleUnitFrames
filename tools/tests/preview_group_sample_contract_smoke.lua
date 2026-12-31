@@ -3,6 +3,56 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor, mode = arg[2] or "Mainline", arg[3]
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+if flavor == "Forever" and not mode then
+    local function CheckRaidSize(enabled)
+        local menu = MenuWorld.Open(root, flavor, { page = "home", locale = "enUS", clientScriptBindings = true,
+            nativeButtonLifecycle = true, tocMetadata = true, beforeCore = MenuWorld.InstallNativeUnitInputs })
+        local M = menu.M
+        local function Settle()
+            for _ = 1, 50 do
+                if #menu.world.widgets.timers == 0 then return end
+                menu:RunTimers(500)
+            end
+            error("raid size search did not settle")
+        end
+        Settle()
+        assert(M.activeKey == "home" and not M.cache.gf_editor)
+        M.GroupPage.Conf("raid").enabled = enabled
+        local box
+        for click = 1, 2 do
+            M.Search._CoreAPI.OpenSearchResults("raid debuff size")
+            Settle()
+            local row = assert(M.cache.search._msuf2SearchView.rows[1])
+            assert(row.rec.exactTarget.prepareValue == "raid_debuff_layout" and row.button:IsVisible())
+            if click == 1 then assert(not M.cache.gf_editor) end
+            MenuWorld.FireScript(row.button, "OnClick", "LeftButton")
+            local ui = assert(M.cache.gf_editor.editorUI)
+            ui.body:SetSize(1250, 540)
+            ui.inspectorPanel:SetSize(380, 470)
+            ui.listScroll:SetSize(220, 470)
+            ui:Layout()
+            Settle()
+            local setting = assert(ui.inspectedSetting)
+            assert(ui.scope == "raid" and ui.inspectedKey == "Debuffs" and setting.savedKey == "gf_raid.auras.debuff.size")
+            local slider = assert(ui.unitEditorWidgets[setting.key])
+            assert(slider:IsVisible() and slider:IsEnabled() == enabled and slider:GetValue() == 18)
+            box = box or assert(ui.groupBox)
+            local bar = assert(box._msuf2SelectionBar)
+            assert(ui.groupBox == box and box._selectedHandle == box._handles.debuff and bar.axisX:IsShown() and bar.axisY:IsShown())
+            assert(bar.axisSize:IsShown() and tonumber(bar.editSize:GetText()) == slider:GetValue(),
+                "raid debuff preview size missing or stale on click " .. click)
+            assert(bar.editSize:IsEnabled() == enabled and bar.axisSize.plusButton:IsEnabled() == enabled)
+        end
+        if enabled then
+            local bar = box._msuf2SelectionBar
+            MenuWorld.FireScript(bar.axisSize.plusButton, "OnClick", "LeftButton")
+            Settle()
+            assert(box._msuf2AuraSize.get() == 19 and tonumber(bar.editSize:GetText()) == 19)
+        end
+    end
+    CheckRaidSize(true)
+    CheckRaidSize(false)
+end
 local mw = MenuWorld.Open(root, flavor, { page = "gf_layout", beforeCore = function(world)
     -- Native texture/atlas setters replace each other; the permissive shared stubs retain both.
     if flavor == "Forever" then
