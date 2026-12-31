@@ -510,8 +510,8 @@ local TEXT_CONTRAST_FLOORS = {
 --- which is what actually reaches the screen.
 -- lift: the control's fill gradient lightens its top by this much (Theme_Surfaces ShadeColorComponents), and the label
 -- must read there too.
-local function EnforceSurfaceContrast(surfaceKey, backdropKey, textKey, floor, lift)
-    local surface, backdrop, text = T.colors[surfaceKey], T.colors[backdropKey], T.colors[textKey]
+local function EnforceSurfaceContrast(surfaceKey, backdrop, textKey, floor, lift)
+    local surface, text = T.colors[surfaceKey], T.colors[textKey]
     if type(surface) ~= "table" or type(backdrop) ~= "table" or type(text) ~= "table" then return end
     if type(surface[1]) ~= "number" or type(text[1]) ~= "number" then return end
     local function RatioAt(r, g, b)
@@ -532,6 +532,19 @@ local function EnforceTextContrast(tones)
         local row = TEXT_CONTRAST_FLOORS[i]
         EnforceContrast(row[1], row[2], row[3])
     end
+    if tones then
+        -- Light rail text sees the brightest gradient end through both solid silhouettes.
+        local c = T.colors
+        local lift = 0.14 * (T.controlGradientScale or 1)
+        local rimBelow = T.classicAtlas or T.modernMSUF
+        local under = rimBelow and CompositeOver(c.navPillEdgeHover, c.panelNav) or c.panelNav
+        EnforceSurfaceContrast("navPillHover", under, "navText", 4.5, lift)
+        if not rimBelow then
+            local top = CompositeOver(T.ShadeColor(c.navPillHover, lift), c.panelNav)
+            EnforceSurfaceContrast("navPillEdgeHover", top, "navText", 4.5, 0)
+        end
+        c.navTextHover = c.navText
+    end
     -- A light selection needs dark ink even at the darker end of its gradient.
     local light = tones and RelativeLuminance(tones[2]) >= 0.40
     T._menuAccentLight = light
@@ -547,7 +560,7 @@ local function EnforceTextContrast(tones)
             fill[4] = 0.96
             ink[1], ink[2], ink[3] = 0.03, 0.04, 0.05
         else
-            EnforceSurfaceContrast(row[1], row[2], row[3], row[4], row[5])
+            EnforceSurfaceContrast(row[1], T.colors[row[2]], row[3], row[4], row[5])
         end
     end
 end

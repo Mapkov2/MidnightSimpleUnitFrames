@@ -541,8 +541,8 @@ local function ButtonVisual(btn, active, hover)
         SetSuperellipsePartsShown(fill, false)
         SetSuperellipsePartsShown(edge, false)
         if active then
-            -- A light selection keeps its contrasting label and fill while the rim responds to hover.
-            local hoverFill = hover and not T._menuAccentLight
+            -- The selection driver keeps painting the active accent while hovered.
+            local hoverFill = hover and not c.navTextHover
             local bg = hoverFill and c.navPillHover or c.navPillActive
             local br = hover and c.navPillEdgeHover or c.navPillEdgeActive
             if T.modernMSUF and not hover and not T.MenuAccentActive() then br = c.navPillEdge end
@@ -558,7 +558,7 @@ local function ButtonVisual(btn, active, hover)
             if T.modernMSUF then PaintNavIcon(btn, tx[1], tx[2], tx[3], 1)
             else PaintNavIcon(btn, 0.82, 0.92, 1.00, 0.96) end
         elseif hover then
-            local bg, br, tx = c.navPillHover, c.navPillEdgeHover, c.navHeaderHover or c.navText
+            local bg, br, tx = c.navPillHover, c.navPillEdgeHover, c.navTextHover or c.navHeaderHover or c.navText
             SetNavActiveFX(btn, false)
             if SetNavPillArt(btn, "hover", bg, 0.14, -0.22) then
                 SetLabelColor(btn._msuf2Label, c.navHeaderHover or tx, 1)

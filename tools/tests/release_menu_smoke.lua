@@ -1,6 +1,61 @@
 -- Real shipped graph and the existing schema projection capture, without
 -- slicing or matching product source. Build every registered page and section.
 local root, flavor = assert(arg[1]), assert(arg[2])
+local function CheckNavHover(material, accent)
+    local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local mw = World.Open(root, flavor, { clientScriptBindings = true, beforeOptions = function(world)
+        local g = world.core.History.EnsureDB().general
+        g.menuAppearancePreset, g.menuAccent = material, accent
+        if accent == "custom" then g.menuAccentColor = "ffffff" end
+        g.reduceMotion, g.mapkoSkinMenus, g.menuAccentTintSurfaces = true, false, false
+    end })
+    local M, T = mw.M, mw.M.Theme
+    local p, home = M.navButtons.profiles, M.navButtons.home
+    assert(T.menuAppearancePreset == material and not mw.core.MenuSkin.IsActive())
+    assert(T.MenuAccentActive() == (accent ~= "midnight"))
+    assert(p:IsEnabled() and p:GetWidth() > 32 and not p._msuf2Active and home._msuf2Active)
+    local function SameInk(button, color)
+        local r, g, b, a = button._msuf2Label:GetTextColor()
+        return r == color[1] and g == color[2] and b == color[3] and a == 1
+    end
+    local function Over(f, b)
+        local a = f[4]
+        return { f[1]*a + b[1]*(1-a), f[2]*a + b[2]*(1-a), f[3]*a + b[3]*(1-a) }
+    end
+    local function Linear(x) return x <= .04045 and x/12.92 or ((x+.055)/1.055)^2.4 end
+    local function Lum(c) return .2126*Linear(c[1]) + .7152*Linear(c[2]) + .0722*Linear(c[3]) end
+    assert(SameInk(p, T.colors.navText))
+    World.FireScript(p, "OnEnter")
+    mw:RunTimers()
+    p:RefreshVisual()
+    assert(p._msuf2Hover and p._msuf2Fill.M:IsShown() and p._msuf2Edge.M:IsShown())
+    local gradient, edge = p._msuf2Fill.M.gradientAlpha, { p._msuf2Edge.M:GetVertexColor() }
+    local ink = Lum({ p._msuf2Label:GetTextColor() })
+    for i = 2, 6, 4 do
+        local fill, rail = { unpack(gradient, i, i+3) }, T.colors.panelNav
+        local surface = material == "modernMSUF" and Over(fill, Over(edge, rail)) or Over(edge, Over(fill, rail))
+        local bg = Lum(surface)
+        local ratio = (math.max(ink, bg)+.05) / (math.min(ink, bg)+.05)
+        assert(ratio >= 4.5, material .. "/" .. accent .. " Profiles hover contrast " .. ratio)
+    end
+    if accent == "midnight" then assert(SameInk(p, T.colors.navHeaderHover)) end
+    World.FireScript(p, "OnLeave")
+    mw:RunTimers()
+    assert(SameInk(p, T.colors.navText) and p._msuf2SelectionMotion.selected == home)
+    if accent ~= "midnight" then
+        World.FireScript(home, "OnEnter")
+        mw:RunTimers()
+        assert(SameInk(home, T.colors.navTextActive), "selected hover lost selection ink")
+    end
+end
+CheckNavHover("modernMSUF", "violet")
+if flavor == "Mainline" then
+    CheckNavHover("modernMSUF", "midnight")
+    CheckNavHover("modernMSUF", "custom")
+    CheckNavHover("midnightBlue", "custom")
+end
+if arg[3] == "nav-hover" then return end
+
 local initial = assert(loadfile(root .. "/tools/menu_schema_initial.lua"))()(root, flavor)
 local mw, M = initial.world, initial.menu
 if flavor == "Forever" then
