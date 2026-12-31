@@ -502,7 +502,6 @@ function Stage.Animate(env, self)
     local sample = self._msufGFCellSample
     if sample.portrait.castSpellIcon then sample.portrait.texture = scene.S.CurrentSpellTexture(scene.kind) end
     if self._scene then self._scene:SetClock(self._animationElapsed) end
-    PlaceTextHandles(scene)
     local RenderState = scene.S
     scene.gf.AnimateUnitFrameAuras(st.mock._cell, tonumber(self._animationElapsed) or 0)
     Stage.RenderChrome(st)

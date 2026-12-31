@@ -597,14 +597,22 @@ local function AnimateGroup(group, label)
     local result = Record(label .. " animate tick", Measure(function() onUpdate(group, 0.06) end, 40))
     Check(fullGroupRefreshes == before, label .. ": an Animate tick runs the full repaint (" .. (fullGroupRefreshes - before) .. " in 43 ticks)")
     CheckTick("the " .. label .. " preview", result)
+    local name = group._textHandles.name
+    local previous = rawget(name, "SetPoint")
+    CountWrites(name, "SetPoint", "name anchor")
     for _ = 1, 4 do
         for _ = 1, 9 do onUpdate(group, 0.06) end
         local light, order = Snapshot(group)
+        ResetWriteCounts()
         refresh(group, "GROUP_PREVIEW_ANIMATE")
+        Check(writeCounts["name anchor"] == 1, label .. ": a full repaint should anchor the name handle once")
         local full = Snapshot(group)
         CheckSameScene(label .. string.format(" at %.2fs", group._animationElapsed), light, full, order)
+        ResetWriteCounts()
         onUpdate(group, 0.06)
+        Check(writeCounts["name anchor"] == 1, label .. ": an Animate tick should anchor the name handle once")
     end
+    rawset(name, "SetPoint", previous)
     action.set(false)
     group.Refresh = refresh
 end
