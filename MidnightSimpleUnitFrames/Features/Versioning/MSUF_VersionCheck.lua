@@ -80,7 +80,7 @@ local highestSeenOrder = 0
 local highestSeenStr = nil
 local notifiedUser   = false
 local prefixOk       = false
-local moduleActive   = false  --- true if Init() ran successfully
+local versionModule
 local broadcastGeneration = 0
 local IsEnabled
 
@@ -118,7 +118,7 @@ local function NotifyOnce()
 end
 
 local function BroadcastOnce()
-    if not moduleActive or not IsEnabled() then return end
+    if not versionModule.__msufEnabled or not IsEnabled() then return end
     if not myVersionStr or myVersionNum <= 0 then return end
     if not prefixOk then return end
 
@@ -190,7 +190,7 @@ end
 local KEY = "MSUF_VersionCheck"
 
 local function Enable()
-    if moduleActive or not IsEnabled() then return end
+    if versionModule.__msufEnabled or not IsEnabled() then return end
     ReadMyVersion()
 
     --- Register prefix (idempotent)
@@ -212,7 +212,7 @@ local function Enable()
     --- Passive listener for peer versions (stays registered all session)
     bus:Register("CHAT_MSG_ADDON", KEY .. "_CMA", OnAddonMessage)
 
-    moduleActive = true
+    versionModule.__msufEnabled = true
 end
 
 local function Disable()
@@ -220,23 +220,22 @@ local function Disable()
     local bus = MSUF.MSUF_EventBus
     bus:Unregister("PLAYER_ENTERING_WORLD", KEY .. "_PEW")
     bus:Unregister("CHAT_MSG_ADDON", KEY .. "_CMA")
-    moduleActive = false
+    versionModule.__msufEnabled = false
 end
 
 --- Module registration
-MSUF.MSUF_RegisterModule("VersionCheck", {
+versionModule = {
+    __msufEnabled = false,
     key     = "VersionCheck",
     order   = 999,
     IsEnabled = IsEnabled,
     Enable = Enable,
     Disable = Disable,
     Shutdown = Disable,
-})
+}
+MSUF.MSUF_RegisterModule("VersionCheck", versionModule)
 
---- The registry switches modules only on a profile apply, and the login bind
---- runs none, so the check starts itself once at PLAYER_LOGIN (SavedVariables
---- are bound, the broadcast PEW is still ahead). Enable is idempotent; until a
---- registry pass records the module, IsEnabled gates notice and broadcast.
+--- Login can precede the first module pass, so both paths share the registry's active flag.
 MSUF.MSUF_EventBus:Register("PLAYER_LOGIN", KEY .. "_LOGIN", Enable, nil, true)
 
 --- Public API (slash commands, options, debug)
@@ -251,7 +250,7 @@ MSUF.VersionCheck = {
     end,
 
     IsActive = function()
-        return moduleActive
+        return versionModule.__msufEnabled
     end,
 
     --- Debug: simulate receiving a higher version to preview the notification.

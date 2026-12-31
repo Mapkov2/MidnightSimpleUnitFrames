@@ -234,7 +234,43 @@ local function Demand(case)
     end
 end
 
+local function VersionCheck(saved)
+    local w, env, core = Boot()
+    local selected = { _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
+        general = { unitFramesOff = true, groupFramesOff = true, versionCheckEnabled = saved } }
+    local account = { profiles = { Default = selected },
+        char = { ["Tester-Realm"] = { activeProfile = "Default" } } }
+    w:LoadSavedVariables(addon, { MSUF_GlobalDB = account })
+    env.IsLoggedIn = function() return true end
+    w:FireEvent("PLAYER_LOGIN")
+    w:FireEvent("PLAYER_ENTERING_WORLD", true, false)
+    w.widgets:RunTimers(300)
+    assert(env.MSUF_DB == selected and core.Lifecycle.Phase == "running")
+
+    local function Check(expected, stage)
+        local event = core.MSUF_EventBus.handlers.CHAT_MSG_ADDON
+        local listening = event and event.index.MSUF_VersionCheck_CMA
+        assert((not not listening) == expected, stage .. ": version listener")
+        assert(core.VersionCheck.IsActive() == expected, stage .. ": version activity")
+        assert(#w.reported == 0, w.reported[1])
+    end
+    local function Toggle(value, stage)
+        env.MSUF_DB.general.versionCheckEnabled = value
+        core.MSUF_ApplyModules()
+        Check(value, stage)
+    end
+    Check(saved ~= false, "login")
+    Toggle(false, "first OFF")
+    Toggle(true, "back ON")
+    Toggle(false, "second OFF")
+end
+
 local count = 0
+if not only or only == "version" then
+    VersionCheck()
+    VersionCheck(false)
+    count = count + 1
+end
 for _, case in ipairs({ "normal", "late", "changed", "missing", "refused", "interrupted", "throw", "disabled", "nested" }) do
     if not only or only == case then
         if case == "throw" or case == "disabled" or case == "nested" then Demand(case) else Binding(case) end
