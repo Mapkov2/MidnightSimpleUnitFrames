@@ -139,5 +139,153 @@ for _, result in ipairs(results) do
     end
     summary[#summary + 1] = string.format("%s %dk/%.2fKB", result.event, result.k, result.kb)
 end
+-- Dispatch staggered threat events through real unit routes, advancing only this element's timers.
+if flavor == "TBC" or flavor == "Forever" then
+    local World = dofile(root .. "/tools/tests/client_world.lua")
+    local w = World.New(root, flavor)
+    local env, core = w.env, w.core
+    local now, active = 100, false
+    local values, reads = { target = 25, focus = 45 }, {}
+    if flavor == "Forever" then values.boss1 = 50 end
+    env.MAX_BOSS_FRAMES = 5
+    env.GetTime = function() return now end
+    env.UnitExists = function(u) return u == "player" or values[u] ~= nil end
+    env.UnitIsConnected = env.UnitExists
+    env.UnitCanAttack = function(u, mob) return u == "player" and values[mob] ~= nil end
+    env.UnitGUID = function(u) if env.UnitExists(u) then return "unit-" .. u end end
+    env.UnitAffectingCombat = function(u) return active and env.UnitExists(u) end
+    env.InCombatLockdown = function() return active end
+    env.UnitDetailedThreatSituation = function(_, mob)
+        if active and debug.getinfo(2, "S").source:match("MSUF_UF_ThreatText.lua$") then
+            reads[mob] = (reads[mob] or 0) + 1
+        end
+        return false, 1, values[mob]
+    end
+    w:Boot()
+    assert(not w:FirstFailure())
+    for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
+    (core.PublicGlobals.MSUF_InitProfiles or env.MSUF_InitProfiles)()
+    core.UF.Factory.SpawnAll()
+    active = true
+    local event = "UNIT_THREAT_LIST_UPDATE"
+    local function send(time, unit, value)
+        now, values[unit] = time, value
+        local f = assert(core.UF.GetFrame(unit))
+        assert(f.events[event] and f._msufCoreVisible)
+        f:GetScript("OnEvent")(f, event, unit)
+    end
+    local function fire(start, due, actual, expected)
+        local queue = w.widgets.timers
+        local index, count = nil, 0
+        for i, t in ipairs(queue) do
+            if debug.getinfo(t.callback, "S").source:match("MSUF_UF_ThreatText.lua$")
+                    and not (t.timer and t.timer:IsCancelled()) then
+                index, count = i, count + 1
+            end
+        end
+        if not due then return assert(not index, "unexpected pending threat timer") end
+        assert(count == (expected or 1), "wrong number of pending threat timers")
+        local t = table.remove(queue, index)
+        assert(math.abs(start + t.delay - due) < 1e-8, "wrong threat deadline")
+        now = actual or due
+        t.callback()
+    end
+    local function burst(base, other, shared, changed)
+        reads = {}
+        local first = base + 0.190
+        send(base, "target", 26)
+        if shared then send(base + 0.020, "target", 27) end
+        send(first, other, 42)
+        send(base + 0.195, other, changed and 52 or 42)
+        if shared then
+            fire(base + 0.020, base + 0.2)
+            assert(reads.target == 2 and reads[other] == 1, "target timer repainted another unit early")
+        end
+        local scheduled = now
+        send(base + 0.230, other, 62)
+        fire(scheduled, first + 0.2)
+        assert(reads[other] == 2 and core.UF.GetFrame(other).threatIndicatorText:GetText() == "62%")
+        fire()
+    end
+    burst(100, "focus", false, false)
+    burst(101, "focus", true, false)
+    burst(102, "focus", true, true)
+    if flavor == "Forever" then burst(103, "boss1", true, true) end
+
+    -- The later deadline arrives first. A late callback must not repeat a leading read.
+    reads = {}
+    send(104, "target", 30)
+    send(104.100, "focus", 40)
+    send(104.120, "focus", 45)
+    send(104.140, "target", 35)
+    fire(104.140, 104 + 0.2)
+    assert(reads.target == 2 and reads.focus == 1)
+    send(104.310, "focus", 50)
+    fire(104 + 0.2, 104.100 + 0.2, 104.320)
+    assert(reads.focus == 2, "late timer repeated an immediate read")
+    send(104.340, "focus", 55)
+    local f = core.UF.GetFrame("focus")
+    core.UF.elements.ThreatIndicator.Disable(f)
+    fire()
+    send(104.350, "focus", 60)
+    assert(reads.focus == 3 and f.threatIndicatorText:GetText() == "60%", "reactivation stayed throttled")
+    fire()
+
+    local function hidden(base, hideAt, showAt)
+        reads = {}
+        local first = base + 0.190
+        send(base, "target", 26)
+        send(base + 0.020, "target", 27)
+        send(first, "focus", 42)
+        send(base + 0.195, "focus", 52)
+        if hideAt > 0.2 then fire(base + 0.020, base + 0.2) end
+        now = base + hideAt
+        f:Hide()
+        f:GetScript("OnHide")(f)
+        assert(f._msufCoreVisible == false)
+        if hideAt < 0.2 then
+            fire(base + 0.020, base + 0.2)
+            fire()
+        elseif showAt > 0.390 then
+            fire(base + 0.2, first + 0.2)
+        end
+        assert(reads.focus == 1, "hidden focus was read")
+        now = base + showAt
+        f:Show()
+        f:GetScript("OnShow")(f)
+        assert(f._msufCoreVisible and f.threatIndicatorText:GetText() == "52%", "focus did not reseed")
+        fire()
+        send(now + 0.005, "focus", 62)
+        assert(f.threatIndicatorText:GetText() == "62%", "old window delayed the visible focus")
+        fire()
+    end
+    hidden(105, 0.198, 0.395)
+    hidden(106, 0.210, 0.395)
+    hidden(107, 0.210, 0.215)
+
+    -- After cannot cancel the original later callback. Reuse it even on an early wake.
+    env.C_Timer.NewTimer, env.C_Timer.NewTicker = nil, nil
+    local function reversed(base, early)
+        reads = {}
+        send(base, "target", 30)
+        send(base + 0.100, "focus", 40)
+        send(base + 0.120, "focus", 45)
+        send(base + 0.140, "target", 35)
+        local start = base + 0.140
+        if early then
+            fire(start, base + 0.2, base + 0.199, 2)
+            assert(reads.target == 1 and reads.focus == 1, "early callback painted")
+            start = now
+        end
+        fire(start, base + 0.2, nil, 2)
+        assert(reads.target == 2 and reads.focus == 1, "missed earlier deadline")
+        fire(base + 0.120, base + 0.100 + 0.2)
+        assert(reads.focus == 2 and f.threatIndicatorText:GetText() == "45%")
+        fire()
+    end
+    reversed(108, false)
+    reversed(109, true)
+end
+
 print(string.format("uf_dispatch_budget_smoke: ok (%s, %s-bit%s: %s)", flavor, wideTables and "64" or "32",
     MEASURE_ONLY and ", measure only" or "", table.concat(summary, ", ")))

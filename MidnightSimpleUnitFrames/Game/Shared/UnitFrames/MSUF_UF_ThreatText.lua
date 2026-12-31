@@ -711,18 +711,59 @@ Paint = function(frame)
     ShowValue(fs, value, curve)
 end
 
--- Unit frames whose threat-list events arrived inside their window, painted
--- together by one trailing timer.
+-- Share one wakeup without letting a busy unit shorten another unit's window.
 local unitPending = {}
-local unitFlushQueued = false
+local unitFlushAt, unitTimer
+local afterDeadlines = {}
+local FlushUnitFrames
 
-local function FlushUnitFrames()
-    unitFlushQueued = false
+local function ScheduleUnitFlush(due, now)
+    if unitFlushAt and unitFlushAt <= due then return end
+    if unitTimer then
+        unitTimer:Cancel()
+    elseif unitFlushAt then
+        -- Only earlier deadlines preempt a wake, so uncancellable wakes form a stack.
+        afterDeadlines[#afterDeadlines + 1] = unitFlushAt
+    end
+    unitFlushAt = due
+    if C_Timer.NewTimer then
+        unitTimer = C_Timer.NewTimer(due - now, FlushUnitFrames)
+    else
+        C_Timer.After(due - now, FlushUnitFrames)
+    end
+end
+
+FlushUnitFrames = function()
     local now = GetTime()
-    for frame in pairs(unitPending) do
+    if unitTimer then
+        unitTimer, unitFlushAt = nil, nil
+    else
+        unitFlushAt = table.remove(afterDeadlines)
+    end
+    local nextDue
+    for frame, due in pairs(unitPending) do
+        if frame._msufCoreVisible == false then
+            unitPending[frame] = nil
+            frame._msufThreatPaintedAt = nil
+        elseif due <= now then
+            unitPending[frame] = nil
+            frame._msufThreatPaintedAt = now
+            Paint(frame)
+        elseif not nextDue or due < nextDue then
+            nextDue = due
+        end
+    end
+    if nextDue then ScheduleUnitFlush(nextDue, now) end
+end
+
+local function ResetUnitWindow(frame)
+    if frame and frame._msufThreatPaintedAt then
         unitPending[frame] = nil
-        frame._msufThreatPaintedAt = now
-        Paint(frame)
+        frame._msufThreatPaintedAt = nil
+        if unitTimer and not next(unitPending) then
+            unitTimer:Cancel()
+            unitTimer, unitFlushAt = nil, nil
+        end
     end
 end
 
@@ -733,22 +774,24 @@ function Threat.Update(frame, event)
     if event == "UNIT_THREAT_LIST_UPDATE" and frame and GetTime and C_Timer and C_Timer.After then
         local now = GetTime()
         local last = frame._msufThreatPaintedAt
-        if last and now - last < UNIT_PASS_SECONDS then
+        local due = last and last + UNIT_PASS_SECONDS
+        if due and now < due then
             if not unitPending[frame] then
-                unitPending[frame] = true
-                if not unitFlushQueued then
-                    unitFlushQueued = true
-                    C_Timer.After(last + UNIT_PASS_SECONDS - now, FlushUnitFrames)
-                end
+                unitPending[frame] = due
+                ScheduleUnitFlush(due, now)
             end
             return
         end
+        unitPending[frame] = nil
         frame._msufThreatPaintedAt = now
+    elseif event == "MSUF_UF_ONSHOW" then
+        ResetUnitWindow(frame)
     end
     Paint(frame)
 end
 
 function Threat.Disable(frame)
+    ResetUnitWindow(frame)
     local fs = frame and frame.threatIndicatorText
     if fs then SetShown(fs, false) end
     DetachGroupFrame(frame)

@@ -1792,6 +1792,11 @@ if UF.RouteCompiler then
   -- coherent state snapshot.
   local function BuildGroupHealthRoute(barFn, textFn, predictionFn, visualsFn, predictionGated,
       textDirtyGated)
+    -- Compiled routes pass exactly three arguments. Only public handlers
+    -- need the wrapper that keeps event payloads out of the sample slots.
+    if barFn == UpdateGroupPercentLean and UnitHealthPercent and SCALE_100 then
+      barFn = UpdateGroupPercentSample
+    end
     -- Bar-only gated archetype (group percent bar, no text, no extra visuals):
     -- the steady no-absorb UNIT_HEALTH tick is exactly one updater call.
     if predictionGated == true and barFn and not textFn and not visualsFn then
