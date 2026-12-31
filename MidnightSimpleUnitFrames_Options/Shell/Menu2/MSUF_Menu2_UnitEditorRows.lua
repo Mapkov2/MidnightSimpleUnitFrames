@@ -469,6 +469,8 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
         end
         local greyed = widget._msuf2AppliedEnabled == false and not locked
         local text, goal
+        -- Remember the focus even when the switch directly above makes the link redundant.
+        holder.editorReasonPart = greyed and old and ui.inspectedKey or nil
         if greyed and old then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
         if text or needs then
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)

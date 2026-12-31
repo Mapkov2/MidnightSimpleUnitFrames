@@ -2215,7 +2215,9 @@ local function PaintEntry(ui, entry, top, cache)
         entry.value = frame.value and frame.value:IsShown() and frame.value:GetText() or nil
     end
     frame:Show()
-    if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
+    -- A disabled row can stay on screen as focus moves within its home, with no write or OnShow.
+    if frame.RefreshEditorRow and (frame.editorControlRevision ~= ui.controlRevision
+        or frame.editorReasonPart and frame.editorReasonPart ~= ui.inspectedKey) then
         frame._msuf2PartOffDimmed = nil
         frame:RefreshEditorRow()
         frame.editorControlRevision = ui.controlRevision
@@ -2446,7 +2448,8 @@ function Inspector.PaintRows(ui, settling)
     if last and (stashed or ui.homes and next(cache.visible) ~= nil) and not settling
         and (soft and last.soft == soft or not ui.revealSetting and last.offset == scroll:GetVerticalScroll())
         and not (ui.sectionFold and ui.sectionFold.heading) and last.entries == ui.entries and last.height == scroll:GetHeight()
-        and last.stamp == ui.controlRevision and last.width == ui.inspectWidth and last.off == ui.partOffNow
+        and last.stamp == ui.controlRevision and last.focus == ui.inspectedKey
+        and last.width == ui.inspectWidth and last.off == ui.partOffNow
         and last.frameOff == ui.frameOff and last.actions == ui.actionsHeight then
         ui.paintingRows = true
         if stashed then
@@ -2575,6 +2578,8 @@ function Inspector.PaintRows(ui, settling)
     -- What this paint showed, for a swap back to the view (above); a fold or a reveal still under way leaves no mark.
     local mark = cache.painted or {}
     cache.painted = mark
+    -- A reason link can appear, disappear or wrap differently for the same entries in another focus.
+    mark.focus = ui.inspectedKey
     mark.entries = not fold and not ui.revealSetting and entries or nil
     mark.offset, mark.height, mark.stamp, mark.width = scroll:GetVerticalScroll(), height, ui.controlRevision, ui.inspectWidth
     mark.off, mark.frameOff, mark.actions, mark.child = ui.partOffNow, ui.frameOff, ui.actionsHeight, ui.inspectorChild:GetHeight()
@@ -2834,7 +2839,7 @@ end
 local MAX_RESET_TOOLTIP_ITEMS = 10
 local function ResetItems(ui)
     local api, part = ui and ui.mod.adapter.ResetPart, ui and ui.partByKey[ui.inspectedKey]
-    if not (api and part and api.List) or FrameOff(ui) then return nil end
+    if not (api and part and api.List) or (not part.outsideFrame and FrameOff(ui)) then return nil end
     return api.List(ui, part)
 end
 local function ResetTooltipTitle() return "Reset to default" end

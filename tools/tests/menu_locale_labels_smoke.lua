@@ -4,15 +4,21 @@ local root, client = assert(arg[1]), assert(arg[2], "usage: <root> <client>")
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local shift = false
+local function InstallTimerInputs(world)
+    World.InstallNativeUnitInputs(world)
+    local env = world.env
+    env.GetMirrorTimerInfo = function() return "UNKNOWN" end
+    env.GetMirrorTimerProgress = function() return 0 end
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    env.IsControlKeyDown = function() return false end
+    env.IsShiftKeyDown = function() return shift end
+    env.GetCursorPosition = function() return 360, 240 end
+end
 local mw = World.Open(root, client, {
     locale = "deDE", page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
-        World.InstallNativeUnitInputs(world)
+        InstallTimerInputs(world)
         local env = world.env
-        env.GetCurrentKeyBoardFocus = function() return nil end
-        env.IsControlKeyDown = function() return false end
-        env.IsShiftKeyDown = function() return shift end
-        env.GetCursorPosition = function() return 360, 240 end
         local create = env.CreateFrame
         env.CreateFrame = function(kind, ...)
             local frame = create(kind, ...)
@@ -300,6 +306,115 @@ for unit, expected in pairs({ player = false, pet = true }) do
     assert((said:find("Blizzards Begleiterrahmen an Blizzards Spielerrahmen", 1, true) ~= nil) == expected,
         unit .. ": wrong hint on Blizzard's player frame: " .. said)
 end
+local revisit
+-- Reset still names and marks the visible Breath setting when only the Player frame is off.
+do
+    -- Keep the first Castbar visit in mw cold. Revisit the same Player home here after Reset.
+    local resetWorld = World.Open(root, client, {
+        locale = "deDE", page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+        beforeCore = InstallTimerInputs,
+    })
+    assert(resetWorld.core.FinalizeLocale() == "deDE" and resetWorld.env.MSUF_DB ~= mw.env.MSUF_DB)
+    resetWorld.M.Theme.ReducedMotionEnabled = M.Theme.ReducedMotionEnabled
+    local ui = Rows.Open(resetWorld, "player")
+    ui.listScroll:SetSize(220, 470)
+    ui:Layout()
+    local tooltip = resetWorld.env.GameTooltip
+    resetWorld.env.GameTooltip = mw.env.GameTooltip
+    local adapter = ui.mod.adapter
+    local breath, warning = Rows.Find(ui, "general.castbarTimers.breath.lowWarning")
+    assert(breath and breath.timer == "breath" and not adapter.Presence(breath, "player"))
+    assert(adapter.Presence(ui.frameWhole, "player") and resetWorld.core.TimerBars.Get("breath", "lowWarning") == false)
+    assert(adapter.SetPresence(breath, "player", true))
+    ui:RefreshSelection()
+    assert(ui:Reveal("player", breath.key, warning))
+    resetWorld:RunTimers()
+    assert(not ui.resetPart or not ui.resetPart:IsVisible(), "enabling Breath alone offered Reset")
+    World.FireScript(assert(ui.unitEditorWidgets[warning.key]), "OnClick", "LeftButton")
+    resetWorld:RunTimers()
+    for _, enabled in ipairs({ true, false, true }) do
+        if adapter.Presence(ui.frameWhole, "player") ~= enabled then
+            assert(adapter.SetPresence(ui.frameWhole, "player", enabled))
+            ui:RefreshSelection()
+        end
+        assert(ui:Reveal("player", breath.key, warning))
+        resetWorld:RunTimers()
+        assert(ui.frameOff == not enabled and ui.inspectedKey == breath.key and adapter.Presence(breath, "player"))
+        assert(resetWorld.core.TimerBars.Get("breath", "lowWarning") == true)
+        local row, reset = ui.currentRows.widgets[warning.key], ui.resetPart
+        assert(row and ui.currentRows.visible[row] and row:IsVisible() and row:IsEnabled())
+        assert(reset and reset:IsVisible() and reset:IsEnabled() and reset.count == 1)
+        lines = {}
+        World.FireScript(reset, "OnEnter")
+        assert(table.concat(lines, "\n"):find("Restzeitwarnung", 1, true), "Breath Reset omitted Restzeitwarnung")
+        assert(row._msufResetHoverFill and row._msufResetHoverFill:IsShown(), "Breath Reset missed the warning row")
+        World.FireScript(reset, "OnLeave")
+        assert(not row._msufResetHoverFill:IsShown())
+    end
+    World.FireScript(assert(ui.unitEditorWidgets[warning.key]), "OnClick", "LeftButton")
+    resetWorld:RunTimers()
+    -- Switch focus with the threshold still on screen. No scroll or visibility event can refresh it.
+    local owner, threshold = Rows.Find(ui, "general.castbarTimers.breath.warningPercent")
+    assert(owner == breath and adapter.Presence(breath, "player"))
+    local cache, bars = ui.currentRows, resetWorld.core.TimerBars
+    local holder = assert(cache.widgets[threshold.key], "missing Breath threshold")
+    local function Visible()
+        return ui.currentRows == cache and cache.widgets[threshold.key] == holder and cache.visible[holder] and holder:IsVisible()
+    end
+    local function UnderWarning()
+        assert(ui.inspectedKey == breath.key and bars.Get("breath", "lowWarning") == false)
+        assert(Visible() and cache.visible[cache.widgets[warning.key]] and cache.widgets[warning.key]:IsVisible())
+        assert(ui.unitEditorWidgets[threshold.key]._msuf2AppliedEnabled == false)
+        assert(not holder.needsLine or not holder.needsLine:IsVisible(), "redundant link under Breath warning")
+        local head
+        for _, entry in ipairs(ui.entries) do
+            if entry.block == "head" then head = entry.setting end
+            if entry.setting == threshold then
+                assert(head == warning and entry.block == "row" and not entry.offPart)
+                return
+            end
+        end
+        error("missing Breath threshold entry")
+    end
+    UnderWarning()
+    local revision, offset = ui.controlRevision, ui.inspectorPanel:GetVerticalScroll()
+    assert(holder.editorControlRevision == revision)
+    local trace = { world = resetWorld, ui = ui, cache = cache, holder = holder, threshold = threshold, shows = 0, hides = 0 }
+    World.FireVisibilityScripts(holder)
+    holder:HookScript("OnHide", function() trace.hides = trace.hides + 1 end)
+    holder:HookScript("OnShow", function() trace.shows = trace.shows + 1 end)
+    local castbar
+    for _, row in ipairs(ui.listRows) do
+        local hit = row.hit
+        if row:IsVisible() and hit and hit.home == ui.homes.byKey.Castbar and not hit.setting and not hit.matched then
+            castbar = row
+            break
+        end
+    end
+    assert(castbar and castbar:IsEnabled(), "missing Castbar list row")
+    castbar:Click("LeftButton")
+    assert(ui.inspectedKey == "Castbar" and Visible() and ui.inspectorPanel:GetVerticalScroll() == offset)
+    assert(trace.hides == 0 and trace.shows == 0 and ui.controlRevision == revision and holder.editorControlRevision == revision)
+    local link = holder.needsLine
+    assert(link and link:IsVisible(), "Castbar lost the visible Breath warning link on focus change")
+    assert(link.goal and link.goal.scope == "player" and link.goal.part == "timer:breath" and link.goal.key == warning.key)
+    assert(link.caption:GetText():find("(" .. resetWorld.M.Tr(bars.Labels.breath) .. ")", 1, true), link.caption:GetText())
+    link:Click("LeftButton")
+    resetWorld:RunTimers()
+    UnderWarning()
+    trace.hides, trace.shows = 0, 0
+    assert(adapter.SetPresence(breath, "player", false))
+    ui:RefreshSelection()
+    resetWorld:RunTimers()
+    resetWorld.env.GameTooltip = tooltip
+    assert(adapter.Presence(ui.frameWhole, "player"))
+    assert(adapter.Presence(breath, "player") == false and resetWorld.core.TimerBars.Get("breath", "lowWarning") == false)
+    resetWorld.env.MSUF_DB.gf_party.enabled = true
+    resetWorld.core.GF.InvalidateConfCache()
+    local group = Rows.Open(resetWorld, "party")
+    assert(resetWorld.M.activeKey == group.ctx.key and group.ctx.key ~= ui.ctx.key)
+    revisit = trace
+end
 mw.env.GameTooltip = nativeTooltip
 
 -- 4. The status texts of the Group Editor paint with shared colors too.
@@ -398,13 +513,14 @@ do
     locale.Links = saved
 end
 
--- Shift-expand Player Castbar without selecting a timer. The same switch and selector names appear in each part.
-local bars = mw.core.TimerBars
-if mw.world.client.isForever then assert(bars.IsAvailable("breath")) end
-if bars.IsAvailable("breath") then
+-- Shift-expand Player Castbar without selecting a timer, both on first visit and after returning from Party.
+local function CheckCastbar(mw, trace)
+    local M, bars = mw.M, mw.core.TimerBars
+    assert(bars.IsAvailable("breath"), "missing Breath dependency checks on " .. client)
     local ids = { "breath", "fatigue", "feign" }
     for _, id in ipairs(ids) do bars.Set(id, "enabled", true) end
     local editor = Rows.Open(mw, "player", "Castbar")
+    if trace then assert(editor == trace.ui and editor.currentRows == trace.cache, "lost the Player Castbar home") end
     local function ToggleAll()
         for _, heading in ipairs(editor.homeFolds) do
             if heading:IsVisible() and heading.entry.disclosure then
@@ -437,6 +553,11 @@ if bars.IsAvailable("breath") then
         local holder = assert(editor.unitEditorWidgets[row.key], path):GetParent()
         while holder and not holder.needsLine do holder = holder:GetParent() end
         assert(editor.inspectedKey == "Castbar" and not editor.entries[i].offPart, path)
+        if trace and row == trace.threshold then
+            assert(holder == trace.holder and editor.currentRows.visible[holder] and holder:IsVisible(), path)
+            assert(trace.hides > 0 and trace.shows > 0, "missing Breath threshold Hide/Show on return")
+            trace.checked = true
+        end
         assert(holder and holder.needsLine:IsVisible(), path)
         return holder.needsLine
     end
@@ -468,6 +589,11 @@ if bars.IsAvailable("breath") then
     mw:RunTimers()
     assert(bars.Get("feign", "timePosition") == "LEFT" and bars.Get("breath", "timePosition") == "")
 end
+
+CheckCastbar(mw)
+CheckCastbar(revisit.world, revisit)
+assert(revisit.checked, "did not revisit the cached Breath threshold")
+revisit = nil
 
 -- The whitelist describes the current display mode, even when a spell, an item and an oil are bound.
 do
