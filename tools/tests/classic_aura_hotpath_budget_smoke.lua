@@ -448,6 +448,44 @@ local function CheckBarOnly()
     Display("BAR_ONLY", false)
 end
 
+local function CheckCooldownTracking()
+    local auras = namespace.MSUF_Auras3
+    local tracked = auras.ClassicVisuals.TimerTracked
+    local layout = { showBuffs = true, showDebuffs = true, buffShowCooldownSwipe = true, debuffShowCooldownSwipe = true }
+    MSUF_DB.auras3.perUnit.target.layoutShared = layout
+    MSUF_DB.auras3.customContainers = nil
+    MSUF_DB.general.aurasCooldownTextUseBuckets = true
+    local buff, debuff = Aura(true), Aura(false)
+    world.target = { buff, debuff }
+    InvalidateSlots()
+    local frame = NewFrame("target", {})
+    local function Text(buffs, debuffs)
+        layout.buffShowCooldownText, layout.debuffShowCooldownText = buffs, debuffs
+        auras.InvalidateUnitRuntimeConfig("target")
+        Apply(frame)
+    end
+    Text(true, true)
+    local lanes = frame._msufA3State.lanes
+    local b, d = lanes.buff[1].Cooldown, lanes.debuff[1].Cooldown
+    assert(tracked(b) and tracked(d))
+    Text(false, true)
+    assert(not tracked(b) and tracked(d), "hidden buff text still tracked or debuff lost")
+    Text(false, false)
+    Update(frame, "ForceUpdate")
+    for _, cd in ipairs({ b, d }) do
+        assert(cd:IsShown() and cd._duration == 30 and not tracked(cd))
+        assert(not cd._msufA3BucketWanted and not cd._msufA3BucketConfig and not cd._msufA3BucketExpiration)
+    end
+    buff.expirationTime, debuff.expirationTime = 62, 63
+    Text(true, true)
+    assert(b == lanes.buff[1].Cooldown and d == lanes.debuff[1].Cooldown)
+    assert(tracked(b) and b._msufA3BucketExpiration == 62 and b._msufA3TextG == 0.85)
+    assert(tracked(d) and d._msufA3BucketExpiration == 63 and d._msufA3TextG == 0.85)
+    MSUF_DB.general.aurasCooldownTextUseBuckets = false
+    Text(true, true)
+    assert(not tracked(b) and not tracked(d))
+end
+
 local function CheckBarOnlyPreview()
     manifest.LoadSelected(root, flavor, namespace, {
         "Locales/MSUF_Localization.lua",
@@ -516,6 +554,7 @@ if arg[2] then
         end
     end
     CheckBarOnly()
+    CheckCooldownTracking()
     CheckBarOnlyPreview()
     print(flavor, "Classic aura behavior: ok")
     return

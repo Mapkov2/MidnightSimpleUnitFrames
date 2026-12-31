@@ -200,6 +200,14 @@ local function ApplyCooldownTextLayout(cooldown, button, cfg)
     end
 end
 
+--- cfg and expiration: the countdown's lane config and its aura's expiration
+--- while it can still cross a colour bucket; nil, nil untracks it.
+local function TrackCooldownBucket(cooldown, cfg, expiration)
+    cooldown._msufA3BucketConfig, cooldown._msufA3BucketExpiration = cfg, expiration
+    local visuals = A3.ClassicVisuals
+    if visuals and visuals.TrackCooldownBucket then visuals.TrackCooldownBucket(cooldown, cfg ~= nil) end
+end
+
 local function ApplyButtonLayout(lane, button, index)
     local cfg = lane.config
     if not cfg then return end
@@ -216,23 +224,28 @@ local function ApplyButtonLayout(lane, button, index)
         button:EnableMouse(cfg.showTooltip == true)
     end
     if cfg.showTooltip ~= true and hoveredAuraButton == button then OnAuraLeave(button) end
-    if button.Cooldown then
-        if button.Cooldown.SetDrawSwipe then button.Cooldown:SetDrawSwipe(cfg.showCooldown == true and cfg.showCooldownSwipe ~= false) end
-        if button.Cooldown.SetHideCountdownNumbers then button.Cooldown:SetHideCountdownNumbers(cfg.showCooldownText == false) end
-        if button.Cooldown.SetCountdownMillisecondsThreshold then
-            button.Cooldown:SetCountdownMillisecondsThreshold(cfg.cooldownDecimalSeconds or 0)
+    local cooldown = button.Cooldown
+    if cooldown then
+        if cooldown.SetDrawSwipe then cooldown:SetDrawSwipe(cfg.showCooldown == true and cfg.showCooldownSwipe ~= false) end
+        if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(cfg.showCooldownText == false) end
+        if cooldown.SetCountdownMillisecondsThreshold then
+            cooldown:SetCountdownMillisecondsThreshold(cfg.cooldownDecimalSeconds or 0)
         end
-        ApplyCooldownTextLayout(button.Cooldown, button, cfg)
-        if cfg.cooldownTextBuckets ~= true then PaintCooldownBaseColor(button.Cooldown, cfg) end
-        if button.Cooldown.SetSwipeColor then
+        ApplyCooldownTextLayout(cooldown, button, cfg)
+        if cfg.cooldownTextBuckets ~= true then
+            PaintCooldownBaseColor(cooldown, cfg)
+        elseif cfg.showCooldownText == false and cooldown._msufA3BucketConfig then
+            TrackCooldownBucket(cooldown, nil, nil)
+        end
+        if cooldown.SetSwipeColor then
             if cfg.cooldownSwipeDarken == true then
-                button.Cooldown:SetSwipeColor(0, 0, 0, 0.78)
+                cooldown:SetSwipeColor(0, 0, 0, 0.78)
             else
-                button.Cooldown:SetSwipeColor(0, 0, 0, 0.55)
+                cooldown:SetSwipeColor(0, 0, 0, 0.55)
             end
         end
         if cfg.showCooldown ~= true then
-            button.Cooldown:Hide()
+            cooldown:Hide()
             button._msufA3CooldownShown = nil
         end
     end
@@ -370,14 +383,6 @@ local function HideButton(button)
     -- leave a pooled Classic aura button visible after its container is off.
     button._msufA3Shown = nil
     button:Hide()
-end
-
---- cfg and expiration: the countdown's lane config and its aura's expiration
---- while it can still cross a colour bucket; nil, nil untracks it.
-local function TrackCooldownBucket(cooldown, cfg, expiration)
-    cooldown._msufA3BucketConfig, cooldown._msufA3BucketExpiration = cfg, expiration
-    local visuals = A3.ClassicVisuals
-    if visuals and visuals.TrackCooldownBucket then visuals.TrackCooldownBucket(cooldown, cfg ~= nil) end
 end
 
 local function ShowCooldown(button, cooldown)
