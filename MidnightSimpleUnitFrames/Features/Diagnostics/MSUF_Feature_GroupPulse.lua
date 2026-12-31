@@ -86,8 +86,7 @@ local function WrapFrame(frame)
     frame[powerKey] = MakeWrapper(frame[powerKey], "barFn:Power")
     wrappedFrames[frame] = true
   end
-  -- Prediction data drains run from a render-frame driver, not an event route;
-  -- the per-frame flush pointer is the whole drain workload for this frame.
+  -- The same flush can run inside a route or on the render-frame driver.
   local flush = frame._msufPredictionFlushData
   if type(flush) == "function" and wrappedRoutes[flush] == nil then
     frame._msufPredictionFlushData = MakeWrapper(flush, "drain:Prediction")
@@ -244,16 +243,19 @@ end
 local function Dump()
   local elapsed = GetTimePreciseSec() - startedAt
   if elapsed <= 0 then elapsed = 1 end
-  local rows, barRows = {}, {}
+  local rows, detailRows = {}, {}
   local totalMs, totalCalls = 0, 0
   for event, bucket in pairs(buckets) do
     if bucket.calls > 0 then
       local ms = bucket.seconds * 1000
       local row = { event = event, ms = ms, calls = bucket.calls }
-      -- barFn buckets are nested inside their event routes; keep them out of
-      -- the event total and report them as a decomposition section instead.
-      if event:find("^barFn:") then
-        barRows[#barRows + 1] = row
+      -- Only compiled routes contribute to dispatch counts and inclusive time.
+      local label = event == "drain:Prediction" and "flush (may overlap):"
+        or event == "driver:Scheduler" and "OnUpdate:"
+        or event:find("^barFn:") and "inside routes:"
+      if label then
+        row.label = label
+        detailRows[#detailRows + 1] = row
       else
         totalMs = totalMs + ms
         totalCalls = totalCalls + bucket.calls
@@ -262,7 +264,7 @@ local function Dump()
     end
   end
   table.sort(rows, function(a, b) return a.ms > b.ms end)
-  table.sort(barRows, function(a, b) return a.ms > b.ms end)
+  table.sort(detailRows, function(a, b) return a.ms > b.ms end)
   print(("|cff7fd5ffMSUF|r group pulse — %.1fs window, event routes total %.2fms (%.3fms/s), %d dispatches"):format(
     elapsed, totalMs, totalMs / elapsed, totalCalls))
   for i = 1, math.min(#rows, 15) do
@@ -270,10 +272,10 @@ local function Dump()
     print(("  %-34s %8.2fms  %6d calls  %6.1fus/call"):format(
       row.event, row.ms, row.calls, row.ms * 1000 / row.calls))
   end
-  for i = 1, #barRows do
-    local row = barRows[i]
-    print(("  inside routes: %-19s %8.2fms  %6d calls  %6.1fus/call"):format(
-      row.event, row.ms, row.calls, row.ms * 1000 / row.calls))
+  for i = 1, #detailRows do
+    local row = detailRows[i]
+    print(("  %-14s %-19s %8.2fms  %6d calls  %6.1fus/call"):format(
+      row.label, row.event, row.ms, row.calls, row.ms * 1000 / row.calls))
   end
   local rowMsPerSec = AddonRowMsPerSecond()
   if rowMsPerSec then

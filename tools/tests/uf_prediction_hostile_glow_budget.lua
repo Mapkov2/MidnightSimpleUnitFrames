@@ -31,7 +31,17 @@ end
 -- Hostility model: per unit token; secret answers on request.
 local H = { hostile = {}, secret = false, calls = 0 }
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
-local w = World.New(root, flavor, { beforeFile = function(_, env)
+local now = 0
+local w = World.New(root, flavor, { beforeFile = function(path, env)
+    if not H.powerInstalled then
+        -- Startup callbacks on the scheduler need numeric power inputs.
+        env.UnitPowerMax = function() return 100 end
+        env.UnitPower = function() return 50 end
+        H.powerInstalled = true
+    end
+    if path:find("MSUF_Feature_GroupPulse.lua", 1, true) then
+        env.GetTimePreciseSec = function() now = now + 0.001 return now end
+    end
     env.UnitCanAttack = function(unit, other)
         if H.counting then H.calls = H.calls + 1 end
         if H.secret and H.NewSecret then return H.NewSecret("boolean") end
@@ -253,6 +263,53 @@ Check(group._msufPredictionOverAbsorbOverlay == true, "raid1 without the Auras3 
 Check(not PRED_EVENTS_HAS(group, "UNIT_FACTION"), "raid1 without the Auras3 marker: registers UNIT_FACTION")
 group._msufIsGroupFrame = auraMarker
 H.hostile.raid1 = nil
+
+-- Profile the same raid prediction route with a 1 ms step per clock read.
+local pulse = assert(w.env.SlashCmdList.MSUFGROUPPULSE)
+local logs = w.h.world.prints
+local function PulseDump(ms, count)
+    local first = #logs + 1
+    pulse("dump")
+    local text = table.concat(logs, "\n", first)
+    local total, calls = text:match("event routes total ([%d.]+)ms .-, (%d+) dispatches")
+    Check(tonumber(total) == ms and tonumber(calls) == count, "wrong event totals: " .. text)
+    return text
+end
+
+local event = "UNIT_ABSORB_AMOUNT_CHANGED"
+S.secret, S.absorb, S.incoming, S.pct = false, 0.18, 0, 0.66
+local scheduler, ran = w.core.Scheduler, false
+local driver = scheduler.frame
+for _ = 1, 10 do
+    local startup = driver:GetScript("OnUpdate")
+    if not startup then break end
+    startup(driver, 1 / 60)
+end
+Check(not driver:GetScript("OnUpdate"), "startup work did not settle")
+scheduler.RunNextFrame(function() ran = true end)
+pulse("on")
+pulse("reset")
+w:Fire(group, "raid1", "UNIT_HEALTH")
+Check(PulseDump(1, 1):find("UNIT_HEALTH", 1, true), "missing health event")
+
+pulse("predsync on")
+pulse("reset")
+w:Fire(group, "raid1", event)
+local sync = PulseDump(3, 1)
+Check(sync:find(event, 1, true) and sync:find("drain:Prediction", 1, true), "missing inline flush")
+
+pulse("predsync off")
+pulse("reset")
+S.absorb = 0.24
+w:Fire(group, "raid1", event)
+Check(group._msufPredictionQueued and not PulseDump(1, 1):find("drain:Prediction", 1, true), "expected enqueue only")
+Drain()
+Check(not group._msufPredictionQueued and PulseDump(1, 1):find("drain:Prediction", 1, true), "missing queued flush")
+
+pulse("reset")
+driver:GetScript("OnUpdate")(driver, 1 / 60)
+Check(ran and PulseDump(0, 0):find("driver:Scheduler", 1, true), "missing scheduler sample")
+pulse("off")
 
 print("uf_prediction_hostile_glow_budget: " .. (PRINT and "measured" or "ok") .. " (" .. flavor .. ")")
 for _, result in ipairs(results) do print("  " .. Report(result)) end
