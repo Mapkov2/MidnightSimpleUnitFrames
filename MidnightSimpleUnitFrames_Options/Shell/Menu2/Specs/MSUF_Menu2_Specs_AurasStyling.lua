@@ -144,11 +144,14 @@ local function HookRelease(drag, kind, writeAll)
         control:HookScript("OnHide", apply.flush)
     end
 end
-local function SkinGateReason(kind)
-    return function()
-        if M.IconSkinsPage and M.IconSkinsPage.SkinDraws(kind) then
-            local skin = M.IconSkinsPage.EffectiveSkin(kind)
-            return M.Format("Drawn by icon skin (%s). Set Icon Skin to No skin to customize.", M.IconSkinsPage.SkinName(skin))
+local function SkinGate(kind, writeAll)
+    local page = M.IconSkinsPage
+    if writeAll then return page.CustomBorderActive, page.CustomBorderReason end
+    local function active() return not page.SkinDraws(kind) end
+    return active, function()
+        if not active() then
+            local skin = page.EffectiveSkin(kind)
+            return M.Format("Drawn by icon skin (%s). Set Icon Skin to No skin to customize.", page.SkinName(skin))
         end
     end
 end
@@ -159,13 +162,12 @@ local function IconStyleRow(def, kind, _, setting)
     local get, set = def.access(def, readKind, drag, writeAll)
     local gate = def.gate
     local switchOn = gate and function() return Model().ReadSharedAppearanceBool(readKind, gate, false) end
-    local skinReason = SkinGateReason(readKind)
+    local active, skinReason = SkinGate(readKind, writeAll)
     return { kind = def.kind, label = def.label, path = "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)),
         reapplySelection = writeAll and def.field == "styleBorderStyle",
         values = def.kind == "dropdown" and Model().BorderStyleValues or nil, min = def.min, max = def.max, tip = def.tip,
         get = get, set = set, dependents = not gate, beforeBind = def.kind == "slider" and HookRelease(drag, readKind, writeAll) or nil,
-        enabled = gate and function() return switchOn() and not M.IconSkinsPage.SkinDraws(readKind) end
-            or function() return not M.IconSkinsPage.SkinDraws(readKind) end,
+        enabled = gate and function() return switchOn() and active() end or active,
         reason = gate and W.ReasonChain(skinReason, W.TurnOnReason(SWITCH_LABEL[gate], switchOn)) or skinReason }
 end
 

@@ -250,6 +250,80 @@ for key, part in pairs(PartNames(GLOBAL)) do
 end
 assert(#skinParts == 1 and skinParts[1] == "Auras", "All frames consolidates appearance into Auras, got " .. #skinParts)
 Leads(GLOBAL, "Auras", "menu2.auras3_styling" .. SKINS, "Open Icon Skins", function() return M.activeKey == "icon_skins" end)
+-- A global border or shadow still applies when only one aura kind has no skin.
+do
+    local skins, model = M.IconSkinsPage, M.AurasParts.Model
+    local function Guidance(reason)
+        assert(reason and reason:find("Glossy Shadow", 1, true) and reason:find("Where it is used", 1, true)
+            and reason:find("No skin keeps", 1, true) and not reason:find("Set Icon Skin to No skin", 1, true), reason)
+    end
+    local function Inspect(unskinned, switches, mode)
+        for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+            if mode == "explicit" then assert(skins.ProductSkin(kind) == (kind == unskinned and "CUSTOM" or "SHADOW1"), kind) end
+            assert(skins.SkinDraws(kind) == (kind ~= unskinned), kind)
+        end
+        local ui = Editor(GLOBAL)
+        Row(ui, "Auras", "menu2.auras3_styling" .. SKINS)
+        local count = 0
+        for _, entry in ipairs(ui.entries) do
+            local s = entry.setting
+            if s and s.globalAuraStyle and s.control:find(".appearance.icon-style.", 1, true) then
+                local widget = assert(ui.unitEditorWidgets[s.key])
+                local enabled = unskinned ~= nil and (s.kind == "toggle" or switches)
+                assert(widget:IsVisible() and widget:IsEnabled() == enabled, s.label .. " with unskinned " .. tostring(unskinned))
+                local reason = widget._msuf2DisabledReason
+                if type(reason) == "function" then reason = reason() end
+                if not unskinned then Guidance(reason)
+                elseif enabled then assert(not reason, s.label)
+                else assert(reason and not reason:find("Glossy Shadow", 1, true), s.label) end
+                count = count + 1
+            end
+        end
+        assert(count == 7)
+    end
+    local function Check(unskinned, switches, mode)
+        skins.SelectDefault("SHADOW1")
+        if mode == "explicit" then
+            skins.SelectDefault("CUSTOM")
+            for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do skins.SelectProduct(kind, "SHADOW1") end
+            assert(skins.DefaultSkin() == "CUSTOM")
+        elseif mode == "shape" then
+            model.WriteSharedAppearanceIconShape(unskinned, "CIRCLE")
+            assert(skins.EffectiveSkin(unskinned) == "SHADOW1")
+        elseif unskinned then
+            skins.SelectProduct(unskinned, "CUSTOM")
+            if unskinned == "buff" then skins.SelectProduct("externals", "DEFAULT") end
+        end
+        model.WriteAllSharedAppearanceBool("styleBorderEnabled", switches)
+        model.WriteAllSharedAppearanceBool("styleShadowEnabled", switches)
+        mw:RunTimers()
+        Inspect(unskinned, switches, mode)
+    end
+    Check("debuff", true)
+    Check("debuff", false)
+    Check("buff", true)
+    Check(nil, true)
+    Check("debuff", true, "shape")
+    Check(nil, true, "explicit")
+    skins.SelectDefault("CUSTOM")
+    mw:RunTimers()
+    Inspect(nil, true, "explicit")
+    assert(mw:OpenNativePage("icon_skins") ~= false)
+    mw:RunTimers()
+    local look = M.cache.icon_skins.skinsUI
+    look.Show("look")
+    mw:RunTimers()
+    local reason = look.custom.fields[2].widget._msuf2DisabledReason
+    Guidance(type(reason) == "function" and reason() or reason)
+    skins.SelectProduct("debuff", "CUSTOM")
+    mw:RunTimers()
+    Inspect("debuff", true, "explicit")
+    skins.SelectDefault("SHADOW1")
+    skins.SelectDefault("CUSTOM")
+    model.WriteAllSharedAppearanceBool("styleBorderEnabled", false)
+    model.WriteAllSharedAppearanceBool("styleShadowEnabled", false)
+    mw:RunTimers()
+end
 for _, part in ipairs(Editor(GLOBAL).parts) do
     for _, setting in ipairs(part.settings) do
         assert(setting.control ~= "menu2.auras3_custom.auras.moved-page.open.gf-auras", "All frames still lists the Group Frames button")
@@ -500,6 +574,23 @@ do
         if id == "menu2.icon_skins.icon_skins.custom-look.border-style" then customBorder = widget end
     end
     Check(assert(customBorder), "Icon Skins")
+    -- Re-select the displayed global style while only Debuffs draw a custom border.
+    M.IconSkinsPage.SelectDefault("SHADOW1")
+    M.IconSkinsPage.SelectProduct("debuff", "CUSTOM")
+    Mixed()
+    local mixedBorder = Rows.Show(mw, GLOBAL, "auras3.shared.appearanceIconStyles.buff.styleBorderStyle")
+    assert(mixedBorder:GetValue() == "SOLID" and M.IconSkinsPage.SkinDraws("buff") and not M.IconSkinsPage.SkinDraws("debuff"))
+    local service, requests = M.ApplyService, 0
+    local request = service.RequestAuras
+    service.RequestAuras = function(scope, reason, ...)
+        if scope == "shared" and reason == "AURAS3_ICON_STYLE_BORDER" then requests = requests + 1 end
+        return request(scope, reason, ...)
+    end
+    Pick(mixedBorder, "SOLID", "Frame Defaults mixed skins")
+    assert(requests == 1, "the overridden Debuff style needs one apply")
+    Pick(mixedBorder, "SOLID", "Frame Defaults unchanged")
+    service.RequestAuras = request
+    assert(requests == 1, "an unchanged global border was applied twice")
 end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do

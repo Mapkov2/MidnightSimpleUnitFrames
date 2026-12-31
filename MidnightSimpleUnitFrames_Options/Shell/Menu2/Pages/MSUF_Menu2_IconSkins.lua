@@ -1092,11 +1092,19 @@ end
 
 -- Your border and shadow are in use while any icon type draws without a skin (No skin, or a skin that does not fit its shape).
 local function CustomBorderActive()
-    if Page.DefaultSkin() == CUSTOM then return true end
     for i = 1, #PRODUCTS do if not Page.SkinDraws(PRODUCTS[i].kind) then return true end end
     for i = 1, #areas do if not Page.SkinDraws(areas[i].key) then return true end end
     return false
 end
+Page.CustomBorderActive = CustomBorderActive
+function Page.CustomBorderReason()
+    if not CustomBorderActive() then
+        return M.Format("Skin: %s", Page.SkinName(Page.EffectiveSkin("buff")))
+            .. "\n" .. M.Tr("Icon Skins") .. " > " .. M.Tr("Where it is used")
+            .. "\n" .. M.Tr("No skin keeps the icons' own border and shadow.")
+    end
+end
+
 local function BuildCustomLook(P, b, section)
     local ctx = P.ctx
     local width = section._msuf2Width or b.width or 720
@@ -1198,11 +1206,7 @@ local function BuildCustomLook(P, b, section)
         Meta("custom-look.shadow-alpha", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowColor"))
     shadowAlpha:HookScript("OnMouseUp", P.Flush)
     shadowAlpha:HookScript("OnHide", P.Flush)
-    local function SkinReason()
-        if not CustomBorderActive() then
-            return M.Format("Drawn by icon skin (%s). Select No skin above to customize.", Page.SkinName(Page.DefaultSkin()))
-        end
-    end
+    local SkinReason = Page.CustomBorderReason
     local function BorderEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end
     local function ShadowEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end
     W.SetControlsDisabledReason({ borderOn, shadowOn }, SkinReason)
