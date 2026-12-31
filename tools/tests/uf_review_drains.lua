@@ -494,6 +494,95 @@ Case("portrait-click-regen", function()
     assert(hits > before and not pending[target], "unchanged portrait retry did not finish")
 end)
 
+Case("group-power-deficit", function()
+    local unit, mana, cap = "party1", 35, 100
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local h = Harness.New(root, flavor, { beforeBoot = function(w)
+        local e = w.env
+        e.MAX_BOSS_FRAMES, e.TotemFrame = 5, false
+        e.issecretvalue = secrets.IsSecret
+        e.UnitGroupRolesAssigned = function(u) return u == unit and "HEALER" or "DAMAGER" end
+        e.UnitClass = function() return "Priest", "PRIEST", 5 end
+        e.UnitPowerType = function() return 0, "MANA" end
+        e.UnitPower = function(u) return u == unit and mana or 100 end
+        e.UnitPowerMax = function(u) return u == unit and cap or 100 end
+        e.UnitPowerPercent = function(u) return e.UnitPower(u) * 100 / e.UnitPowerMax(u) end
+        e.UnitHasPowerType = function() return true end
+        e.UnitHealth = function() return 80 end
+        e.UnitHealthMax = function() return 100 end
+        e.AbbreviateNumbers, e.AbbreviateLargeNumbers, e.BreakUpLargeNumbers = tostring, tostring, tostring
+    end })
+    local gf, menu = h.GF, h.core.MSUF2
+    local page, bars = menu.GroupPage, menu.GroupBarsParts
+    gf.GetConf("party").enabled = true
+    gf.InvalidateCompiledSpecs("party")
+    gf.RefreshHeaderLayout()
+    h:SetRoster({ "player", unit })
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunDeferred()
+    local f = assert(gf.FrameForUnit(unit))
+    assert(f:IsShown() and page.CurrentScope() == "party" and gf.GetUnitGroupRole(unit) == "HEALER")
+    bars.SetPowerTextEnabled(true)
+    h:RunDeferred()
+    local slots = bars.TextSlotSpecs(bars.TextValueTabs[2])
+    local function Choose(side, mode)
+        local slot = slots[side:lower()]
+        page.Set("party", slot.key, bars.SlotModeConvert("party", slot, false, mode), "visual")
+        h:RunDeferred()
+        f = assert(gf.FrameForUnit(unit))
+        assert(f.MSUFSpec.text["power" .. side] == mode)
+    end
+    local function PowerText(side)
+        local fs = assert(f["powerText" .. side], side .. " power text missing after selection")
+        assert(f:IsShown() and fs:IsShown(), side .. " power text hidden")
+        return fs:GetText()
+    end
+    local function Tick(event, value, maximum)
+        mana, cap = value, maximum
+        h:Event(event, unit, "MANA")
+        h:RunDeferred()
+        if f._msufTextDirtyMask then
+            for _, t in ipairs(h.widgets.tickers) do
+                if not t.cancelled and debug.getinfo(t.callback, "S").source:find("MSUF_UF_Text_Drain.lua", 1, true) then
+                    h.widgets:AdvanceTime(t.delay)
+                    t.callback(t)
+                end
+            end
+            h:RunDeferred()
+        end
+        assert(not f._msufTextDirtyMask and #h.eventErrors == 0, h.eventErrors[1] or "power text did not drain")
+    end
+    for _, side in ipairs({ "Center", "Left", "Right" }) do
+        Choose(side, "CURMAX")
+        assert(PowerText(side) == "35 / 100")
+        Choose(side, "DEFICIT")
+        assert(PowerText(side) == "-65", side .. " power deficit at 35/100 should be -65")
+        Tick("UNIT_POWER_UPDATE", 44, 100)
+        assert(PowerText(side) == "-56")
+        Tick("UNIT_MAXPOWER", 44, 110)
+        assert(PowerText(side) == "-66", "maximum-only change left stale power deficit")
+        Tick("UNIT_POWER_UPDATE", 110, 110)
+        assert(PowerText(side) == "")
+        Tick("UNIT_POWER_UPDATE", 35, 110)
+        assert(PowerText(side) == "-75")
+        Tick("UNIT_MAXPOWER", 35, 100)
+        assert(PowerText(side) == "-65")
+        local rt = f._msufTextRuntime
+        rt.powerHot(f, "UNIT_POWER_UPDATE", unit, secrets.New(), 100, 0, "MANA")
+        assert(PowerText(side) == "")
+        rt.powerHot(f, "UNIT_POWER_UPDATE", unit, 35, 100, 0, "MANA")
+        assert(PowerText(side) == "-65")
+        rt.powerHot(f, "UNIT_POWER_UPDATE", unit, 35, secrets.New(), 0, "MANA")
+        assert(PowerText(side) == "")
+        Choose(side, "NONE")
+    end
+    Choose("Center", "DEFICIT")
+    Choose("Left", "CURMAX")
+    assert(PowerText("Left") == "35 / 100" and PowerText("Center") == "-65")
+    Tick("UNIT_POWER_UPDATE", 44, 100)
+    assert(PowerText("Left") == "44 / 100" and PowerText("Center") == "-56")
+end)
+
 Case("group-role-settle", function()
     local h = World()
     h.GF.GetConf("raid").enabled = true

@@ -1393,6 +1393,7 @@ local function PowerModeNeedsValueTicks(mode)
 end
 
 local TEXT_MAX_EVENT_MODES = {
+  DEFICIT = true,
   MAX = true,
   CURMAX = true,
   MAXCUR = true,
@@ -1421,7 +1422,7 @@ end
 local function HealthModeNeedsMaxEvents(mode)
   mode = ABSORB_HEALTH_MODE_BASE[mode] or mode
   if mode == "ABSORB" then return false end
-  return mode == "DEFICIT" or TEXT_MAX_EVENT_MODES[mode] == true
+  return TEXT_MAX_EVENT_MODES[mode] == true
 end
 
 local function HealthTextNeedsAbsorbEvents(spec)

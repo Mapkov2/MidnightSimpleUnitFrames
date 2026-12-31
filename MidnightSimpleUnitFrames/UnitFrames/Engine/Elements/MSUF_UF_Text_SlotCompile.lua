@@ -6,7 +6,8 @@ MSUF.UFModuleFactories.TextSlotCompile = function(
   ABSORB_HEALTH_MODE_BASE, AbbreviateSecretNumber, BreakUpLargeNumbers, CompileSecretWriter, DISPATCH_KEY, MODE_PLAIN_WRITERS,
     MODE_WRITERS, ModeNeedsCurrent, ModeNeedsMax, ModeNeedsPercent, NormalizePercentDecimals, NormalizeTextDelimiter,
     AbsorbPrefixes, PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
-    SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber
+    SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber,
+    WritePowerDeficit, PlainWritePowerDeficit
 )
 
 local function BuildSecretPattern(mode, vf, pf, sep)
@@ -188,7 +189,7 @@ local function CompilePowerRuntime(frame, rt, spec, text, plainText)
   local delimiter, short = text.powerDelimiter, text.shortNumbers
   local percentDecimals
   local nextIndex = 1
-  local needsPercent, needsMissing, needsCurrent, needsMax = false, false, false, false
+  local needsPercent, needsCurrent, needsMax = false, false, false
   if showPower then
     for i = 1, #fields do
       local fs = frame[fields[i]]
@@ -214,7 +215,12 @@ local function CompilePowerRuntime(frame, rt, spec, text, plainText)
           nextIndex, slotNeeds, slotMissing, slotCurrent, slotMax = AddTextSlot(slots, nextIndex, fs, mode, delimiter, short, hidePercentSymbol,
             percentDecimals)
           needsPercent = needsPercent or slotNeeds
-          needsMissing = needsMissing or slotMissing
+          if slotMissing then
+            -- Power has no health-missing payload. Both values belong to the dispatch key.
+            local slot = slots[nextIndex - 1]
+            slot.writer, slot.secretWriter, slot.plainWriter = WritePowerDeficit, WritePowerDeficit, PlainWritePowerDeficit
+            slotCurrent, slotMax = true, true
+          end
           needsCurrent = needsCurrent or slotCurrent
           needsMax = needsMax or slotMax
         end

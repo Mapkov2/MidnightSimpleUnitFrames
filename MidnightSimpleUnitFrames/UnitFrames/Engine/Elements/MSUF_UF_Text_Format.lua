@@ -865,6 +865,30 @@ local function PlainWriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
   SlotTextPlain(slot, "")
 end
 
+local function PlainWritePowerDeficit(slot, cur, maxValue)
+  cur, maxValue = FiniteNumberOrNil(cur), FiniteNumberOrNil(maxValue)
+  if not cur or not maxValue or maxValue <= cur then
+    SlotTextPlain(slot, "")
+    return
+  end
+  local formatted = SlotValuePlain(slot, maxValue - cur)
+  if slot.fs.SetFormattedText then
+    FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
+  else
+    SlotTextPlain(slot, "-" .. formatted)
+  end
+end
+
+local function WritePowerDeficit(slot, cur, maxValue, pct, pctKnown, rt, curSecret, maxSecret)
+  if curSecret == nil then curSecret = issecretvalue(cur) == true end
+  if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
+  if curSecret or maxSecret then
+    SlotTextPlain(slot, "")
+    return
+  end
+  PlainWritePowerDeficit(slot, cur, maxValue)
+end
+
 local function PlainWriteAbsorb(slot, cur, maxValue, pct, pctKnown, rt)
   SlotTextPlain(slot, AbsorbDisplayText(slot, rt and rt.healthAbsorb, true))
 end
@@ -1231,7 +1255,8 @@ AddTextSlot, CompileTextRuntime, TrimTextSlots = RequireFactory("TextSlotCompile
   ABSORB_HEALTH_MODE_BASE, AbbreviateSecretNumber, BreakUpLargeNumbers, CompileSecretWriter, DISPATCH_KEY, MODE_PLAIN_WRITERS,
     MODE_WRITERS, ModeNeedsCurrent, ModeNeedsMax, ModeNeedsPercent, NormalizePercentDecimals, NormalizeTextDelimiter,
     AbsorbPrefixes, PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
-    SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber
+    SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber,
+    WritePowerDeficit, PlainWritePowerDeficit
 )
 
 local function UpdateTextSlots(slots, count, cur, max, unit, percentFn, needsPercent, rt)
