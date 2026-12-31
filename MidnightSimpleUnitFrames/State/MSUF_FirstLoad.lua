@@ -705,7 +705,8 @@ end
 -- enabled a particular module. Leave both addons and their settings alone.
 function FirstLoad.FrameNotice()
     if not MSUF.Client.IsRetail or not C_AddOns or not C_AddOns.IsAddOnLoaded then return end
-    for _, name in ipairs({ "ElvUI", "EllesmereUIUnitFrames", "ShadowedUnitFrames", "PitBull4", "Cell" }) do
+    for _, name in ipairs({ "ElvUI", "EllesmereUIUnitFrames", "ShadowedUnitFrames", "PitBull4", "Cell",
+        "XPerl", "ZPerl", "LUI" }) do
         local loaded = C_AddOns.IsAddOnLoaded(name)
         if not MSUF.Util.IsSecret(loaded) and loaded == true then
             return MSUF.Translate("%s is loaded. Check for duplicate frames."):format(name)
