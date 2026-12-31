@@ -617,7 +617,7 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     local noteX = controlX + 24
     local spellNote = LabelAt(cross, "Uses the spell selected below.", noteX, -104, min(420, stacked and geo.width - 82 or w),
         "GameFontDisableSmall", T.colors.muted)
-    local noSpellWarn = LabelAt(cross, "No melee range spell selected - Crosshair will not work.", noteX, -126,
+    local noSpellWarn = LabelAt(cross, "Choose a spell you have learned.", noteX, -126,
         min(520, stacked and geo.width - 82 or w - 24), "GameFontNormalSmall", { 1, 0.55, 0.1, 1 })
     local spellInput = MoveWidget(W.TextInput(cross, "Choose spell ID or name", spellInputW), cross, controlX, -178)
     local infoX, infoW = stacked and 30 or x2, min(360, stacked and geo.width - 60 or w)
@@ -658,11 +658,14 @@ local function BuildGameplayCrosshair(env, cross, stacked)
         local name = SpellName(id)
         if selectedSpellText then T.SetTranslatedText(selectedSpellText,
             (id > 0 and M.Format("Selected: %s (%d)", name or M.Tr("Spell"), id)) or M.Tr("Selected: none")) end
-        if noSpellWarn then noSpellWarn:SetShown((g.enableCombatCrosshairMeleeRangeColor == true) and id <= 0) end
+        local rangeColor = g.enableCombatCrosshairMeleeRangeColor == true
+        -- An empty editable selection can still have a runtime override.
+        local missingSpell = rangeColor and id <= 0 and MSUF.Gameplay.ResolveCrosshairRangeSpellID(g) <= 0
+        if noSpellWarn then noSpellWarn:SetShown(missingSpell) end
         MSUF.Gameplay.PaintCrosshairGeometry(preview, tonumber(g.crosshairSize), tonumber(g.crosshairThickness))
         local color = g.crosshairInRangeColor
         local r, gr, b = (color and color[1]) or 0, (color and color[2]) or 1, (color and color[3]) or 0
-        if g.enableCombatCrosshairMeleeRangeColor then
+        if rangeColor and not missingSpell then
             local c = g.crosshairOutRangeColor
             r, gr, b = (c and c[1]) or 1, (c and c[2]) or 0, (c and c[3]) or 0
         end

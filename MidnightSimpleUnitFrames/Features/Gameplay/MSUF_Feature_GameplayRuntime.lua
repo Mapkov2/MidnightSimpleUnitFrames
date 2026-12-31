@@ -222,6 +222,8 @@ local function ResolveCrosshairRangeSpellID(g)
     return (type(general) == "table" and tonumber(general.meleeRangeSpellID)) or 0
 end
 
+GameplayHelpers.ResolveCrosshairRangeSpellID = ResolveCrosshairRangeSpellID
+
 local function SyncCrosshairRangeCache(g)
     local f = crosshairFrame
     if not f then return end

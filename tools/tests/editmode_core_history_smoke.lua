@@ -342,6 +342,8 @@ if arg[3] == "positions" or arg[3] == "popup-skin" then
         beforeCore = function(world)
             -- This smoke has no native totem owner; unknown globals are generic proxies.
             world.env.TotemFrame = false
+            -- Forever supplies only the active group in this world, without a selected spec.
+            if world.client.isForever then world.env.GetSpecialization = false end
             world.env.IsShiftKeyDown = function() return false end
             world.env.IsControlKeyDown = function() return false end
         end })
@@ -393,6 +395,35 @@ if arg[3] == "positions" or arg[3] == "popup-skin" then
         end
         Check(writes >= 4, "Gameplay popup bypassed shared menu setter")
         mem.Popups.CloseAll()
+    end
+    -- A missing melee spell disables range coloring, not the crosshair.
+    do
+        local page = M.cache.gameplay
+        local body = assert(page.sections.gameplay_crosshair)
+        local preview, hint
+        for _, child in ipairs(body.children) do
+            if child.horiz and child.vert then preview = child end
+        end
+        for _, region in ipairs(body.regions) do
+            if region.text == "Choose a spell you have learned." then hint = region end
+        end
+        Check(preview and M.GetGameplayMeleeSpellID(mg) == 0, "expected an empty crosshair spell selection")
+        local function Sample(enabled, color, needsSpell)
+            mg.enableCombatCrosshairMeleeRangeColor = enabled
+            M.Refresh(page.ctx)
+            for _, axis in ipairs({ preview.horiz, preview.vert }) do
+                local r, g, b, a = axis:GetVertexColor()
+                Check(r == color[1] and g == color[2] and b == color[3] and a == 1, "wrong crosshair preview tint")
+            end
+            Check(hint and hint:IsShown() == needsSpell, "wrong range spell prompt")
+        end
+        mg.enableCombatCrosshair = true
+        Sample(true, mg.crosshairInRangeColor, true)
+        Sample(false, mg.crosshairInRangeColor, false)
+        mg.crosshairRangeSpellID = 6603
+        Sample(true, mg.crosshairOutRangeColor, false)
+        Check(M.GetGameplayMeleeSpellID(mg) == 0, "runtime override replaced the editable spell")
+        mg.crosshairRangeSpellID, mg.enableCombatCrosshair, mg.enableCombatCrosshairMeleeRangeColor = nil, false, false
     end
     -- Resolve the old Priority placement navigation through the real menu.
     Check(mem.Popups.Open("gf_priority"), "Priority popup with Options did not open")
