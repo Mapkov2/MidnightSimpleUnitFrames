@@ -1146,17 +1146,18 @@ local function BuildSpellIndicatorAuraHashes(conf)
   for i = 1, #specs do
     local specKey = specs[i]
     local specCfg = siCfg.specs and siCfg.specs[specKey]
+    if type(specCfg) ~= "table" then specCfg = nil end
     local defaults = si.SpecDefaults and si.SpecDefaults[specKey]
     if type(defaults) == "table" then
       for auraName, def in pairs(defaults) do
-        local entry = type(specCfg) == "table" and specCfg[auraName] or nil
+        local entry = specCfg and specCfg[auraName]
         if entry == nil then entry = def end
         if type(entry) == "table" and entry.enabled ~= false then
           count = count + AddSpellIDsForAura(hash, si, specKey, auraName, entry)
         end
       end
     end
-    if type(specCfg) == "table" then
+    if specCfg then
       for auraName, entry in pairs(specCfg) do
         if type(entry) == "table" and entry.enabled ~= false then
           if not (type(defaults) == "table" and defaults[auraName] ~= nil) then

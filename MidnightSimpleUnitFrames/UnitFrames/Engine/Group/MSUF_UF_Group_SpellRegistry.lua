@@ -163,17 +163,19 @@ function SI.EnsureSpecConfig(siCfg, specKey)
   if type(defaults) == "table" then
     for auraKey, def in pairs(defaults) do
       local entry = siCfg.specs[specKey][auraKey]
-      if type(entry) ~= "table" then
-        entry = (GF._DeepCopyTable or CopyTable)(def)
-        siCfg.specs[specKey][auraKey] = entry
-      elseif type(def) == "table" then
-        local copy = GF._DeepCopyTable or CopyTable
-        if entry.placed == nil and def.placed ~= nil then entry.placed = copy(def.placed) end
-        if entry.frame == nil and def.frame ~= nil then entry.frame = copy(def.frame) end
-        if entry.onlyOwn == nil and def.onlyOwn ~= nil then entry.onlyOwn = def.onlyOwn end
+      if entry ~= false then
+        if type(entry) ~= "table" then
+          entry = (GF._DeepCopyTable or CopyTable)(def)
+          siCfg.specs[specKey][auraKey] = entry
+        elseif type(def) == "table" then
+          local copy = GF._DeepCopyTable or CopyTable
+          if entry.placed == nil and def.placed ~= nil then entry.placed = copy(def.placed) end
+          if entry.frame == nil and def.frame ~= nil then entry.frame = copy(def.frame) end
+          if entry.onlyOwn == nil and def.onlyOwn ~= nil then entry.onlyOwn = def.onlyOwn end
+        end
+        NormalizeCustomDefaults(entry)
+        EnsureTrackable(specKey, auraKey, entry)
       end
-      NormalizeCustomDefaults(entry)
-      EnsureTrackable(specKey, auraKey, entry)
     end
   end
   SI.RefreshFromDB()

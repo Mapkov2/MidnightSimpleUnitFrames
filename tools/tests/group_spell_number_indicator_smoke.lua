@@ -186,4 +186,36 @@ conf.spellIndicators.style.showStacks = false
 Apply()
 local _, bare = IconSlot()
 assert(bare.showStacks == false, "Show Stack Count off leaves the count on an icon")
+
+if flavor == "Mainline" then
+    local si = conf.spellIndicators
+    local entries = si.specs[spec]
+    local function CheckRejuvenation(expected)
+        local group = GF.CompileSpecFromConf("party", conf, 5)
+        local compiled = group.spellIndicators
+        local watched = compiled.watched and compiled.watched[774] or false
+        local included = group.auras.trackedBuffIncludeHash
+        local slots = A3.SpellIndicators.CompileSlots("party1", compiled)
+        local visual
+        for _, slot in ipairs(slots and slots.slots or {}) do
+            if slot.auraName == "Rejuvenation" then visual = slot.visual end
+        end
+        assert(watched == (expected ~= nil), "unexpected Rejuvenation watch")
+        assert(visual == expected, "unexpected Rejuvenation slot")
+        assert((included and included[774] or false) == (expected ~= nil), "unexpected Rejuvenation buff filter")
+        assert(group.auras.showTrackedBuffs == false, "tracked buffs unexpectedly enabled")
+        return group.auras.trackedBuffTrackedCount
+    end
+    local function CheckDefaults(saved, expected)
+        entries.Rejuvenation = saved
+        local count = CheckRejuvenation(expected)
+        GF.SpellIndicators.EnsureSpecConfig(si, spec)
+        assert(CheckRejuvenation(expected) == count, "default fill changed tracked buff count")
+        return count
+    end
+    CheckDefaults(nil, "icon")
+    local disabledCount = CheckDefaults({ enabled = false }, nil)
+    assert(CheckDefaults(false, nil) == disabledCount, "disabled Rejuvenation changed tracked buff count")
+    assert(entries.Rejuvenation == false, "filling spec defaults re-enabled Rejuvenation")
+end
 print("group_spell_number_indicator_smoke " .. flavor .. ": PASS")

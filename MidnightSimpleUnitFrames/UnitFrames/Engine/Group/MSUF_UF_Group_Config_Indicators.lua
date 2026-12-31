@@ -361,11 +361,10 @@ local function CollectSpecs(siCfg, si)
 end
 
 local function MergeSpellEntry(saved, defaults)
+  if saved == false then return nil end
   local out = CopyTable(defaults) or {}
   if type(saved) == "table" then
     for k, v in pairs(saved) do out[k] = CopyTable(v) end
-  elseif saved == false then
-    out.enabled = false
   end
   return out
 end
@@ -520,6 +519,7 @@ end
 
 local function CompileSpecItems(out, si, siCfg, specKey, globalLayer, iconScale)
   local specCfg = type(siCfg and siCfg.specs) == "table" and siCfg.specs[specKey] or nil
+  if type(specCfg) ~= "table" then specCfg = nil end
   local defaults = si and si.SpecDefaults and si.SpecDefaults[specKey] or nil
   local trackable = si and si.TrackableAuras and si.TrackableAuras[specKey] or nil
   local seen = {}
@@ -528,13 +528,13 @@ local function CompileSpecItems(out, si, siCfg, specKey, globalLayer, iconScale)
       local auraName = trackable[i] and trackable[i].name
       if auraName then
         seen[auraName] = true
-        local entry = MergeSpellEntry(type(specCfg) == "table" and specCfg[auraName] or nil, type(defaults) == "table" and defaults[auraName] or nil)
+        local entry = MergeSpellEntry(specCfg and specCfg[auraName], type(defaults) == "table" and defaults[auraName] or nil)
         local item = CompileSpellIndicatorItem(si, specKey, auraName, entry, i, globalLayer, iconScale)
         if item then out[#out + 1] = item end
       end
     end
   end
-  if type(specCfg) == "table" then
+  if specCfg then
     local extras = {}
     for auraName in pairs(specCfg) do
       if not seen[auraName] then extras[#extras + 1] = auraName end
