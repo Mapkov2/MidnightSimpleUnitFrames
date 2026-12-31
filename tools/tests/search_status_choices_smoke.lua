@@ -317,4 +317,34 @@ if flavor == "Mainline" and locale == "enUS" then
 end
 for _, message in ipairs(failures) do print("FAIL: " .. message) end
 assert(#failures == 0, #failures .. " status choice regressions")
+if locale == "enUS" then
+    -- The visible Alpha dropdown cannot supply Bravo's search destination.
+    M.EnsureDB().profileVariants = assert(mw.core.ProfileVariants.Validate({ version = 1, entries = {
+        { name = "Alpha", conditions = {}, patch = {} },
+        { name = "Bravo", conditions = { inputMode = "gamepad" }, patch = {} },
+    } }))
+    M.ProfileSearch.Refresh()
+    assert(mw:Select("profiles"))
+    local inputs, dark = 0, 0
+    for _, row in ipairs(M.ProfileSearch.Collect()) do
+        if row.label == "Input mode" then inputs = inputs + 1 end
+        if row.label == "Dark Mode condition" then dark = dark + 1 end
+    end
+    assert(dark == 2, "missing profile variant search controls")
+    assert(inputs == (flavor == "Forever" and 2 or 0), "wrong number of Input mode targets: " .. inputs)
+    if flavor == "Forever" then
+        local api = M.Search._CoreAPI
+        api.GetSearchRecords()
+        mw:RunTimers(1000)
+        local row = assert(api.SearchPages("Input mode Bravo")[1])
+        assert(row.key == "profiles" and row.label == "Input mode" and row.answer == "Bravo",
+            "first Input mode result did not identify Bravo")
+        local ok, _, reached = M.Search.OpenTarget(row.key, row.label, row.anchorFallback or row.label,
+            row.anchor, row.route, row.exactTarget)
+        mw:RunTimers(1000)
+        local control, dropdown = M.RuntimeControlCatalog.ResolveExactTarget(row.key, row.exactTarget)
+        assert(ok and reached and control and dropdown and dropdown:GetValue() == "gamepad",
+            "search did not open Bravo's Input mode")
+    end
+end
 print("search_status_choices_smoke " .. flavor .. " " .. locale .. ": " .. count .. " cold choices and exact destinations")

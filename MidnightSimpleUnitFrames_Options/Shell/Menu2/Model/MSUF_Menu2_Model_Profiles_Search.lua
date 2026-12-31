@@ -34,6 +34,9 @@ local definitions = {
         { "sync.exclusion.remove", "Remove exclusion", "button" },
     },
 }
+if MSUF.Client.IsForever then
+    definitions.variant[#definitions.variant + 1] = { "variant.condition.inputMode", "Input mode", "dropdown" }
+end
 local fixed = {
     ["variant.select"] = true, ["variant.name"] = true, ["variant.create"] = true,
     ["sync.group.select"] = true, ["sync.group.name"] = true, ["sync.group.create"] = true,
