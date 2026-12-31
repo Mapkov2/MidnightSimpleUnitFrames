@@ -980,6 +980,8 @@ local function ApplyHealthRangeAlpha(frame, alpha)
   if not RefreshHealthVisual(frame) then
     ApplyDirectHealthRangeAlpha(frame, alpha)
   end
+  local loss = frame._msufGFRangeTempMaxBar
+  if loss then SetAlphaCached(loss, alpha, "_msufGFRangeTempMax") end
   ApplyPredictionRangeAlpha(frame, alpha, force)
   return true
 end
@@ -998,6 +1000,28 @@ local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, 
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
   applied = SetTextureAlphaFromBoolean(frame._msufOverAbsorbFade, value, predictionIn, predictionOut) or applied
   return applied
+end
+
+local function ApplyTempMaxHealthBoolean(bar, value, inAlpha, outAlpha)
+  if bar.SetAlphaFromBoolean then
+    bar:SetAlphaFromBoolean(value, inAlpha, outAlpha)
+    bar._msufGFRangeTempMax = nil
+    return
+  end
+  local safe = SafeBool(value)
+  SetAlphaCached(bar, safe == false and outAlpha or inAlpha, "_msufGFRangeTempMax")
+end
+
+-- Targeted enable can reuse a bar that missed range changes while disabled.
+function GroupRangeFade.AttachTempMaxHealth(frame, bar, created)
+  frame._msufGFRangeTempMaxBar = bar
+  local outAlpha = frame._msufGFRangeHealthBoolOut
+  if outAlpha then
+    ApplyTempMaxHealthBoolean(bar, frame._msufGFRangeHealthBool, frame._msufGFRangeHealthBoolIn, outAlpha)
+  else
+    if created then bar._msufGFRangeTempMax = 1 end
+    SetAlphaCached(bar, frame._msufGFRangeHealthAlpha or 1, "_msufGFRangeTempMax")
+  end
 end
 
 local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha, valueSecret)
@@ -1025,6 +1049,10 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   end
   applied = SetTextureAlphaFromBoolean(frame.healthBackgroundBar, value, inAlpha, outAlpha) or applied
   applied = ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, frame._msufAlphaLastHP or 1, PredictionBaseAlpha(frame)) or applied
+  local loss = frame._msufGFRangeTempMaxBar
+  if applied and loss then
+    ApplyTempMaxHealthBoolean(loss, value, inAlpha, outAlpha)
+  end
   if not applied then
     frame._msufGFRangeHealthBool = nil
     frame._msufGFRangeHealthBoolSecret = nil

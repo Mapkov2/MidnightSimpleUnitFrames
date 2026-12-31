@@ -158,6 +158,9 @@ function TempMaxHealth.Apply(frame, spec)
 
   local cfg = Config(frame, spec)
   local created = bar._msufTempMaxTexture == nil
+  if spec and spec.scope == "group" and frame._msufGFRangeTempMaxBar ~= bar then
+    UF.elements.GroupRangeFade.AttachTempMaxHealth(frame, bar, created)
+  end
   Layout(frame, bar, spec)
   SetTexture(bar, cfg and cfg.texture)
   SetColor(bar, cfg)
@@ -224,6 +227,7 @@ end
 function TempMaxHealth.Disable(frame)
   local bar = frame and frame.tempMaxHealthBar
   if not bar then return end
+  frame._msufGFRangeTempMaxBar = nil
   bar:SetValue(0)
   bar:Hide()
 end

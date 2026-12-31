@@ -187,4 +187,96 @@ for place, sample in pairs({ menu = cell:Frames()[1], screen = GF._previewFrames
     assert(seen == FILL, ("the %s sample's health fill is at %d %% opacity, not %d %%"):format(place, seen * 100, FILL * 100))
 end
 assert(#h.eventErrors == 0, h.eventErrors[1])
+-- A loss band created while already distant also needs the current HP range multiplier.
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+for _, native in ipairs({ true, false }) do
+    local near = true
+    local world = Harness.New(root, flavor, { beforeBoot = function(w)
+        MenuWorld.InstallNativeUnitInputs(w.world)
+        w.env.MAX_BOSS_FRAMES = 5
+        w.env.issecretvalue = Secrets.IsSecret
+        w.env.UnitIsVisible = function() return true end
+        w.env.UnitIsConnected = function() return true end
+        w.env.UnitPhaseReason = function() return nil end
+        w.env.UnitInRange = function(unit) return unit ~= "party1" or near, true end
+        w.widgets.Methods.SetAlphaFromBoolean = native and h.widgets.Methods.SetAlphaFromBoolean or nil
+    end })
+    local group = world.GF
+    group.EnsureDB()
+    local cfg = group.GetConf("party")
+    cfg.enabled, cfg.rangeFadeEnabled, cfg.rangeFadeLayerMode, cfg.rangeFadeAlpha = true, true, "health", OUT
+    cfg.targetIndicator, cfg.healthFadeEnabled = true, false
+    group.InvalidateConfCache()
+    group.RefreshHeaderLayout()
+    world:SetRoster({ "player", "party1" })
+    world:Event("GROUP_ROSTER_UPDATE")
+    world:RunDeferred()
+    local member = assert(group.FrameForUnit("party1"))
+    assert(member._msufActiveElements.GroupVisuals and member.MSUFSpec.group.runtimeOnRangeAlpha, "missing range callback")
+    assert((member.hpBar.SetAlphaFromBoolean ~= nil) == native, "wrong HP setter capability")
+    local function Move(value)
+        near = value
+        member:GetScript("OnEvent")(member, "UNIT_IN_RANGE_UPDATE", "party1", value)
+        world:RunDeferred()
+    end
+    Move(false)
+    assert(member.hpBar:GetAlpha() == OUT and member:GetAlpha() == 1, "HP-only range control")
+    local function Enable(enabled)
+        world.core.PublicGlobals.MSUF_SetAbsorbTextureTestMode(enabled, "gf_party", "tempMaxHealth")
+        assert(world.UF.RefreshTempMaxHealth("gf_party", "MSUF2_TEMP_MAX_HEALTH_ENABLED"))
+        world:RunDeferred()
+    end
+    assert(not member.tempMaxHealthBar, "expected a late-created loss bar")
+    Enable(true)
+    local loss = assert(member.tempMaxHealthBar)
+    assert((loss.SetAlphaFromBoolean ~= nil) == native, "wrong loss setter capability")
+    assert(loss:IsShown() and loss:GetValue() == 0.20, "missing loss sample")
+    assert(member.hpBar:GetAlpha() == OUT and loss:GetAlpha() == OUT, "late loss band missed HP range")
+    Move(true)
+    assert(member.hpBar:GetAlpha() == 1 and loss:GetAlpha() == 1, "loss band stayed faded")
+    Move(false)
+    assert(member.hpBar:GetAlpha() == OUT and loss:GetAlpha() == OUT, "loss band missed HP range")
+    if native then assert(member.healthBackgroundBar:GetAlpha() == OUT, "background missed HP range") end
+    if not native then
+        local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Range/MSUF_UF_Group_RangeFade.lua", { strict = true })
+        Move(Secrets.New("boolean"))
+        local violations = stop()
+        assert(#violations == 0, violations[1])
+        assert(member._msufGFRangeHealthBoolSecret == true, "opaque sample did not reach HP range")
+        assert(member.hpBar:GetAlpha() == 1 and loss:GetAlpha() == 1, "opaque range retained stale fade")
+        Move(false)
+        assert(member.hpBar:GetAlpha() == OUT and loss:GetAlpha() == OUT, "far after opaque range")
+    end
+    local writes, setAlpha = 0, loss.SetAlpha
+    function loss:SetAlpha(alpha)
+        writes = writes + 1
+        setAlpha(self, alpha)
+    end
+    local function Reactivate(value, expected)
+        Enable(false)
+        assert(not loss:IsShown() and not member._msufActiveElements.TempMaxHealth, "loss still enabled")
+        writes = 0
+        Move(value)
+        assert(writes == 0 and member.hpBar:GetAlpha() == expected, "disabled loss painted")
+        Enable(true)
+        assert(member.tempMaxHealthBar == loss and loss:IsShown() and loss:GetAlpha() == expected, "stale reused loss")
+    end
+    Reactivate(true, 1)
+    Reactivate(false, OUT)
+    if not native then
+        Reactivate(Secrets.New("boolean"), 1)
+        Move(false)
+        assert(member.hpBar:GetAlpha() == OUT and loss:GetAlpha() == OUT, "far after opaque reactivation")
+    end
+    cfg.rangeFadeLayerMode = "frame"
+    group.InvalidateConfCache()
+    group.RefreshAll()
+    Move(false)
+    assert(member:GetAlpha() == OUT and member.hpBar:GetAlpha() == 1 and loss:GetAlpha() == 1, "range reset")
+    assert(member.hpBar:GetEffectiveAlpha() == OUT and loss:GetEffectiveAlpha() == OUT, "double range fade")
+    Reactivate(true, 1)
+    assert(member:GetAlpha() == 1 and loss:GetEffectiveAlpha() == 1, "frame range after reactivation")
+    assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
 print("PASS " .. flavor .. ": frames are visible while Edit Mode is open and keep their own opacity outside it")
