@@ -103,6 +103,10 @@ local function RowPriorityDrag(C, L, row, reason)
     end)
 end
 
+local function ClickCastOff()
+    return Tr("Click-cast") .. ": " .. Tr("Off")
+end
+
 --- A Custom Priority spell list (Dots on target, or the Whitelist when
 --- L.whitelist is set). Rows are built on demand by L.newRow(C, L, i); the
 --- returned painter repaints the status line, the empty or no-result text and
@@ -142,6 +146,15 @@ local function PriorityList(C, L)
         L.empty:SetShown(#visible == 0)
         L.listScroll:SetShown(#visible > 0)
         L.listChild:SetHeight(max(L.minHeight, #visible * L.rowHeight))
+        local inactiveNote, filtering
+        if whitelist and #visible > 0 then
+            local placed = item.placed
+            local fixed = REMINDERS_AVAILABLE and placed.reminderEnabled == true
+            filtering = fixed and placed.reminderOnlyCastable == true
+            inactiveNote = not REMINDERS_AVAILABLE and Tr("Reminder clicks are unavailable on Classic")
+                or not fixed and Tr("Only active auras")
+                or placed.reminderClickCast == false and ClickCastOff()
+        end
         for i = 1, max(#rows, #visible) do
             local row, entry = rows[i], visible[i]
             if entry then
@@ -152,18 +165,13 @@ local function PriorityList(C, L)
                 if whitelist then
                     local name = tostring(entry.text or entry.spellID or "Spell"):gsub("%s*%(#%d+%)$", "")
                     T.SetTranslatedText(row.name, name)
-                    -- Say plainly what a click on this row will do. A tracked
-                    -- aura the player cannot apply has no click action, and a
-                    -- silently dead button is worse than a visible hint.
-                    local clickNote = not REMINDERS_AVAILABLE and Tr("Reminder clicks are unavailable on Classic")
+                    local clickNote = inactiveNote
                         or entry.clickAction == "item" and Tr("Click uses this item")
                         or entry.clickAction == "spell" and Tr("Click casts this")
                         or Tr("No click action \194\183 paste an item")
                     -- The self-cast filter is the only thing that can make a
                     -- whitelisted row disappear, so the row has to say so itself
                     -- rather than letting it vanish without explanation.
-                    local filtering = REMINDERS_AVAILABLE and item.placed.reminderEnabled == true
-                        and item.placed.reminderOnlyCastable == true
                     local exempt = entry.keep == true
                     local stateNote = ""
                     if filtering and exempt then
@@ -551,7 +559,9 @@ local function BuildCustomWhitelistEnchants(C)
             elseif tracked == 0 then
                 enchantStatus:SetText("No weapon slot tracked.")
             elseif itemID then
-                T.SetTranslatedText(enchantStatus, M.Format("Click uses %s.", tostring(itemName or ("item:" .. tostring(itemID)))))
+                local name = tostring(itemName or ("item:" .. tostring(itemID)))
+                T.SetTranslatedText(enchantStatus, item.placed.reminderClickCast == false
+                    and (name .. " - " .. ClickCastOff()) or M.Format("Click uses %s.", name))
             else
                 enchantStatus:SetText("No item bound · these slots only indicate.")
             end

@@ -356,4 +356,49 @@ if bars.IsAvailable("breath") then
     assert(bars.Get("feign", "timePosition") == "LEFT" and bars.Get("breath", "timePosition") == "")
 end
 
+-- The whitelist describes the current display mode, even when a spell, an item and an oil are bound.
+do
+    local auras = mw.core.MSUF_Auras3
+    local db, model = auras.EnsureDB(), auras.MenuModel
+    db.enabled, db.showPlayer = true, true
+    local item = assert(model.CustomContainer("player", 1, true))
+    item.enabled, item.reminderEnchantMainHand = true, true
+    mw.env.IsPlayerSpell = function(id) return id == 1459 end
+    assert(model.AddCustomContainerSpell("player", 1, "1459"))
+    assert(model.AddCustomContainerSpell("player", 1, "371339 item:191318"))
+    assert(model.SetCustomContainerReminderEnchantItem("player", 1, "171285"))
+    local editor = Rows.Open(mw, "player")
+    local function Check(fixed, clicks, spell, consumable, oil)
+        item.placed.reminderEnabled, item.placed.reminderClickCast = fixed, clicks
+        M.UnitEditorAuraRows.Invalidate()
+        assert(M.AuraLists.Open("player", "Custom container 1", "custom1"))
+        mw:RunTimers()
+        local entry = assert(editor.auraListEntry)
+        assert(entry.wrapper:IsShown() and editor.auraListTool.frame:IsShown())
+        local shown = {}
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            local parent = frame
+            while parent and parent ~= entry.wrapper and parent:IsShown() do parent = parent:GetParent() end
+            if parent == entry.wrapper then
+                for _, region in ipairs(frame.regions or {}) do
+                    if region:IsShown() then shown[region:GetText() or ""] = true end
+                end
+            end
+        end
+        assert(shown[M.Format("Spell ID %s", "1459") .. " - " .. spell], "wrong whitelist spell hint: " .. spell)
+        assert(shown[M.Format("Spell ID %s", "371339") .. " - " .. consumable], "wrong whitelist item hint: " .. consumable)
+        if oil then assert(shown[oil], "wrong weapon enchant hint: " .. oil) end
+        M.AuraLists.Hide(editor)
+    end
+    if mw.core.Client.IsClassic then
+        local unavailable = M.Tr("Reminder clicks are unavailable on Classic")
+        Check(true, true, unavailable, unavailable)
+    else
+        local off, active = "Klick-Wirken: Aus", "Nur aktive Auren"
+        Check(true, false, off, off, "item:171285 - " .. off)
+        Check(true, true, M.Tr("Click casts this"), M.Tr("Click uses this item"), M.Format("Click uses %s.", "item:171285"))
+        Check(false, true, active, active, M.Tr("Needs Display set to Fixed slots in Setup · enchants have no aura to show otherwise."))
+    end
+end
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")
