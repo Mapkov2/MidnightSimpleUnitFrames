@@ -166,6 +166,39 @@ if client ~= "Vanilla" then
     assert(Listed(true, false) and Listed(false, true) and Listed(false, false), "the Enable Focus button is not listed while one is off")
 end
 
+-- The menu check must recognize editor sources without hiding missing registrations.
+do
+    local env = mw.env
+    local function MenuCheck()
+        local lines, previous = {}, env.print
+        env.print = function(line) lines[#lines + 1] = line end
+        env.SlashCmdList.MSUFMENUCHECK("")
+        env.print = previous
+        return table.concat(lines, "\n")
+    end
+    M.navButtons.gf_layout:Click()
+    mw:RunTimers()
+    assert(M.activeKey == "looks_groups", "Group Frames navigation failed")
+    local report = MenuCheck()
+    assert(not report:find("nav item 'gf_layout'", 1, true), "menu check rejected Group Frames")
+    assert(not report:find("nav item 'uf_player'", 1, true), "menu check rejected Unit Frames")
+    assert(not report:find("alias 'target'", 1, true), "menu check rejected the target alias")
+    assert(not report:find("icon grid entry 'uf_target'", 1, true), "menu check rejected the target icon")
+    assert(M.activeKey == "looks_groups", "menu check changed pages")
+    env.SlashCmdList.MSUF2OPTIONS("target")
+    mw:RunTimers()
+    assert(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope == "target")
+
+    local sources = M.editorSources
+    local group, target = assert(sources.gf_layout), assert(sources.uf_target)
+    sources.gf_layout, sources.uf_target = nil, nil
+    local missing = MenuCheck()
+    sources.gf_layout, sources.uf_target = group, target
+    assert(missing:find("nav item 'gf_layout'", 1, true))
+    assert(missing:find("alias 'target' points to unknown page 'uf_target'", 1, true))
+    assert(missing:find("icon grid entry 'uf_target'", 1, true))
+    assert(not missing:find("nav item 'home'", 1, true))
+end
 -- 3. The Icon Skins button of the shared aura pages, on All frames: Icon Skins on every appearance part. The Group Frames button is
 -- gone (PLAN-B.md:76: it wrote nothing, Group Frames are in the frame list); its page key still opens the group editor's Auras.
 local function Leads(scope, part, control, label, goes)

@@ -25,13 +25,13 @@ local function CheckNavigation(issues)
     local T = M.Theme or {}
     local iconGrid = T.navIconGrid or {}
     local iconColors = T.navIconColors or {}
-    local pages = M.pages or {}
+    local pageDescriptor = M.PageDescriptor
     local navKeys = {}
     for i = 1, #navItems do
         local item = navItems[i]
         if item.key then
             navKeys[item.key] = true
-            if not pages[item.key] then
+            if not pageDescriptor(item.key) then
                 Report(issues, "error", ("nav item '%s' (%s) has no registered page"):format(item.key, tostring(item.label)))
             end
             if not iconGrid[item.key] then
@@ -53,14 +53,14 @@ local function CheckNavigation(issues)
         end
     end
     for key in pairs(iconGrid) do
-        if not navKeys[key] and not pages[key] then
+        if not navKeys[key] and not pageDescriptor(key) then
             Report(issues, "info", ("icon grid entry '%s' matches no nav item or page (stale?)"):format(key))
         end
     end
     local aliases = M.ALIASES
     if type(aliases) == "table" then
         for alias, target in pairs(aliases) do
-            if target ~= "search" and not navKeys[target] and not pages[target] then
+            if target ~= "search" and not navKeys[target] and not pageDescriptor(target) then
                 Report(issues, "error", ("alias '%s' points to unknown page '%s'"):format(alias == "" and "<empty>" or alias, tostring(target)))
             end
         end
