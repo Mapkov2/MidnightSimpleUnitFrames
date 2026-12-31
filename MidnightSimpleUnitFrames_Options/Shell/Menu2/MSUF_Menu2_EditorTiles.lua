@@ -984,10 +984,10 @@ local function PaintStatus(tile, field)
 end
 -- The tile is the row's own frame grown to a grid cell: the select button fills it and the bound check stands on top, so a
 -- turned-off frame's cover lies over the whole tile.
-local function StatusTile(holder, entry, name, width)
+local function StatusTile(holder, entry, name, caption, width)
     local frame = entry.frame
     local tile = Tile(frame, name, ICON_TILE_H)
-    TwoLineCaption(tile, M.Tr(name), width)
+    TwoLineCaption(tile, caption, width)
     tile:SetAllPoints(frame)
     entry.icon = PaintStatus(tile, StatusField(entry.setting))
     local check = entry.widget
@@ -1139,10 +1139,12 @@ function STYLES.icons(holder, settings, width)
             local entry = Add(holder, setting, 20, CheckFace, true)
             if entry.tile then
                 local name = merged[status] and "Leader / Assist" or StatusName(holder, setting)
-                entry.status, byStatus[status] = status, { entry = entry, rows = {}, name = name }
+                -- Only the tile omits the bracketed note. Reuse its translation when the heading has the same key.
+                local short = name:gsub("%s*%b()", "")
+                local caption = M.Tr(short)
+                entry.status, byStatus[status] = status, { entry = entry, rows = {}, name = short == name and caption or M.Tr(name) }
                 order[#order + 1] = status
-                -- A tile names the indicator without its note in brackets ("PvP flag (War Mode/PvP)"): the caption has two lines.
-                StatusTile(holder, entry, (name:gsub("%s*%b()", "")), cell)
+                StatusTile(holder, entry, short, caption, cell)
                 tiles[#tiles + 1] = entry
             end
         end
@@ -1217,7 +1219,7 @@ function STYLES.icons(holder, settings, width)
             group.entry.body:SetAlpha(group.entry.widget:GetChecked() and 1 or 0.45)
             if group.reset then group.reset.frame:SetShown(on) end
             for _, entry in ipairs(group.rows) do entry.frame:SetShown(on) end
-            if on then T.SetTranslatedText(self.heading, group.name or StatusName(self, group.entry.setting)) end
+            if on then T.SetTranslatedText(self.heading, group.name) end
         end
     end
     function holder:Layout()

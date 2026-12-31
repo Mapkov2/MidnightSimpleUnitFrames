@@ -102,6 +102,34 @@ for _, part in ipairs(ui.parts) do
 end
 assert(checked > 5 and prediction, "too few shared colors were opened: " .. checked)
 
+-- Selecting a status tile names the detail panel in German without toggling its switch.
+do
+    M.UnitEditorHomes.Open(ui, "Status icons")
+    mw:RunTimers()
+    local function ActiveTiles()
+        for row in pairs(ui.focusRows) do
+            if row.style == "icons" and row:IsVisible() then return row end
+        end
+        error("missing visible player status tiles")
+    end
+    local function SelectStatus(key, expected)
+        local tile
+        for _, entry in ipairs(ActiveTiles().entries) do
+            if entry.status == key and entry.body then tile = entry break end
+        end
+        assert(tile and tile.body:IsVisible() and tile.body._msuf2Label:GetText() == expected, key .. " caption")
+        local checkedBefore = tile.widget:GetChecked()
+        tile.body:Click("LeftButton")
+        mw:RunTimers()
+        local row = ActiveTiles()
+        assert(row.selected == key and row.heading:IsVisible(), key .. " selection")
+        assert(tile.widget:GetChecked() == checkedBefore, key .. " changed its switch")
+        assert(row.heading:GetText() == expected, key .. " heading: " .. tostring(row.heading:GetText()))
+    end
+    SelectStatus("statusCombat", "Kampf")
+    SelectStatus("level", "Stufe")
+end
+
 -- 2. The combat icon with crossed throwing weapons is called what it shows.
 local thrown
 M.editorUnitStatus = { unit = "player", value = "statusCombat" }
