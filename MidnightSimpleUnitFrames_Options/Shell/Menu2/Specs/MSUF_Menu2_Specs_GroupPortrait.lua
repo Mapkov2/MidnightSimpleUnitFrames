@@ -204,7 +204,7 @@ local PORTRAIT = {
         on = function(conf) return Placed(conf, "DETACHED") end },
     { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", list = "overlay", gate = "overlay",
         on = function(conf) return Placed(conf, "OVERLAY") end },
-    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", 0, 30, 1, on = PortraitOn, gate = "portrait" },
+    { "portraitLevelOffset", "slider", 7, "Layer (1-30)", 0, 30, 1, on = PortraitOn, gate = "portrait" },
     { "portraitAlpha", "slider", 100, "Portrait opacity", 0, 100, 1, on = PortraitOn, gate = "portrait" },
     { "portraitShape", "dropdown", "SQUARE", "Shape", list = "shape", on = PortraitOn, gate = "portrait" },
     { "portraitBorderStyle", "dropdown", "NONE", "Border", list = "border", on = PortraitOn, gate = "portrait" },

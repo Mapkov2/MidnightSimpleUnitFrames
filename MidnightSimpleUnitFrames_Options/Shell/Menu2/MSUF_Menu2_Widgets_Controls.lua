@@ -1090,11 +1090,11 @@ function W.ScopeOverrideTooltipBody(button)
 end
 
 local function IsNumericLayerControl(label, minValue, maxValue)
-    if tonumber(minValue) ~= 0 or tonumber(maxValue) ~= 30 then return false end
+    if tonumber(maxValue) ~= 30 or (tonumber(minValue) ~= 1 and tonumber(minValue) ~= 0) then return false end
     local text = tostring(label or ""):lower()
-    if text:find("layer", 1, true) then return true end
+    if text:find("%f[%a]layer%f[%A]") then return true end
     local translatedLayer = tostring(Tr("Layer") or ""):lower()
-    if translatedLayer ~= "" and text:find(translatedLayer, 1, true) then return true end
+    if translatedLayer ~= "" and translatedLayer ~= "layer" and text:find(translatedLayer, 1, true) then return true end
     local frameLevel = tostring(Tr("Frame level") or ""):lower()
     local frameLayer = tostring(Tr("Frame layer") or ""):lower()
     return text == "frame level" or text == "frame layer"
@@ -1103,7 +1103,7 @@ local function IsNumericLayerControl(label, minValue, maxValue)
 end
 
 --- The one layer shortcut of the menu: MSUF's layer symbol (two stacked
---- squares) on a quiet button that opens the addon-wide 0-30 layer overview
+--- squares) on a quiet button that opens the addon-wide 1-30 layer overview
 --- (M.ShowLayerOverview) with `focus` selected. focus is what Overview.Show
 --- takes: a row id, a row descriptor (its value, setter, label and related
 --- rows), { settingKeys = {...} }, or { resolve = function } returning one.
@@ -1120,7 +1120,7 @@ function W.LayerShortcut(parent, focus, opts)
     shortcut:SetScript("OnClick", function(self) M.ShowLayerOverview(self, self._msuf2LayerFocus) end)
     shortcut:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)
     M.AddTooltip(shortcut, opts.title or "Layer overview",
-        opts.tooltip or "Shows every configurable MSUF layer on the unified 0-30 scale.", { hook = true, owner = "ANCHOR_RIGHT" })
+        opts.tooltip or "Shows every configurable MSUF layer on the unified 1-30 scale.", { hook = true, owner = "ANCHOR_RIGHT" })
     return shortcut
 end
 M.CreateLayerShortcut = W.LayerShortcut
@@ -1158,8 +1158,22 @@ local function SliderLayerFocus(slider)
     end }
 end
 
+-- The first detent of controls with automatic placement is a mode, not a
+-- numeric layer. Existing 0s also keep their appearance on profile refresh.
+local function LayerText(value, slider)
+    if value == 0 then return slider._msuf2ManualLayer and Tr("Base") or "Auto" end
+end
+local function LayerInput(text, slider)
+    if text:lower() == "auto" and not slider._msuf2ManualLayer then return 0 end
+    local value = tonumber(text)
+    if not value or value < 1 or value > 30 or value ~= floor(value) then return false end
+    return value
+end
 local function AttachLayerOverviewButton(section, slider, title, label, minValue, maxValue)
     if not (section and slider and title and IsNumericLayerControl(label, minValue, maxValue)) then return nil end
+    slider._msuf2ManualLayer = minValue == 1
+    slider:SetValueFormatter(LayerText)
+    slider:SetValueParser(LayerInput)
     local shortcut = W.LayerShortcut(section, SliderLayerFocus(slider))
     -- An editor row keeps room above its title (Theme.editorRow.pad): the shortcut stands in the middle of the title's line there.
     if section._msuf2FieldTop then shortcut:SetPoint("RIGHT", title, "RIGHT", 0, 0)
@@ -1328,6 +1342,9 @@ local function WireSliderPointerInput(slider, minus, plus)
             slider._msuf2Editing = nil
             edit:ClearFocus()
         end
+        -- Inherited layers step from the parent. Keep the actual Auto
+        -- value for the thumb, typed numbers, direct drags and Undo.
+        if value == 0 and slider._msuf2StepBase then value = slider._msuf2StepBase() end
         slider:SetValue(ClampToSlider(value + amount))
     end
     local function SliderValueFromCursor()

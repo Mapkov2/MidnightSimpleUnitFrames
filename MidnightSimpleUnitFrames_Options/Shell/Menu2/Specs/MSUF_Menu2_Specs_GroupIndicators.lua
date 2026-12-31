@@ -322,12 +322,12 @@ local function IndicatorRows()
         { "toggle", "targetIndicator", true, { "Target Highlight" }, switch = true, alwaysOn = true },
         { "dropdown", "targetIndicatorStyle", "BORDER", { "Style", TARGET_STYLES }, on = { "targetIndicator", true } },
         { "slider", "targetIndicatorSize", 2, { "Border thickness", 1, 8, 1 }, scope = true, on = { "targetIndicator", true } },
-        { "slider", "targetIndicatorLayer", 0, { "Layer (0-30)", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
+        { "slider", "targetIndicatorLayer", 0, { "Layer (1-30)", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
         { "toggle", "showGroupNumber", false, { "Group Number" }, switch = true, alwaysOn = true },
         { "dropdown", "groupNumberStyle", "PAREN", { "Style", GROUP_NUMBER_STYLES }, on = number },
         { "slider", "groupNumberSize", 10, { "Size", 6, 24, 1 }, tool = true },
         { "dropdown", "groupNumberAnchor", "BOTTOMRIGHT", { "Anchor", GP.STATUS_ICON_ANCHORS }, domain = "geometry", on = number },
-        { "slider", "groupNumberLayer", 7, { "Layer (0-30)", 0, 30, 1 }, on = number },
+        { "slider", "groupNumberLayer", 7, { "Layer (1-30)", 1, 30, 1 }, on = number },
         { "toggle", "hlFocusEnabled", true, { "Focus Highlight" }, switch = true, alwaysOn = true },
         { "slider", "hlFocusSize", 2, { "Border thickness", 1, 6, 1 }, on = { "hlFocusEnabled", true } },
         { "toggle", "groupBorderEnabled", false, { "Group Border" }, switch = true, alwaysOn = true },
@@ -381,7 +381,7 @@ local function CornerRows()
         { "toggle", "ciEnabled", false, { "Corner Indicators" }, switch = true, alwaysOn = true },
         { "slider", "ciSize", 8, { "Icon size", 4, 24, 1 }, on = on },
         { "slider", "ciAlpha", 1, { "Opacity (%)", 10, 100, 5 }, path = "corner.alpha", scope = true, scale = 100, fallback = 100, on = on },
-        { "slider", "ciLayer", 7, { "Layer (0-30)", 0, 30, 1 }, on = on },
+        { "slider", "ciLayer", 7, { "Layer (1-30)", 1, 30, 1 }, on = on },
         { "dropdown", "category", "none", { "Last picked slot indicator", GP.CICategoryValues }, path = "corner.editor.category",
             own = CornerCategory, on = on, beforeBind = RetitleSlot, tip = Specs.Tip("Last picked slot indicator",
                 "Edits the corner slot whose dropdown below you changed last; this label names it. The custom spell rows edit the same slot.") },
@@ -421,7 +421,7 @@ local function BarRows()
         { "toggle", "dispelOverlayOnHealth", true, { "Show on current health only" }, on = overlay },
         { "slider", "dispelOverlayAlpha", 0.35, { "Opacity (%)", 0.05, 1, 0.05 }, own = scopeNumber, on = overlay,
             beforeBind = M.UsePercentInput },
-        { "slider", "dispelOverlayLayer", 0, { "Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = overlay },
+        { "slider", "dispelOverlayLayer", 0, { "Layer (1-30)", 0, 30, 1 }, own = scopeNumber, on = overlay },
         { "toggle", "dispelPreview", nil, { "Preview dispel highlight" }, path = "field.dispelOverlayPreview", domain = "preview",
             own = DispelPreview, enabled = PreviewOn, beforeBind = PreviewLifecycle,
             tip = Specs.Tip("Preview dispel highlight", "Paints a stand-in tint on the Party/Raid frames so the highlight can be judged " ..
@@ -436,7 +436,7 @@ local function BarRows()
         { "slider", "dispelSymbolSpacing", 2, { "Spacing", 0, 32, 1 }, own = scopeNumber, on = symbol, allMode = true },
         { "slider", "dispelSymbolAlpha", 1, { "Opacity (%)", 0.05, 1, 0.05 }, own = scopeNumber, on = symbol,
             beforeBind = M.UsePercentInput },
-        { "slider", "dispelSymbolLayer", 8, { "Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = symbol },
+        { "slider", "dispelSymbolLayer", 8, { "Layer (1-30)", 1, 30, 1 }, own = scopeNumber, on = symbol },
     })
 end
 
@@ -453,7 +453,7 @@ local function StatusRows()
         { "toggle", "enabled", false, { "Enabled" }, switch = true, alwaysOn = true },
         { "dropdown", "anchor", function(spec) return spec.defaultAnchor end, { "Anchor", GP.STATUS_ICON_ANCHORS }, domain = "geometry",
             enabled = StatusOn },
-        { "slider", "layer", function(spec) return spec.defaultLayer end, { "Layer (0-30)", 0, 30, 1 }, clamp = true, suffix = "extended",
+        { "slider", "layer", function(spec) return spec.defaultLayer end, { "Layer (1-30)", 1, 30, 1 }, clamp = true, suffix = "extended",
             enabled = StatusOn },
         { "dropdown", "iconStyle", "DEFAULT", { "Indicator style", Icons.IconPackValues }, get = Icons.CurrentIconStyle, enabled = StatusOn,
             after = GP.RefreshGFPreview, title = Icons.StyleLabel },
@@ -595,7 +595,7 @@ local function SpellRows()
         path = "spell.selected.placed.type", defaults = P.PlacedDefaults, enabled = has })
     Add(selected, "spell.selected.", { "dropdown", "frame", "none", { "Effect", P.FRAME_EFFECT_TYPES }, subtype = true,
         path = "spell.selected.frame.type", defaults = P.FrameDefaults, enabled = has })
-    rows[#rows + 1] = { "slider", "layer", 9, { "Layer (0-30)", 0, 30, 1 }, path = "spell.selected.layer", own = SelectedLayer, enabled = on }
+    rows[#rows + 1] = { "slider", "layer", 9, { "Layer (1-30)", 1, 30, 1 }, path = "spell.selected.layer", own = SelectedLayer, enabled = on }
     -- Show on Frame: the shape of the placed indicator; the Size slider reads Height for a bar.
     Add(placed, "spell.placed.", { "dropdown", "anchor", "TOPLEFT", { "Anchor", anchors }, enabled = placedOn, reason = placedReason })
     Add(placed, "spell.placed.", { "slider", "size", 18, { "Size", 1, 48, 1 }, enabled = placedOn, reason = placedReason, beforeBind = RetitleSize })
@@ -624,7 +624,7 @@ local function SpellRows()
     Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint opacity (%)", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
         afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn, reason = frameReason })
     Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn, reason = frameReason })
-    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (0-30)", 0, 30, 1 }, enabled = frameOn, reason = frameReason })
+    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (1-30)", 0, 30, 1 }, enabled = frameOn, reason = frameReason })
     -- Spell Icon Style: the style table of the group.
     Add(style, "spell.style.", { "slider", "iconZoom", 100, { "Icon zoom (%)", 100, 200, 1 }, path = "spell.icon_zoom", enabled = on,
         setting = Schema.GroupKeys("spellIndicators.iconZoom"), source = P.SpellIndicators })

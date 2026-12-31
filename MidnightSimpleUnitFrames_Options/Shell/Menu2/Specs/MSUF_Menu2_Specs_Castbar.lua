@@ -214,7 +214,7 @@ SliderRow("manual_width", "manualWidth", "Manual width", 40, 900, "MSUF2_CASTBAR
     function(unit) return MsufOn(unit) and ReadWidthSource(unit) == "manual" end, { "Width mode", "Manual width" })
 SliderRow("height", "height", "Height", 6, 80, "MSUF2_CASTBAR_HEIGHT", HeightKey,
     function(unit) return DefaultSize(unit).height end, MsufOn)
-SliderRow("frame_layer", "castbarLayer", "Layer (0-30)", 0, 30, "MSUF2_CASTBAR_LAYER",
+SliderRow("frame_layer", "castbarLayer", "Layer (1-30)", 1, 30, "MSUF2_CASTBAR_LAYER",
     function(unit) return DetailKey(unit, "FrameLevelOffset") end, function() return 6 end, MsufOn)
 
 -- The Enable switch of the icon, spell text, time and cast target text: the saved bool of the unit's field. These
@@ -273,7 +273,7 @@ local DETAILS = {
     { reason = "MSUF2_CASTBAR_ICON_BORDER_STYLE", suffix = "IconBorderStyle", kind = "dropdown", default = "DARK", label = "Border style",
         values = "iconBorderStyle", gate = "icon", dependents = true,
         after = function(env) return function() M.RequestRefresh(env.ctx, "castbar-icon-border-style") end end },
-    { reason = "MSUF2_CASTBAR_ICON_LAYER", suffix = "IconFrameLevelOffset", kind = "slider", default = 0, label = "Layer (0-30)",
+    { reason = "MSUF2_CASTBAR_ICON_LAYER", suffix = "IconFrameLevelOffset", kind = "slider", default = 0, label = "Layer (1-30)",
         slider = { 0, 30, 1 }, gate = "icon" },
     { reason = "MSUF2_CASTBAR_SPELL_POSITION", suffix = "SpellNamePosition", kind = "dropdown", default = "LEFT", label = "Position preset",
         values = "textPosition", gate = "text" },

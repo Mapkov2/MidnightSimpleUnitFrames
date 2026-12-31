@@ -144,7 +144,7 @@ local ROWS = {
         reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedWidth", needs = "detachedWidth", dependents = true },
     { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached bar height", 2, 800, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar" },
-    { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached bar layer (0-30)", 0, 30, 1, 300 },
+    { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached bar layer (1-30)", 1, 30, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_LAYER", opts = DETACHED_OPTS, gate = "detached", needs = "detached" },
     { id = "detachedPowerOrbSize", kind = "slider", default = 54, args = { "Orb size", 20, 160, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_ORB_SIZE", opts = DETACHED_OPTS, gate = "orb", needs = "orb" },

@@ -160,7 +160,7 @@ Cut direction
 Dispel border
 Dispel border detects
 Frame Outline Color
-Frame outline layer (0-30)
+Frame outline layer (1-30)
 Full-health absorb stripe
 Group threat visuals show for
 Health gloss
@@ -507,7 +507,7 @@ menu2.uf_focus.unit.status.midnight_style|menu2.uf_focustarget.unit.status.midni
 menu2.uf_pet.unit.
 menu2.uf_pettarget.unit.
 advanced
-Layer (0-30)
+Layer (1-30)
 mythicraid
 class
 group_pets
@@ -1144,7 +1144,7 @@ Also include nameplate-only
 Background color
 Cooldown Anchor
 Cooldown Font
-Effect Layer (0-30)
+Effect Layer (1-30)
 Enable Castbar
 Fade in (seconds)
 Fade out (seconds)

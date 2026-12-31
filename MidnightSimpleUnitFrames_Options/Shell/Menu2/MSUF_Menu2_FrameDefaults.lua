@@ -490,7 +490,7 @@ local function Icons(icons, text)
         end
         Property(show, group and group.enabled, nil, initial, nil, nil, basic and #part.settings + 1 or nil)
         local size = Property(spec.size, group and group.size, "Size", spec.defaultSize, 6, 48)
-        local layer = Property(spec.layer, group and group.layer, "Layer", spec.defaultLayer, 0, 30)
+        local layer = Property(spec.layer, group and group.layer, "Layer", spec.defaultLayer, 1, 30)
         size.groupFallback, layer.groupFallback = group and group.defaultSize, group and group.defaultLayer
         local anchor = Property(spec.anchor, group and group.anchor, "Anchor", group and group.defaultAnchor or spec.defaultAnchor,
             group and M.GroupSpecs.STATUS_ICON_ANCHORS or spec.anchors)

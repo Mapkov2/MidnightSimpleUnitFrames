@@ -426,6 +426,14 @@ end
 local function AddRefreshCall(ctx, fn, a, b) if type(fn) == "function" then return M.AddRefresher(ctx, function() return fn(a, b) end) end end
 local function RefreshSlider(slider, getValue)
     local value = tonumber(getValue()) or 0
+    -- A saved base placement must survive refresh. Let + move from it
+    -- to 1, then retire this extra detent once the user has left it.
+    if slider._msuf2ManualLayer and (value == 0) ~= (slider._msuf2BaseLayer == true) then
+        slider._msuf2BaseLayer = value == 0
+        slider._msuf2Refreshing = true
+        slider:SetMinMaxValues(value == 0 and 0 or 1, 30)
+        slider._msuf2Refreshing = nil
+    end
     local current = slider.GetValue and tonumber(slider:GetValue()) or nil
     if current ~= nil and math.abs(current - value) < 0.0001 then
         if slider.editBox and slider._msuf2FormatValue and not slider._msuf2Editing then slider.editBox:SetText(slider._msuf2FormatValue(value)) end
@@ -542,6 +550,10 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         if self._msuf2Step and self._msuf2Step >= 1 then value = math.floor(value + 0.5) end
         local current = tonumber(getValue()) or 0
         if math.abs(current - value) < 0.0001 then return end
+        if self._msuf2BaseLayer and value >= 1 then
+            self._msuf2BaseLayer = nil
+            self:SetMinMaxValues(1, 30)
+        end
         -- Blizzard may emit the first value tick before our OnMouseDown hook.
         -- Begin lazily while the pointer is actively dragging this Slider so
         -- even that first tick belongs to the release-time transaction.

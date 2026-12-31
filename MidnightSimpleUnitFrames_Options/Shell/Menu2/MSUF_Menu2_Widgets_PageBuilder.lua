@@ -1261,6 +1261,7 @@ local function BuildCardControl(ctx, card, row, set, x, y, width)
     elseif kind == "slider" then
         widget = W.Slider(card, CardResolve(row.label), row.min or 0, row.max or 100, row.step or 1, row.width or width)
         if row.format and widget.SetValueFormatter then widget:SetValueFormatter(row.format) end
+        widget._msuf2StepBase = row.stepBase
         if row.valueBoxWidth and widget.SetValueBoxWidth then widget:SetValueBoxWidth(row.valueBoxWidth) end
         local metadata = {}
         for key, value in pairs(row) do metadata[key] = value end

@@ -48,6 +48,115 @@ local function PaintSpellInput(input, edgeAlpha, withFill, withBorder)
     if withBorder and input.SetBackdropBorderColor then input:SetBackdropBorderColor(accent[1], accent[2], accent[3], edgeAlpha) end
 end
 local function TotemFrameAvailable() return TotemFrame ~= nil end
+
+-- Standalone HUD settings share the overview's history and combat gate. Only
+-- the live layout owner is asked to repaint, so an active timer keeps running.
+local function WriteHUDLayer(edit, value)
+    if edit.root == "castbarTimers" then return MSUF.TimerBars.Set(edit.key, "layer", value) end
+    if edit.root == "swingTimers" then return MSUF.SwingTimer.Set(edit.key, "layer", value) end
+    local db = MSUF_DB
+    if not db then return false end
+    if value == -1 then value = nil end
+    local conf = db[edit.root]
+    if not conf then
+        if not value then return false end
+        conf = {}
+        db[edit.root] = conf
+    end
+    if conf[edit.key] == value then return false end
+    conf[edit.key] = value
+    if edit.root == "general" then
+        local castbars = MSUF.Castbars
+        castbars.Config.Refresh()
+        if edit.key == "castbarGCDLayer" then castbars.GCD.ApplyDetachedLayer(conf)
+        else castbars.FocusKick.ApplyLayer(conf) end
+    elseif edit.root == "arena" then
+        MSUF.Require("MSUF_ArenaMatch_SyncStealthOverlays", "Menu2/Public/Gameplay")()
+    elseif edit.key == "playerTotemsLayer" then
+        MSUF.MSUF_Gameplay_PlayerTotems_Apply(conf)
+    else
+        MSUF.Gameplay.ApplyLayers(conf)
+    end
+    return true
+end
+local function SetHUDLayer(edit, value)
+    return M.LayerOverview.RunLayerHistory(edit, function() return WriteHUDLayer(edit, value) end) ~= false
+end
+
+local function HUDRow(sink, area, scope, label, root, key, value, enabled, follows)
+    local setting, edit = root .. "." .. key
+    if root == "bars" then
+        edit = { kind = "class-resources", key = key }
+    elseif root:sub(1, 3) == "gf_" then
+        edit = { kind = "group", scope = root:sub(4), dbKey = root, path = { key }, mode = "rebuild" }
+    else
+        if root == "castbarTimers" then setting = "general." .. setting .. ".layer"
+        elseif root == "swingTimers" then setting = setting .. ".layer" end
+        edit = { kind = "external", module = "coreHud", root = root, key = key, label = label,
+            id = "hud." .. setting, allowAuto = true, set = SetHUDLayer }
+    end
+    local manual = MSUF.UF.Layers.HUDRank(value)
+    sink:Layer({ id = "hud." .. setting, area = area, scope = scope, label = label, settingKey = setting,
+        value = manual or follows or 0, default = 0, automatic = not manual, enabled = enabled == true, edit = edit })
+end
+
+local function GroupHUDRows(sink, db, scope, label)
+    if not M.SupportsFrameScope(scope) then return end
+    local root = "gf_" .. scope
+    local conf = db[root] or {}
+    local function Add(prefix, name)
+        local key = prefix .. "Layer"
+        HUDRow(sink, "Group Frames", label, name, root, key, conf[key], conf.enabled and conf[prefix .. "Enabled"])
+    end
+    if scope == "party" then Add("targets", "Member targets") end
+    Add("pets", "Pets")
+    if MSUF.GF.ADDITIONAL_HAS_BOSS_UNITS then Add("friendlyBoss", "Friendly Boss Frames") end
+    Add("healerMana", "Healer Mana")
+end
+
+M.RegisterLayerOverviewProvider("core-hud", function(sink)
+    local db = MSUF_DB or {}
+    local g, general, bars = db.gameplay or {}, db.general or {}, db.bars or {}
+    HUDRow(sink, "Gameplay", "Player", "Combat Timer", "gameplay", "combatTimerLayer", g.combatTimerLayer, g.enableCombatTimer)
+    HUDRow(sink, "Gameplay", "Player", "Combat state", "gameplay", "combatStateLayer", g.combatStateLayer, g.enableCombatStateText)
+    HUDRow(sink, "Gameplay", "Player", "Combat Crosshair", "gameplay", "combatCrosshairLayer", g.combatCrosshairLayer, g.enableCombatCrosshair)
+    if TotemFrameAvailable() then
+        HUDRow(sink, "Gameplay", "Player", "Player Totems", "gameplay", "playerTotemsLayer", g.playerTotemsLayer, g.enablePlayerTotems)
+    end
+    if M.SupportsFrameScope("arena") then
+        local arena = db.arena or {}
+        HUDRow(sink, "Unit Status", "Arena", "Stealthed", "arena", "stealthLayer", arena.stealthLayer, arena.enabled ~= false)
+    end
+    if MSUF.Castbars.GCD.GCDBar_IsSupported() then
+        HUDRow(sink, "Castbars", "Player", "Detached GCD Bar", "general", "castbarGCDLayer",
+            general.castbarGCDLayer, general.showGCDBar and general.gcdBarDetached)
+    end
+    if M.SupportsFrameScope("focus") then
+        HUDRow(sink, "Castbars", "Focus", "Focus interrupt tracker", "general", "castbarFocusKickLayer",
+            general.castbarFocusKickLayer, general.enableFocusKickIcon)
+    end
+    local timers = MSUF.TimerBars
+    for _, id in ipairs(timers.Order) do
+        if timers.IsAvailable(id) then
+            HUDRow(sink, "Castbars", "Player", timers.Labels[id], "castbarTimers", id, timers.Get(id, "layer"),
+                timers.Get(id, "enabled"), general.castbarPlayerFrameLevelOffset or 6)
+        end
+    end
+    local swing = MSUF.SwingTimer
+    if swing and swing.IsAvailable() then
+        local cfg = db.swingTimers or {}
+        for hand, label in pairs({ main = "Main Hand", off = "Off Hand", ranged = "Ranged" }) do
+            local bar = cfg[hand] or {}
+            HUDRow(sink, "Swing Timers", "Player", label, "swingTimers", hand, bar.layer, cfg.enabled and bar.enabled)
+        end
+    end
+    HUDRow(sink, "Class Resources", "Player", "Additional resources", "bars", "resourceExtraLayer",
+        bars.resourceExtraLayer, bars.showIgnorePain or bars.showArcaneWindow)
+    GroupHUDRows(sink, db, "party", "Party")
+    GroupHUDRows(sink, db, "raid", "Raid")
+    GroupHUDRows(sink, db, "mythicraid", "Mythic Raid")
+end)
+
 local function MeleeRangeEnabled(g)
     return g.enableCombatCrosshair == true and g.enableCombatCrosshairMeleeRangeColor == true
 end

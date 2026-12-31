@@ -277,9 +277,9 @@ local function RegisterClassResource(K)
             value = { "Width mode", "Custom" }, apply = A.ApplyClassPowerSource },
         { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cpPlayer", needs = "cpPlayer" },
         { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cpPlayer", needs = "cpPlayer" },
-        { "slider", "level", 5, { "Layer (0-30)", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
-            tip = Tip("Layer (0-30)", "Orders the class resource bar and pips. Their numbers and rune times use Text layer "
-                .. "(0-30) instead.") },
+        { "slider", "level", 5, { "Layer (1-30)", 1, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
+            tip = Tip("Layer (1-30)", "Orders the class resource bar and pips. Their numbers and rune times use Text layer "
+                .. "(1-30) instead.") },
     }, "cp")
     K.Add("layout.shape_alignment", function()
         return { "segment", "alignment", nil, { "Shape alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
@@ -343,8 +343,8 @@ local function RegisterClassResource(K)
                 .. "Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; "
                 .. "Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats.") },
         { "slider", "font", 16, { "Font size", 6, 32, 1 }, field = "classPowerFontSize", gate = "cp" },
-        { "slider", "layer", 5, { "Text layer (0-30)", 0, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
-            gate = "cp", tip = Tip("Text layer (0-30)", "Orders Class Resource numeric text and Rune times independently "
+        { "slider", "layer", 5, { "Text layer (1-30)", 1, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
+            gate = "cp", tip = Tip("Text layer (1-30)", "Orders Class Resource numeric text and Rune times independently "
                 .. "from the Class Resource bar and Player Power text.") },
         { "dropdown", "textAnchor", "CENTER", { "Alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
             field = "classPowerTextAlign", gate = "cp" },
@@ -449,8 +449,8 @@ local function RegisterDetachedPower(K)
         { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "detachedPowerBarOffsetX", gate = "dpb" },
         { "slider", "y", -4, { "Y", -1000, 1000, 1 }, field = "detachedPowerBarOffsetY", gate = "dpb" },
         { "slider", "height", 6, { "Detached bar height", 2, 800, 1 }, field = "detachedPowerBarHeight", gate = "dpbNotOrb" },
-        { "slider", "layer", 6, { "Detached bar layer (0-30)", 0, 30, 1 }, field = "detachedPowerBarFrameLevelOffset", gate = "dpb",
-            tip = Tip("Detached bar layer (0-30)", "Orders only the detached power bar, not the class resource pips or their text.") },
+        { "slider", "layer", 6, { "Detached bar layer (1-30)", 1, 30, 1 }, field = "detachedPowerBarFrameLevelOffset", gate = "dpb",
+            tip = Tip("Detached bar layer (1-30)", "Orders only the detached power bar, not the class resource pips or their text.") },
     }, "dpb")
     K.Add("layout.independent_powerbar_shape", function()
         local function Normalize(value) return A.NormalizeDetachedPowerShape(value) end
@@ -495,8 +495,8 @@ local function RegisterDetachedPower(K)
         { "slider", "x", -4, { "Text X", -300, 300, 1 }, field = "powerOffsetX", gate = "dpbText",
             tip = Tip("Text X", "Moves all detached Player power text slots together. Slot X and Slot Y move each slot on top of that.") },
         { "slider", "y", 4, { "Text Y", -300, 300, 1 }, field = "powerOffsetY", gate = "dpbText" },
-        { "slider", "layer", 2, { "Text layer (0-30)", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
-            tip = Tip("Text layer (0-30)", "Orders the Player Power text, including the Ebon Might time. The visible Essence "
+        { "slider", "layer", 2, { "Text layer (1-30)", 1, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
+            tip = Tip("Text layer (1-30)", "Orders the Player Power text, including the Ebon Might time. The visible Essence "
                 .. "count belongs to Class Resource text.") },
     }, "dpbText")
     for _, slot in ipairs(SLOTS) do
@@ -564,7 +564,7 @@ local function RegisterExtraHealth(K)
         { "slider", "gap", 2, { "Gap", 0, 60, 1 }, field = "playerHPBarGap", gate = "hp" },
         { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "playerHPBarOffsetX", gate = "hp" },
         { "slider", "y", 0, { "Y", -1000, 1000, 1 }, field = "playerHPBarOffsetY", gate = "hp" },
-        { "slider", "layer", 7, { "Layer (0-30)", 0, 30, 1 }, field = "playerHPBarFrameLevelOffset", gate = "hp" },
+        { "slider", "layer", 7, { "Layer (1-30)", 1, 30, 1 }, field = "playerHPBarFrameLevelOffset", gate = "hp" },
     }, "hp")
     K.AutoHide("player_hp.visibility", "playerHPBar", { apply = A.ApplyPlayerHPBar, gate = "hp", needs = "hp",
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })

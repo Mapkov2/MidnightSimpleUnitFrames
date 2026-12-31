@@ -224,11 +224,12 @@ local function AddRow(target, kind, descriptor)
     if kind == "layer" then
         row.layer = Layer(descriptor.value, descriptor.default)
         if descriptor.barMinimum and row.layer < descriptor.barMinimum then row.barMinimum = descriptor.barMinimum end
-        row.automatic = descriptor.automatic == true
-        -- Suite publishes the runtime base as the default rank for nameplates.
-        if row.edit and row.edit.kind == "external" and row.edit.module == "nameplates" then
-            row.layerBase = Layer(descriptor.default, 0)
-        end
+        -- Zero is a saved placement (including pre-1..30 profiles), never a
+        -- manual rank. A provider can give Auto its effective sorting rank.
+        local edit = row.edit
+        row.allowAuto = edit and (edit.allowAuto == true or edit.kind ~= "external" and descriptor.default == 0)
+        row.automatic = descriptor.automatic == true or (row.layer == 0 and row.allowAuto == true)
+        row.legacyBase = row.layer == 0 and not row.automatic and not (edit and edit.toggle)
     else
         row.strata = Strata(descriptor.value, descriptor.default)
     end
@@ -303,7 +304,7 @@ local function UnitLayerRow(sink, db, scope, area, key, label, default, enabled,
         area = area, scope = scope.label, label = label,
         value = value, default = default, enabled = enabled, inherited = inherited,
         settingKey = scope.key .. "." .. key,
-        edit = { kind = "unit", scope = scope.key, key = key, mode = mode },
+        edit = { kind = "unit", scope = scope.key, key = key, mode = mode, allowAuto = mode == "portrait" },
     })
 end
 
@@ -367,6 +368,8 @@ local AURA_LANES = {
 
 --- The Buff / Debuff lane rows of one unit scope: layer and strata share one enabled state.
 local function AuraLaneRows(sink, auras, scope, unitEnabled)
+    local unit = MSUF.Client.IsRetail and type(auras.perUnit) == "table" and auras.perUnit[scope.runtimeKey]
+    local style = type(unit) == "table" and type(unit.layoutShared) == "table" and unit.layoutShared
     for j = 1, #AURA_LANES do
         local lane = AURA_LANES[j]
         local maxIcons = EffectiveAuraValue(auras, scope, lane.max, lane.defaultMax)
@@ -386,6 +389,21 @@ local function AuraLaneRows(sink, auras, scope, unitEnabled)
         end
         Emit("Layer", lane.layer, lane.defaultLayer)
         Emit("Strata", lane.strata, "AUTO")
+        -- Native lane effects have their own style settings, independent
+        -- of the lane icons. Classic's aura backends do not draw these.
+        if MSUF.Client.IsRetail then
+            local key = lane.key .. "FrameEffectLayer"
+            local effect = style and style[lane.key .. "FrameEffectType"]
+            local id = "auras3." .. scope.key .. "." .. key
+            sink:Layer({
+                id = id, settingKey = id, area = "Unit Auras", scope = scope.label,
+                label = M.Format("%s Full-Frame Effect", Tr(lane.label)),
+                value = style and style[key], default = 0,
+                enabled = enabled and type(effect) == "string" and effect ~= "" and effect:lower() ~= "none",
+                paths = { "auras3.perUnit." .. scope.runtimeKey .. ".layoutShared." .. key },
+                edit = { kind = "aura-effect", scope = scope.key, key = key },
+            })
+        end
     end
 end
 
@@ -478,7 +496,8 @@ local function GroupRow(sink, g, kind, area, key, label, value, default, enabled
         -- Group_Config lifts the text above a detached bar. Keep the requested rank editable for reattachment.
         barMinimum = key == "powerTextLayer" and g.conf.powerBarDetached == true and Layer(g.conf.detachedPowerBarFrameLevelOffset, 6),
         settingKey = g.scope.dbKey .. "." .. (extra.setting or key),
-        edit = { kind = "group", scope = g.scope.key, dbKey = g.scope.dbKey, path = path, mode = extra.mode },
+        edit = { kind = "group", scope = g.scope.key, dbKey = g.scope.dbKey, path = path, mode = extra.mode,
+            allowAuto = key == "portraitLevelOffset" },
     })
 end
 
@@ -609,8 +628,8 @@ Overview.RegisterProvider("castbars", function(sink)
             id = "castbar." .. row.key .. ".icon",
             area = "Castbars", scope = row.label, label = iconValue <= 0 and "Icon (follows castbar)" or "Icon",
             value = iconValue <= 0 and rootLayer or iconValue, default = rootLayer,
-            inherited = iconValue <= 0, settingKey = "general." .. iconKey,
-            edit = { kind = "general", key = iconKey, mode = "castbar-icon" },
+            automatic = iconValue <= 0, settingKey = "general." .. iconKey,
+            edit = { kind = "general", key = iconKey, mode = "castbar-icon", allowAuto = true },
         })
     end
 end)
@@ -712,6 +731,7 @@ local function RunLayerHistory(row, callback, fieldLabel)
     end
     return callback()
 end
+Overview.RunLayerHistory = RunLayerHistory
 
 local function RequestAuras(edit, reason)
     local apply = M.ApplyService
@@ -743,7 +763,7 @@ local function WriteAuraLane(row, edit, writer, value, reason, fieldLabel)
     local model = AuraMenuModel()
     if type(model) ~= "table" or type(model[writer]) ~= "function" then return false end
     return RunLayerHistory(row, function()
-        model[writer](edit.scope, edit.lane, value)
+        model[writer](edit.scope, edit.lane or edit.key, value)
         RequestAuras(edit, reason)
         return true
     end, fieldLabel) ~= false
@@ -792,15 +812,20 @@ end
 function Overview.SetLayerValue(row, value)
     if type(row) ~= "table" or type(row.edit) ~= "table" then return false end
     if type(M.BlockCombatAction) == "function" and M.BlockCombatAction() then return false end
-    if row.edit.kind == "external" and type(row.edit.set) == "function" then
-        if type(value) == "string" and value:lower() == "auto" then value = -1 end
-        value = tonumber(value)
-        if not value or value < -1 or value > 30 or value ~= floor(value) then return false end
-        return row.edit.set(row.edit, value) == true
-    end
-    value = Layer(value, row.layer)
-    if row.inherited and value == row.layer and row.edit.kind ~= "bar-outline" then return true end
     local edit = row.edit
+    local external = edit.kind == "external"
+    local auto = type(value) == "string" and value:lower() == "auto"
+    value = tonumber(value)
+    if auto or external and value == -1 then
+        if not row.allowAuto then return false end
+        value = external and -1 or 0
+    elseif edit.toggle then
+        if value ~= 0 and value ~= edit.on then return false end
+    elseif not value or value < 1 or value > 30 or value ~= floor(value) then
+        return false
+    end
+    if external then return type(edit.set) == "function" and edit.set(edit, value) == true end
+    if row.inherited and value == row.layer and edit.kind ~= "bar-outline" then return true end
     local reason = "MSUF2_LAYER_OVERVIEW_EDIT"
 
     if edit.kind == "unit" then
@@ -841,6 +866,7 @@ function Overview.SetLayerValue(row, value)
     end
 
     if edit.kind == "aura-lane" then return WriteAuraLane(row, edit, "WriteLaneLayer", value, reason) end
+    if edit.kind == "aura-effect" then return WriteAuraLane(row, edit, "WriteValue", value, reason) end
     if edit.kind == "aura-custom" or edit.kind == "aura-custom-frame" then
         return WriteCustomContainerField(row, edit, "layer", value, reason)
     end
@@ -1143,20 +1169,18 @@ local LIST_TOP, FOOTER, SEARCH_FOOTER = 60, 74, 40
 
 -- Most layers are continuous. Suite also exposes two-state foreground
 -- switches through its number writer, so step between their actual ranks.
+local function DisplayLayer(data)
+    if data.automatic then return "Auto" end
+    if data.legacyBase then return Tr("Base") end
+    return tostring(data.layer)
+end
+
 local function StepRange(row)
     local data = row._data
     local edit = data.edit
-    local low, high, step = data.layerBase or 0, 30, 1
-    if edit.kind == "external" then
-        if edit.module == "nameplates" and type(edit.key) == "string" and edit.key:match("CastForeground$") then
-            high, step = 10, 10
-        elseif edit.module == "minimap" and edit.key == "stylePlacement" then
-            high = 1
-        end
-    end
     local value = tonumber(row._valueEdit:GetText())
-    if not value or value < 0 or value > 30 or value ~= floor(value) then value = data.layer end
-    return math.max(low, math.min(high, value)), low, high, step
+    if not value or value < 1 or value > 30 or value ~= floor(value) then value = data.layer end
+    return value, 1, 30, 1
 end
 
 local function UpdateStepButtons(row)
@@ -1166,6 +1190,14 @@ local function UpdateStepButtons(row)
     row._plus:SetEnabled(value < high)
     row._minus:SetAlpha(value > low and 1 or 0.38)
     row._plus:SetAlpha(value < high and 1 or 0.38)
+end
+
+local function ToggleLayer(button)
+    local row = button:GetParent()
+    local data, popup = row._data, row._popup
+    if not (data and data.edit and data.edit.toggle and popup:IsShown()) then return end
+    Overview.SetLayerValue(data, data.layer > 0 and 0 or data.edit.on)
+    if popup:IsShown() then RebuildPopupRows(popup, true, data.id) end
 end
 
 local function StepLayer(button)
@@ -1236,14 +1268,16 @@ local function AcquireVisualRow(popup, index)
         local owner = self._ownerRow
         local data = owner and owner._data
         self._msuf2LayerCommitted = true
-        if data then Overview.SetLayerValue(data, self:GetText()) end
+        if data and self:GetText() ~= (DisplayLayer(data)) then
+            Overview.SetLayerValue(data, self:GetText())
+        end
         self:ClearFocus()
         if RebuildPopupRows then RebuildPopupRows(popup, true) end
     end)
     edit:SetScript("OnEscapePressed", function(self)
         self._msuf2LayerEscaped = true
         local data = self._ownerRow and self._ownerRow._data
-        self:SetText(data and (data.automatic and "Auto" or tostring(data.layer)) or "")
+        self:SetText(data and (DisplayLayer(data)) or "")
         UpdateStepButtons(self._ownerRow)
         self:ClearFocus()
     end)
@@ -1253,7 +1287,7 @@ local function AcquireVisualRow(popup, index)
         if escaped or committed then return end
         local data = self._ownerRow and self._ownerRow._data
         if not data then return end
-        local current = data.automatic and "Auto" or tostring(data.layer)
+        local current = DisplayLayer(data)
         local text = tostring(self:GetText() or "")
         if text == "" then
             self:SetText(current)
@@ -1370,7 +1404,8 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
     row._data = data
     row:EnableMouse(false)
     row._strataEdit:Hide()
-    local canStep = not strataMode and data.edit ~= nil
+    local canStep = not strataMode and data.edit ~= nil and not data.edit.toggle
+    if row.presence then row.presence:Hide() end
     row._minus:SetShown(canStep)
     row._plus:SetShown(canStep)
     row._selected = selected == true
@@ -1392,14 +1427,23 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
             row._value:Show()
         end
         row._valueEdit:Hide()
+    elseif data.edit and data.edit.toggle then
+        row._value:Hide()
+        row._valueEdit:Hide()
+        local check = row.presence or M.EditorShellPanels.ListSwitch(row, ToggleLayer)
+        check:ClearAllPoints()
+        check:SetPoint("CENTER", row._value, "CENTER")
+        check:SetChecked(data.layer > 0)
+        M.EditorShellPanels.PaintListSwitch(check, data.layer > 0, true)
+        check:Show()
     else
-        row._value:SetText(data.automatic and "Auto" or tostring(data.layer))
+        row._value:SetText(DisplayLayer(data))
         if data.edit then
             row._value:Hide()
             row._valueEdit._ownerRow = row
-            row._valueEdit:SetNumeric(not data.automatic and data.edit.kind ~= "external")
-            row._valueEdit:SetMaxLetters(data.edit.kind == "external" and 4 or 2)
-            row._valueEdit:SetText(data.automatic and "Auto" or tostring(data.layer))
+            row._valueEdit:SetNumeric(not (data.allowAuto or data.legacyBase))
+            row._valueEdit:SetMaxLetters(data.legacyBase and 16 or data.allowAuto and 4 or 2)
+            row._valueEdit:SetText(DisplayLayer(data))
             UpdateStepButtons(row)
             if row._valueEdit.SetTextColor then
                 local c = Color("success")
@@ -1653,7 +1697,7 @@ local function CreatePopup()
     popup._count:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -38)
     popup._count:SetPoint("RIGHT", popup, "RIGHT", -14, 0)
     popup._count:SetWordWrap(false)
-    popup._hint = LeftFont(popup, "GameFontDisableSmall", Tr("Use +/- or type 0-30 and press Enter. Higher numbers draw on top."),
+    popup._hint = LeftFont(popup, "GameFontDisableSmall", Tr("Use +/- or type 1-30. Type Auto to restore automatic placement."),
         Color("muted"), "caption")
     popup._hint:SetPoint("RIGHT", popup, "RIGHT", -24, 0)
     popup._back = NavigationButton(popup, "Back", -1)

@@ -18,7 +18,7 @@ local markerControls = {
     ["selected.anchor"] = { "anchor", "Anchor", "size" }, ["selected.symbol"] = { "symbol", "Symbol", "look" },
     ["selected.customicon"] = { "customIcon", "Custom icon", "look" },
     -- The fourth entry is the row's shown name where it differs from the word Search matches.
-    ["placement.msuf2_status_layer"] = { "layer", "Layer", "layer", "Layer (0-30)" },
+    ["placement.msuf2_status_layer"] = { "layer", "Layer", "layer", "Layer (1-30)" },
     ["placement.msuf2_pet_xp_width"] = { "width", "Bar width", "size" },
     ["selected.reset"] = { "anchor", "Reset selected", "look" },
 }

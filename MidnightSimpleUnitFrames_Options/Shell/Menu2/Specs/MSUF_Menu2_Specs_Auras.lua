@@ -247,7 +247,7 @@ local function LayoutRows(lane)
     Number("spacing", "Gap", "gap", "spacing", 0, 12, 2,
         function(unit) return Model().ReadLaneSpacing(unit, lane) end,
         function(unit, v) Model().WriteLaneSpacing(unit, lane, v) end, "AURAS3_UNIT_SPACING")
-    Number("layer", "Layer (0-30)", "layer", "layer", 0, 30, lane == "buff" and 5 or 6,
+    Number("layer", "Layer (1-30)", "layer", "layer", 1, 30, lane == "buff" and 5 or 6,
         function(unit)
             local model = Model()
             return type(model.ReadLaneLayer) == "function" and model.ReadLaneLayer(unit, lane) or (lane == "buff" and 5 or 6)
@@ -680,7 +680,7 @@ local EFFECT_COLOR = { 0.69, 0.50, 0.88, 0.80 }
 -- saved field and control id suffix, label, range, step, fallback, apply reason.
 local EFFECT_SLIDERS = {
     { "Alpha", "Opacity", 5, 100, 5, 0.80, "AURAS3_LANE_FRAME_EFFECT_ALPHA" },
-    { "Layer", "Effect layer (0-30)", 0, 30, 1, 0, "AURAS3_LANE_FRAME_EFFECT_LAYER" },
+    { "Layer", "Effect layer (1-30)", 0, 30, 1, 0, "AURAS3_LANE_FRAME_EFFECT_LAYER" },
     { "Thickness", "Thickness", 1, 16, 1, 2, "AURAS3_LANE_FRAME_EFFECT_THICKNESS" },
     { "Priority", "Priority", 1, 10, 1, 5, "AURAS3_LANE_FRAME_EFFECT_PRIORITY" },
 }

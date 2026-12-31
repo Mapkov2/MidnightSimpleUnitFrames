@@ -23,7 +23,7 @@ local KINDS = {
         absorbIconKey = "hpAbsorbIcon", absorbIconReason = "MSUF2_HP_ABSORB_ICON",
         fullValueShortKey = "hpFullValueShort", fullValueShortReason = "MSUF2_HP_FULL_VALUE_SHORT",
         slotSizeReason = "MSUF2_HP_SLOT_SIZE", sizeKey = "hpFontSize",
-        layerLabel = "Layer (0-30)", layerKey = "hpTextLayer", layerDefault = 5, layerReason = "MSUF2_HP_TEXT_LAYER_ADV",
+        layerLabel = "Layer (1-30)", layerKey = "hpTextLayer", layerDefault = 5, layerReason = "MSUF2_HP_TEXT_LAYER_ADV",
     },
     power = {
         showKey = "showPowerText", showLabel = "Show Power Text", showReason = "MSUF2_SHOW_POWER_TEXT",
@@ -32,12 +32,12 @@ local KINDS = {
         separatorKey = "powerTextSeparator", separatorReason = "MSUF2_POWER_TEXT_SEPARATOR",
         fullValueShortKey = "powerFullValueShort", fullValueShortReason = "MSUF2_POWER_FULL_VALUE_SHORT",
         slotSizeReason = "MSUF2_POWER_SLOT_SIZE", sizeKey = "powerFontSize",
-        layerLabel = "Layer (0-30)", layerKey = "powerTextLayer", layerDefault = 2, layerReason = "MSUF2_POWER_TEXT_LAYER_ADV",
+        layerLabel = "Layer (1-30)", layerKey = "powerTextLayer", layerDefault = 2, layerReason = "MSUF2_POWER_TEXT_LAYER_ADV",
     },
 }
 local NAME = { showKey = "showName", showLabel = "Show Name", showReason = "MSUF2_SHOW_NAME_TEXT", showDefault = true,
     showTip = "Turns this frame's name text on or off. Its anchor, size and color stay saved while it is off.",
-    mouseoverKey = "nameTextMouseover", layerLabel = "Layer (0-30)", layerKey = "nameTextLayer", layerDefault = 5,
+    mouseoverKey = "nameTextMouseover", layerLabel = "Layer (1-30)", layerKey = "nameTextLayer", layerDefault = 5,
     layerReason = "MSUF2_NAME_TEXT_LAYER_ADV" }
 
 local function Meta(ctx, unit, path, key) return M.UnitPage.SettingMeta(ctx, path, unit, key) end
@@ -185,12 +185,12 @@ for _, kind in ipairs({ "name", "hp", "power" }) do
     Specs.AddRow("unit.text.advanced." .. kind .. "textlayer", function(env)
         local unit, UP = env.unit, M.UnitPage
         return { kind = "slider", reason = TextReason(unit, cfg), enabled = function() return ShowOn(unit, cfg) end,
-            row = { "slider", "control", cfg.layerDefault, { cfg.layerLabel, 0, 30, 1, 260 },
+            row = { "slider", "control", cfg.layerDefault, { cfg.layerLabel, 1, 30, 1, 260 },
                 get = function() return UP.ReadNumber(unit, cfg.layerKey, cfg.layerDefault) end,
                 write = { call = UP.SetNumber, args = { cfg.layerReason, TextFlags() } }, --[[schema setter: UnitText.18]]
                 meta = Meta(env.ctx, unit, "text.advanced." .. cfg.layerKey, cfg.layerKey), roundStep = true, scope = unit,
                 tip = Specs.Tip(cfg.layerLabel,
-                    "Higher numbers draw this text in front. Portrait, aura and status icon layers use the same 0-30 scale; "
+                    "Higher numbers draw this text in front. Portrait, aura and status icon layers use the same 1-30 scale; "
                         .. "set it above whatever covers the text.") } }
     end)
 end
@@ -519,7 +519,7 @@ local function StatusPlacement(control, label, search, low, high, specKey, defau
                 --[[schema setter: J5.UnitStatus.Placement]] }
     end)
 end
-StatusPlacement("unit.status.placement.msuf2_status_layer", "Layer", "Status indicator layer", 0, 30, "layer", "defaultLayer", 7,
+StatusPlacement("unit.status.placement.msuf2_status_layer", "Layer", "Status indicator layer", 1, 30, "layer", "defaultLayer", 7,
     "MSUF2_STATUS_LAYER", function(value, spec) return M.UnitPage.ClampStatusLayer(value, spec and spec.defaultLayer) end)
 StatusPlacement("unit.status.placement.msuf2_pet_xp_width", "Bar width", "Pet XP bar width", 8, 400, "width", "defaultWidth", 80,
     "MSUF2_PET_XP_WIDTH", nil, "width")
@@ -874,7 +874,7 @@ local PORTRAIT_ROWS = {
     { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", "points", "MSUF2_PORTRAIT_DETACHED_TO", "detached" },
     { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", "overlay", "MSUF2_PORTRAIT_OVERLAY_ALIGN", "overlay", dependents = true,
         value = { "Placement", "Overlay on bar" } },
-    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", { 0, 30, 1 }, "MSUF2_PORTRAIT_LEVEL", "active" },
+    { "portraitLevelOffset", "slider", 7, "Layer (1-30)", { 0, 30, 1 }, "MSUF2_PORTRAIT_LEVEL", "active" },
     { "portraitAlpha", "slider", 100, "Portrait opacity", { 0, 100, 1 }, "MSUF2_PORTRAIT_ALPHA", "active" },
     { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", ClassStyleValues, "MSUF2_PORTRAIT_CLASS_STYLE", "classRender",
         normalize = function(value) return M.NormalizePortraitClassStyle(value) end, value = { "Render", "Class portrait" } },
@@ -998,7 +998,7 @@ local TRINKET_SIDES = { { value = "RIGHT", text = "Right" }, { value = "LEFT", t
 for _, def in ipairs({
     { "show", "toggle", "showTrinket", "Show PvP trinket" },
     { "size", "slider", "trinketSize", "Size", "size" },
-    { "layer", "slider", "trinketLayer", "Layer (0-30)", "layer" },
+    { "layer", "slider", "trinketLayer", "Layer (1-30)", "layer" },
     { "anchor", "dropdown", "trinketAnchor", "Anchor", "anchor" },
     { "offset_x", "slider", "trinketOffsetX", "X", "x" },
     { "offset_y", "slider", "trinketOffsetY", "Y", "y" },
@@ -1010,7 +1010,7 @@ for _, def in ipairs({
         local fallback = kind == "toggle" and true or defaults[field]
         local args = { label }
         if path == "size" then args[2], args[3], args[4] = limits.sizeMin, limits.sizeMax, 1
-        elseif path == "layer" then args[2], args[3], args[4] = 0, 30, 1
+        elseif path == "layer" then args[2], args[3], args[4] = 1, 30, 1
         elseif path == "offset_x" or path == "offset_y" then args[2], args[3], args[4] = -limits.offset, limits.offset, 1
         elseif kind == "dropdown" then args[2] = TRINKET_SIDES end
         local function TrinketOn() return Specs.Flagged(UP.GetConf(unit), "showTrinket", true) end

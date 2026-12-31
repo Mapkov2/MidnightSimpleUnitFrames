@@ -451,7 +451,7 @@ for slot = 1, 3 do
     ValueRow(slot, "rules", "current_target_only", "TargetOnly", "toggle", false, "Current target only",
         { get = ReadTargetOnly, set = SetTargetOnly, companion = "Visibility", reason = NORMALIZES })
     -- Advanced
-    ValueRow(slot, "advanced", "level", "Level", "slider", 1, "Layer (0-30)", { slider = { 0, 30, 1, true } })
+    ValueRow(slot, "advanced", "level", "Level", "slider", 1, "Layer (1-30)", { slider = { 1, 30, 1, true } })
     ValueRow(slot, "advanced", "cropmode", "CropMode", "dropdown", "FULL", "Texture region", { choices = "cropMode" })
     ValueRow(slot, "advanced", "followframealpha", "FollowFrameAlpha", "toggle", true, "Follow frame transparency")
     ValueRow(slot, "advanced", "roundedclip", "RoundedClip", "toggle", false, "Clip to rounded frame")

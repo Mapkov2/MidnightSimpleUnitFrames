@@ -322,7 +322,7 @@ Custom("layout", "layout.growth", ALL, function(ctx, _, item, C, Apply)
 end)
 -- label, saved key, range, default.
 for _, spec in ipairs({ { "Max", "max", 0, 40, 8 }, { "Size", "size", 8, 128, 24 }, { "Per row", "perRow", 1, 20, 4 },
-    { "Gap", "spacing", 0, 24, 2 }, { "Layer (0-30)", "layer", 0, 30, 9 }, { "Icon height (percent)", "iconHeightPercent", 25, 200, 100 } }) do
+    { "Gap", "spacing", 0, 24, 2 }, { "Layer (1-30)", "layer", 1, 30, 9 }, { "Icon height (percent)", "iconHeightPercent", 25, 200, 100 } }) do
     local key, default = spec[2], spec[5]
     Custom("layout", "layout." .. Token(key), ALL, function(ctx, unit, item, C, Apply)
         local route
@@ -540,7 +540,7 @@ end)
 Custom("style", "effect.layer", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return math.floor(tonumber(value) or 0) end,
         after = function() Apply("AURAS3_CUSTOM_EFFECT_LAYER") end } --[[schema setter: J5.CustomStyle.24]]
-    return { kind = "slider", label = "Effect layer (0-30)", min = 0, max = 30, step = 1, get = function() return tonumber(item.frame.layer) or 0 end,
+    return { kind = "slider", label = "Effect layer (1-30)", min = 0, max = 30, step = 1, get = function() return tonumber(item.frame.layer) or 0 end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "effect.layer") }
 end)

@@ -280,7 +280,7 @@ local LAYOUT = {
     { "growth", "Growth", "dropdown", values = GrowthValues, external = true },
     { "max", "Max", "slider", 0, 20, external = true },
     { "size", "Size", "slider", 8, 80 },
-    { "layer", "Layer (0-30)", "slider", 0, 30, external = true },
+    { "layer", "Layer (1-30)", "slider", 1, 30, external = true },
     { "perRow", "Per row", "slider", 1, 20 },
     { "spacing", "Gap", "slider", 0, 12 },
     { "iconScale", "Icon scale (%)", "slider", 20, 300, token = "icon-scale", fallback = 100, route = true },

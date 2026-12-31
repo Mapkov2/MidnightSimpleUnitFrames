@@ -9,9 +9,9 @@ local INHERIT = "__MSUF_INHERIT_GROUP__"
 local function MediaValues(emptyLabel)
     return function() return M.GlobalPage.TextureValues(emptyLabel) end
 end
-local function CountValues(max)
+local function CountValues(max, zeroLabel)
     local values = {}
-    for value = 0, max do values[#values+1] = { value = value, text = tostring(value) } end
+    for value = 0, max do values[#values+1] = { value = value, text = value == 0 and zeroLabel or tostring(value) } end
     return values
 end
 local boolValues = { { value = "ON", text = "On" }, { value = "OFF", text = "Off" } }
@@ -32,7 +32,7 @@ local rows = {
     { "barOutlineClassColor", "Class Color Outline", boolValues, "Frame Outline" },
     { "barOutlineColor", "Frame outline color", nil, "Frame Outline" },
     { "barOutlineColorA", "Opacity", alphaValues, "Frame Outline" },
-    { "barOutlineLayer", "Frame outline layer (0-30)", CountValues(30), "Frame Outline" },
+    { "barOutlineLayer", "Frame outline layer (1-30)", CountValues(30, "Auto"), "Frame Outline" },
     { "barOutlineStrata", "Frame strata", strataValues, "Frame Outline" },
 }
 local function Values(row)

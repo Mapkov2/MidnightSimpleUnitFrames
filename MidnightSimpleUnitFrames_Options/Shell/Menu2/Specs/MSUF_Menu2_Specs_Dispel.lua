@@ -81,7 +81,7 @@ local ROWS = {
     { "symbol", "dropdown", "Anchor", "anchors", "unitDispelSymbolAnchor", "TOPRIGHT", "MSUF2_UF_DISPEL_SYMBOL_ANCHOR", master = SYMBOL },
     { "symbol", "dropdown", "Grow", "growth", "unitDispelSymbolGrowth", "RIGHT", "MSUF2_UF_DISPEL_SYMBOL_GROWTH", master = SYMBOL, allMode = true },
     { "symbol", "slider", "Spacing", { 0, 32, 1 }, "unitDispelSymbolSpacing", 2, "MSUF2_UF_DISPEL_SYMBOL_SPACING", master = SYMBOL, allMode = true },
-    { "symbol", "slider", "Layer (0-30)", { 0, 30, 1 }, "unitDispelSymbolLayer", 8, "MSUF2_UF_DISPEL_SYMBOL_LAYER", master = SYMBOL },
+    { "symbol", "slider", "Layer (1-30)", { 1, 30, 1 }, "unitDispelSymbolLayer", 8, "MSUF2_UF_DISPEL_SYMBOL_LAYER", master = SYMBOL },
     { "symbol", "dropdown", "Strata", "strata", "unitDispelSymbolStrata", "AUTO", "MSUF2_UF_DISPEL_SYMBOL_STRATA", master = SYMBOL },
 }
 
@@ -228,6 +228,17 @@ for which, def in pairs(PREVIEWS) do
         meta.ephemeralReason = "Starts a live preview on the unit frame; no profile setting is written."
         return { kind = "toggle", enabled = On, tip = Specs.Tip(def.label, def.tip),
             beforeBind = function(control) Specs.DispelPreviewLifecycle(control, env, On, function(c) StopPreview(def, unit, c) end) end,
+            -- A folded shortcut has no visible row. Give it the same cleanup as a scrolled-out preview.
+            foldedPreview = function(ui, active)
+                local key = env.setting
+                if not active then
+                    if ui.hiddenPreviews then ui.hiddenPreviews[key] = nil end
+                    return
+                end
+                ui.hiddenPreviews = ui.hiddenPreviews or {}
+                ui.hiddenPreviews[key] = { part = ui.inspectedKey, scope = ui.scope, home = ui.homeKey, unit = unit,
+                    isOn = On, stop = function() StopPreview(def, unit) end }
+            end,
             row = { "toggle", "preview", false, { def.label }, scope = unit, domain = "preview", meta = meta,
                 get = function() return Running(def, unit) end,
                 customSetReason = "Changes preview or editor selection state through its existing owner.",

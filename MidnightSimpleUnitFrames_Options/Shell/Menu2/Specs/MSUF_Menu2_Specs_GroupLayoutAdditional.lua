@@ -177,7 +177,7 @@ local DETAILS = {
     { "dropdown", "buffCoverageAnchor", "BOTTOM", "Icon anchor", values = function() return ICON_ANCHORS end },
     { "slider", "buffCoverageX", 0, "X", -200, 200, 1 },
     { "slider", "buffCoverageY", 2, "Y", -200, 200, 1 },
-    { "slider", "buffCoverageLayer", 6, "Layer (0-30)", 0, 30, 1 },
+    { "slider", "buffCoverageLayer", 6, "Layer (1-30)", 1, 30, 1 },
 }
 for _, e in ipairs(DETAILS) do e.domain, e.enabled = "visual", BUFF_ON end
 local BLESSING_ON = On("buffCoverageBlessingPriorities")
@@ -217,11 +217,11 @@ local TEXT_PLAIN = {
     { "toggle", "hpTextReverse", false, "Reverse order", enabled = HpOn },
     { "toggle", "healthTextDecimals", false, "Decimal percent", enabled = HasValue(TEXT.hp, true), value = { "Text slots", "Percent" } },
     { "toggle", "hpFullValueShort", true, "Short numbers", domain = "font", enabled = HasValue(TEXT.hp), value = { "Text slots", "Current" } },
-    { "slider", "textLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = HpOn },
+    { "slider", "textLayer", 5, "Layer (1-30)", 1, 30, 1, domain = "font", enabled = HpOn },
     { "dropdown", "powerTextDelimiter", " / ", "Delimiter", enabled = PowerTextOn, values = function() return Page().DELIMITER_VALUES end },
     { "toggle", "powerFullValueShort", true, "Short numbers", domain = "font", path = "text.power.full_value_short", enabled = HasValue(TEXT.power),
         value = { "Text slots", "Current" } },
-    { "slider", "powerTextLayer", 2, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = PowerTextOn },
+    { "slider", "powerTextLayer", 2, "Layer (1-30)", 1, 30, 1, domain = "font", enabled = PowerTextOn },
 }
 local SLOT = "Resolves the currently selected record or text slot at input time."
 local LISTS = { dropdown = true, segment = true }

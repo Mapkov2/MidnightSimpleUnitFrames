@@ -380,6 +380,12 @@ local function BoxWhole(box, low, high, current)
     return floor(max(low, min(high, value)) + 0.5)
 end
 
+local function BoxLayer(box, current)
+    -- Other fields commit the whole popup. Keep an untouched legacy zero.
+    if current == 0 and not Quick.IsBoxEdited(box) then return current end
+    return BoxWhole(box, 1, 30, current)
+end
+
 -- Stack spacing changes the distance between frames, never the first frame's
 -- anchor or dimensions. Keep it independent of the position/size commit.
 local Spacing = MSUF.UnitFrameSpacing
@@ -427,7 +433,7 @@ local function ApplyTrinket()
     local limits = MSUF.ArenaTrinkets.LIMITS
     conf.showTrinket = pf.trinketShowBtn._checked == true
     conf.trinketSize = BoxWhole(pf.trinketSizeBox, limits.sizeMin, limits.sizeMax, conf.trinketSize)
-    conf.trinketLayer = BoxWhole(pf.trinketLayerBox, 0, 30, conf.trinketLayer)
+    conf.trinketLayer = BoxLayer(pf.trinketLayerBox, conf.trinketLayer)
     conf.trinketOffsetX = BoxWhole(pf.trinketXBox, -limits.offset, limits.offset, conf.trinketOffsetX)
     conf.trinketOffsetY = BoxWhole(pf.trinketYBox, -limits.offset, limits.offset, conf.trinketOffsetY)
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
@@ -546,10 +552,7 @@ local function Apply()
                 conf.detachedPowerBarHeight=floor(max(2,min(800,dh))+0.5)
             end
         end
-        local dl=pf.dpbLevelBox and tonumber(pf.dpbLevelBox:GetText())
-        if dl then
-            conf.detachedPowerBarFrameLevelOffset=floor(max(0,min(30,dl))+0.5)
-        end
+        conf.detachedPowerBarFrameLevelOffset = BoxLayer(pf.dpbLevelBox, conf.detachedPowerBarFrameLevelOffset)
         if pf.dpbTextBtn then conf.detachedPowerBarTextOnBar = pf.dpbTextBtn._checked and true or false end
         if key == "player" then
             if not isOrb and pf.dpbSyncBtn and not manualDetachedWidthSelected then
