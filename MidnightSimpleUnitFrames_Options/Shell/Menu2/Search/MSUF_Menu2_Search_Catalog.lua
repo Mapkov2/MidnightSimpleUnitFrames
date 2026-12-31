@@ -558,7 +558,8 @@ function SearchProviders.Record(row, info, shared)
     local target, route
     if controlId or settingKey or sectionId then
         target = { pageKey = info.key, controlId = controlId, settingKey = settingKey,
-            sectionId = sectionId, label = label, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
+            sectionId = sectionId, label = label, prepareKind = row.prepareKind, prepareValue = row.prepareValue,
+            editorScope = row.editorScope }
     end
     if sectionId then
         route = metadata ~= row and ProviderRoute(shared, info.key, sectionId)

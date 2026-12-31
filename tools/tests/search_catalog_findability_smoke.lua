@@ -27,6 +27,52 @@ for pass = 1, 1000 do
     mw:RunTimers(1000)
     assert(pass < 1000, "cold catalog did not settle")
 end
+-- Two independent saved lists can contain the very same spell. A scoped search must
+-- keep the requested editor on both the initial lookup and the cached word path.
+if flavor == "Mainline" and locale == "enUS" then
+    local model = M.AurasParts.Model
+    local function Settle()
+        for _ = 1, 40 do
+            if #mw.world.widgets.timers == 0 then return end
+            mw:RunTimers(1000)
+        end
+        error("pending saved list refresh")
+    end
+    local function Change(scope, add)
+        local change = add and model.AddGroupBlacklistSpell or model.RemoveGroupBlacklistSpell
+        assert(change(scope, "buff", "1459"))
+        M.AuraGroupSettings.QueueGroupScope(scope, "visual")
+        Settle()
+        api.GetSearchRecords()
+        Settle()
+    end
+    local function CheckList(scope, checkDetail)
+        local hits = 0
+        for _, row in ipairs(api.SearchPages(scope .. " 1459")) do
+            local t = row.exactTarget
+            if row.key == "gf_auras" and t and t.prepareKind == "coreAuraList" then
+                assert(t.prepareValue == scope .. ":buff", "wrong blacklist for " .. scope)
+                if checkDetail then
+                    local crumb = M.Search.FormatBreadcrumb(row)
+                    local _, count = crumb:lower():gsub("%f[%a]" .. scope .. "%f[%A]", "")
+                    local other = scope == "raid" and "party" or "raid"
+                    assert(count == 1 and not crumb:lower():find(other, 1, true) and crumb:find("Buffs", 1, true),
+                        "wrong list detail: " .. crumb)
+                end
+                hits = hits + 1
+            end
+        end
+        assert(hits == 1, "expected one matching list for " .. scope)
+    end
+    Change("raid", true)
+    CheckList("raid")
+    Change("party", true)
+    CheckList("raid", true)
+    CheckList("party", true)
+    Change("party", false)
+    CheckList("raid")
+    Change("raid", false)
+end
 local names, records, checked, failures = {}, api.GetSearchRecords(), 0, {}
 do
     -- A broad question should offer different controls in the actual header.

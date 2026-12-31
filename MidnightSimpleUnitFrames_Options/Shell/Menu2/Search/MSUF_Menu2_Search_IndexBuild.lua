@@ -675,7 +675,7 @@ function SearchIndexBuild.Collect(results, part)
             -- Provider controls can share every visible caption (e.g. zoom
             -- in/out scale) and still write different settings.
             id = table.concat({ tostring(rec.key), tostring(rec.hint), tostring(rec.label), tostring(rec.kind),
-                target and target.settingKey or "" }, "\031")
+                target and target.settingKey or "", target and target.prepareKind or "", target and target.prepareValue or "" }, "\031")
         end
         if not destinations[id] and not (same and destinations[same]) then
             destinations[id] = true
@@ -1201,7 +1201,7 @@ local function FrameTarget(rec, context)
     if not scope and not rawKey then return end
     if rawKey and key ~= rawKey and not (contracts and contracts:find("=" .. rawKey, 1, true)) then return end
     local fixed = recKey:match("^uf_(%a+)$")
-    local own = StoredOwner(key) or fixed
+    local own = StoredOwner(key) or fixed or (exact and exact.editorScope)
     if contracts then
         for kind, value, setting in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
             local owner = StoredOwner(setting)

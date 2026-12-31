@@ -748,7 +748,9 @@ local function EmitAuraPresetRows(steps, emit)
     end)
 end
 
-local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepareKind, prepareValue, spellID, extraWord)
+local SAVED_SLOT_LABELS = { TL = "Top left", TR = "Top right", BL = "Bottom left", BR = "Bottom right", C = "Center" }
+
+local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepareKind, prepareValue, spellID, extraWord, detail, group)
     local id = tonumber(spellID)
     if not id or id <= 0 then return end
     local dedupe = pageKey .. "\031" .. prepareValue .. "\031" .. id
@@ -756,6 +758,9 @@ local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepare
     seen[dedupe] = true
     local liveName = SafeSpellName(id)
     local label = liveName or ("Spell " .. id)
+    -- Keep the spell name intact. Different lists and slots need distinct visible paths.
+    local path = section
+    if detail then path = path .. " / " .. Tr(detail) end
     local kw, kwSeen = {}, {}
     PushText(kw, kwSeen, liveName)
     PushText(kw, kwSeen, tostring(id))
@@ -763,8 +768,8 @@ local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepare
     PushText(kw, kwSeen, extraWord)
     emit({
         pageKey = pageKey, kind = "button", label = label,
-        section = section, hint = PageBreadcrumb(pageKey) .. " > " .. section,
-        sectionId = sectionId,
+        section = section, hint = PageBreadcrumb(pageKey) .. " > " .. path,
+        sectionId = sectionId, editorScope = group,
         prepareKind = prepareKind, prepareValue = prepareValue,
         keywords = kw,
     })
@@ -801,7 +806,7 @@ local function EmitSavedAuraRows(steps, emit)
                         for _, idKey in ipairs(SortedKeys(spells)) do
                             if spells[idKey] then
                                 Add(unitInfo.page, blacklistLabel, unitInfo.page .. "_aura_lists",
-                                    "coreAuraList", lanes[i][2], idKey, "blacklist")
+                                    "coreAuraList", lanes[i][2], idKey, "blacklist", lanes[i][2] == "buff" and "Buffs" or "Debuffs")
                             end
                         end
                     end
@@ -831,7 +836,8 @@ local function EmitSavedAuraRows(steps, emit)
                     for _, idKey in ipairs(SortedKeys(bl)) do
                         if bl[idKey] then
                             Add("gf_auras", blacklistLabel, "gf_auras_blacklist",
-                                "coreAuraList", kind .. ":" .. lane, idKey, "blacklist")
+                                "coreAuraList", kind .. ":" .. lane, idKey, "blacklist",
+                                lane == "buff" and "Buffs" or "Debuffs", kind)
                         end
                     end
                 end
@@ -843,7 +849,8 @@ local function EmitSavedAuraRows(steps, emit)
                     if type(cfg) == "table" and type(cfg.spells) == "string" and cfg.spells ~= "" then
                         for idText in cfg.spells:gmatch("%d+") do
                             Add("gf_indicators", cornerLabel, "gf_indicators_corners",
-                                "coreAuraTarget", kind .. ":Corner indicators:" .. slot, idText, "corner indicator")
+                                "coreAuraTarget", kind .. ":Corner indicators:" .. slot, idText, "corner indicator",
+                                SAVED_SLOT_LABELS[slot], kind)
                         end
                     end
                 end
