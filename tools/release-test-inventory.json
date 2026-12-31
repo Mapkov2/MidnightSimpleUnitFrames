@@ -1101,6 +1101,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/integration_foreign_adapters_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/menu_editor_ops_budget_smoke.lua",
       "phase": "menu",
       "clients": [

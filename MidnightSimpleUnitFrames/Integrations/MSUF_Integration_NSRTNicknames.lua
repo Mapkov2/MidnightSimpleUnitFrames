@@ -34,6 +34,8 @@ local CALLBACK_OWNER = "MidnightSimpleUnitFrames"
 local NSRT_ADDON_KEY = "MSUF"
 local PROVIDER_OWNER = "NorthernSkyRaidTools"
 local PROVIDER_PRIORITY = 100
+-- WoW Forever: UnitFullName returns first name and surname, and NSRT keys on "First Surname" without a realm.
+local HAS_SURNAMES = MSUF.Client.HasCharacterSurnames == true
 
 local eventFrame
 local providerRegistered = false
@@ -168,6 +170,18 @@ local function FullNameForUnit(unit)
   return name .. "-" .. realm
 end
 
+local function SurnameNickname(unit)
+  if not UnitFullName or not ValidUnitToken(unit) then return nil end
+  local first, surname = UnitFullName(unit)
+  if issecretvalue(first) then return nil end
+  if issecretvalue(surname) then return nil end
+  if type(first) ~= "string" or first == "" then return nil end
+  if type(surname) == "string" and surname ~= "" then
+    return nicknameByFullName[first .. " " .. surname]
+  end
+  return nicknameByFullName[first]
+end
+
 local function ResolveDisplayName(unit, name, fullName, playerOnlyPrevalidated, identityPrepared)
   if not UnitName then
     return nil
@@ -198,6 +212,11 @@ local function ResolveDisplayName(unit, name, fullName, playerOnlyPrevalidated, 
 
   if nicknameCacheCount <= 0 then
     return name
+  end
+
+  if HAS_SURNAMES then
+    -- The whole name or nothing: another "First" is another player.
+    return CleanDisplayName(SurnameNickname(unit), name)
   end
 
   if fullName == nil and identityPrepared ~= true then

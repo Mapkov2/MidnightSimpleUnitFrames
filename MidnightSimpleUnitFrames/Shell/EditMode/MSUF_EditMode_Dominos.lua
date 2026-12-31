@@ -42,9 +42,15 @@ end
 --- Docked bars are SetPoint-anchored to their host bar and follow it natively,
 --- and their saved anchor outranks the saved position on every Dominos load,
 --- so they must never get their own mover or position writes.
+local function Docked(bar)
+    -- Dominos before 12.2.0 named it IsAnchored.
+    local check = bar.IsDocked or bar.IsAnchored
+    return type(check) == "function" and check(bar) == true
+end
+
 local function Movable(id)
     local bar = Bar(id)
-    if not bar or (type(bar.IsAnchored) == "function" and bar:IsAnchored() == true) then return nil end
+    if not bar or Docked(bar) then return nil end
     return bar
 end
 
