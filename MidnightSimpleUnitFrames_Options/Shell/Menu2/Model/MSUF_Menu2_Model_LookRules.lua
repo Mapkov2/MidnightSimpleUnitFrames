@@ -21,6 +21,16 @@ keep %f[%a]overAbsorbOverlay$ %f[%a]fullHealthAbsorbStripe$ %f[%a]showSelfHealPr
 keep %f[%a]aggroOutlineMode$ %f[%a]purgeOutlineMode$ %f[%a]bossTargetOutlineMode$ %f[%a]bossTargetHighlightEnabled$
 keep ^highlightEnabled$ ^aggroEnabled$ ^hlFocusEnabled$ ^healerManaEnabled$ ^showPetXPBar$ ^nameBarEnabled$
 ]]
+-- A cold repair can enable bars from the old duration settings when the switch is absent.
+local GROUP_AURA_BARS = MSUF.Client.IsRetail and [[
+keep ^auras%.buff%.showDurationBar$ ^auras%.buff%.durationBarDisplay$ ^auras%.debuff%.showDurationBar$ ^auras%.debuff%.durationBarDisplay$
+keep ^auras%.%a+%.showAuraBars$ ^auras%.%a+%.auraBarStyle%.growth$ ^auras%.%a+%.auraBarStyle%.combineDebuffs$
+walk ^auras%.%a+%.auraBarStyle$
+]] or ""
+local UNIT_AURA_BARS = MSUF.Client.IsRetail and [[
+keep ShowAuraBars$ AuraBarStyle%.combineDebuffs$ ShowDurationBar$ DurationBarDisplay$
+walk AuraBarStyle$
+]] or ""
 M.LookRules = {
     roots = {
         player = "unit", target = "unit", targettarget = "unit", focus = "unit", focustarget = "unit", pet = "unit",
@@ -77,6 +87,7 @@ look ^auras%.iconZoom$ ^auras%.blizzardIconSize$ ^auras%.blizzardShowCooldownTex
 keep ^auras%.%a+%.filterToken$ ^auras%.%a+%.blacklist ^auras%.%a+%.autoBlacklist ^auras%.%a+%.max$ ^auras%.%a+%.enabled$
 keep ^auras%.%a+%.sortMethod$ ^auras%.%a+%.sortReverse$ ^auras%.%a+%.showTooltip$ ^auras%.%a+%.anchor$ ^auras%.%a+%.x$
 keep ^auras%.%a+%.y$ ^auras%.%a+%.growth$ ^auras%.%a+%.perRow$ ^auras%.%a+%.hideBlizzardHidden$
+]] .. GROUP_AURA_BARS .. [[
 look ^auras%.%a+%.
 keep ^privateAuras%.enabled$ ^privateAuras%.max$ ^privateAuras%.anchor$ ^privateAuras%.x$ ^privateAuras%.y$
 keep ^privateAuras%.direction$
@@ -147,6 +158,7 @@ look ^perUnit%.[^.]+%.overrideStyle$ FrameEffect
 keep %.buffAnchor$ %.debuffAnchor$ GroupOffset[XY]$ Growth[XY]$ %.growth$ PerRow$ %.perRow$ Layer$ Strata$ Sort
 keep %.maxBuffs$ %.maxDebuffs$ %.showBuffs$ %.showDebuffs$ %.showWeaponEnchants$ %.showTooltip$ ShowTooltip$ %.showInEditMode$ %.hideBlizzard
 keep %.arenaEditTogether$ %.bossEditTogether$
+]] .. UNIT_AURA_BARS .. [[
 look ^perUnit%.[^.]+%.layout[^.]*%. ^shared%.
 ]],
 }

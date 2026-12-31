@@ -245,6 +245,64 @@ local function CheckModernFactory(profile)
     assert(not g.blizzardEditModeSnapshot, "factory inherited the preset author's Blizzard layout")
 end
 CheckModernFactory(env.MSUF_DB)
+-- A look can change aura bar artwork without changing the lane mode or layout.
+if flavor == "Mainline" or flavor == "Forever" then
+    local default = assert(M.Looks.Stage("default"))
+    local party = {
+        buff = { showAuraBars = true, auraBarStyle = { combineDebuffs = true, growth = "LEFT" } },
+        debuff = { showAuraBars = true },
+    }
+    local layout = { buffShowAuraBars = true, debuffShowAuraBars = true,
+        buffAuraBarStyle = { combineDebuffs = true, growth = "LEFT", fillColorMode = "DARK" } }
+    local shared = { buffShowAuraBars = false, buffAuraBarStyle = { combineDebuffs = false, growth = "UP" } }
+    local profile = { gf_party = { auras = party }, auras3 = { shared = shared,
+        perUnit = { player = { overrideSharedLayout = true, layoutShared = layout } } } }
+    M.Looks.Merge(profile, default, true)
+    assert(party.buff.showAuraBars and party.debuff.showAuraBars, "All groups switched Party bars to icons")
+    assert(party.buff.auraBarStyle.combineDebuffs and party.buff.auraBarStyle.growth == "LEFT")
+    assert(layout.buffAuraBarStyle.fillColorMode == "DARK", "All groups changed Player artwork")
+    M.Looks.Merge(profile, default, false)
+    assert(layout.buffShowAuraBars and layout.debuffShowAuraBars, "All frames switched Player bars to icons")
+    assert(layout.buffAuraBarStyle.combineDebuffs and layout.buffAuraBarStyle.growth == "LEFT")
+    local art = { combineDebuffs = true, growth = "DOWN", fillColorMode = "AUTO" }
+    M.Looks.Merge(profile, { gf_party = { auras = { buff = { showAuraBars = false, auraBarStyle = art } } },
+        auras3 = { shared = { buffShowAuraBars = true, buffAuraBarStyle = art } } }, false)
+    assert(party.buff.showAuraBars and party.buff.auraBarStyle.growth == "LEFT" and party.buff.auraBarStyle.fillColorMode == "AUTO")
+    assert(shared.buffShowAuraBars == false and shared.buffAuraBarStyle.combineDebuffs == false)
+    assert(shared.buffAuraBarStyle.growth == "UP" and shared.buffAuraBarStyle.fillColorMode == "AUTO")
+
+    -- The same look must not turn icons into bars when the next cold repair reads legacy timer settings.
+    local icons = core.ProfileFields.CopySnapshot(env.MSUF_DB)
+    local group = icons.gf_party.auras
+    local player = icons.auras3.perUnit.player.layoutShared
+    local global = icons.auras3.shared
+    global.debuffShowAuraBars, global.debuffShowDurationBar, global.debuffDurationBarDisplay = nil, true, "OVERLAY"
+    group.buff.showAuraBars, group.buff.showDurationBar, group.buff.durationBarDisplay = nil, true, "OVERLAY"
+    group.debuff.showAuraBars, group.debuff.showDurationBar, group.debuff.durationBarDisplay = false, true, "BAR_ONLY"
+    player.debuffShowAuraBars, player.debuffShowDurationBar, player.debuffDurationBarDisplay = nil, false, "BAR_ONLY"
+    player.buffShowAuraBars, player.buffShowDurationBar, player.buffDurationBarDisplay = false, true, "BAR_ONLY"
+    M.Looks.Merge(icons, { gf_party = { auras = {
+        buff = { showAuraBars = false, showDurationBar = true, durationBarDisplay = "BAR_ONLY", auraBarStyle = art },
+        debuff = { showAuraBars = true, showDurationBar = true, durationBarDisplay = "BAR_ONLY" },
+    } }, auras3 = { shared = { debuffShowDurationBar = true }, perUnit = { player = { layoutShared = {
+        debuffShowAuraBars = true, debuffShowDurationBar = true, debuffAuraBarStyle = art,
+        buffShowAuraBars = true, buffShowDurationBar = true, buffDurationBarDisplay = "BAR_ONLY",
+    } } } } }, false)
+    local function Repair()
+        core.GF.RepairGroupDB(icons)
+        core.MSUF_Auras3.NormalizeProfileDB(icons)
+        group, player = icons.gf_party.auras, icons.auras3.perUnit.player.layoutShared
+    end
+    Repair()
+    assert(group.buff.showAuraBars == nil and group.buff.durationBarDisplay == "OVERLAY", "Look migrated Party icons to bars")
+    assert(player.debuffShowAuraBars == nil and player.debuffShowDurationBar == false, "Look migrated Player icons to bars")
+    assert(icons.auras3.shared.debuffShowAuraBars == nil and icons.auras3.shared.debuffDurationBarDisplay == "OVERLAY")
+    assert(group.debuff.showAuraBars == false and player.buffShowAuraBars == false)
+    assert(group.buff.auraBarStyle.fillColorMode == "AUTO" and player.debuffAuraBarStyle.fillColorMode == "AUTO")
+    group.buff.durationBarDisplay, player.debuffShowDurationBar = "BAR_ONLY", true
+    Repair()
+    assert(group.buff.showAuraBars and player.debuffShowAuraBars, "Genuine legacy bars did not migrate")
+end
 -- A Mythic raid of a new profile looks like its Raid, in tables of its own; no other client has Mythic raids.
 local function CheckMythicLayout(profile)
     local mythic, raid = profile.gf_mythicraid, profile.gf_raid
