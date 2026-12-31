@@ -314,8 +314,9 @@ RegisterMenuCommand({
 Commands.SetFallback(function(msg)
     msg = tostring(msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "" then return M.Open() end
-    local aliases = M.ALIASES or {}
     local word = msg:lower()
+    if M.EditorRoutes.Unaliased(word) then return M.Open(word) end
+    local aliases = M.ALIASES or {}
     local pageKey = aliases[word] or word
     if M.PageDescriptor(pageKey) then return M.Open(pageKey) end
     return SlashOpenSearch(msg)

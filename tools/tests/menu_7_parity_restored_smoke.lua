@@ -226,6 +226,28 @@ for _, part in ipairs(Editor(GLOBAL).parts) do
         assert(setting.control ~= "menu2.auras3_custom.auras.moved-page.open.gf-auras", "All frames still lists the Group Frames button")
     end
 end
+-- Explicit group shortcuts switch tabs. The generic layout keeps the selected group.
+do
+    local function CheckGroup(scope, command)
+        mw:RunTimers()
+        mw:RunTimers()
+        local ui = assert(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI, command)
+        assert(ui.scope == scope and M.GroupEditor.CurrentScope() == scope, command .. " expected " .. scope .. ", got " .. tostring(ui.scope))
+        assert(ui.groupBox:IsVisible() and M.EditorPreview.Attached(ui.groupBox, scope), command .. " preview")
+    end
+    assert(M.Open("party"))
+    CheckGroup("party", "M.Open(party)")
+    for _, key in ipairs({ "MSUF2OPTIONS", "MSUFOPTIONS" }) do
+        local slash = assert(mw.env.SlashCmdList[key])
+        slash("raid")
+        CheckGroup("raid", key .. " raid")
+        slash("group")
+        CheckGroup("raid", key .. " group")
+        slash("party")
+        CheckGroup("party", key .. " party")
+    end
+end
+
 assert(M.EditorPilot.Navigate("gf_auras"))
 mw:RunTimers()
 assert(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.inspectedKey == "Auras", "gf_auras no longer opens the group Auras")
