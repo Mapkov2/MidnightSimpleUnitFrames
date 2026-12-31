@@ -1322,7 +1322,7 @@ function PainterBuild.ResourcesStrip(state)
         powerHost:SetSize(barW, 18)
         local powerSurface = M.PreviewHelpers.NewRuntimeUnitSurface(powerHost, "player", { power = .62 }, function(spec)
             spec.width, spec.height = barW, 18
-            spec.power.enabled, spec.power.detached, spec.power.height = true, false, 18
+            spec.power.enabled, spec.power.detached, spec.power.embed, spec.power.height = true, false, true, 18
             spec.prediction.enabled = false
         end, true)
         local resourceRow = StripButton(-66, 56, "Class Resource Colors", "colors_class_power", "Color")

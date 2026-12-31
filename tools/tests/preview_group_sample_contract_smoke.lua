@@ -371,4 +371,74 @@ if mode == nil and (flavor == "Mainline" or flavor == "Forever") then
     Choose("selected.placed.type", "none")
     assert(Saved().placed == false and not TabToSpell(), "previously selected icon remained interactive")
 end
+-- The Resources sample must stay inside its button when the player's bar sits below health.
+if mode == nil then
+    local menu = MenuWorld.Open(root, flavor, { open = false, clientScriptBindings = true,
+        nativeButtonLifecycle = true, tocMetadata = true, beforeCore = MenuWorld.InstallNativeUnitInputs })
+    local colors, core = menu.M, menu.core
+    local function Settle()
+        for _ = 1, 50 do
+            if #menu.world.widgets.timers == 0 then return end
+            menu:RunTimers(500)
+        end
+        error("Resources preview did not settle")
+    end
+    local function Upvalue(fn, key)
+        for i = 1, 60 do
+            local name, value = debug.getupvalue(fn, i)
+            if name == key then return value end
+            if not name then break end
+        end
+        error("missing " .. key)
+    end
+    core.FirstLoad6:Dismiss("existing_installation")
+    assert(menu:OpenNativePage("opt_colors") ~= false)
+    Settle()
+    local previous = colors.colorsPainterCategory
+    colors.ColorsSetPainterCategory("resources")
+    Settle()
+    local strip = assert(Upvalue(colors.ColorsSetPainterCategory, "state").resourcesStrip)
+    local row = strip:GetChildren()
+    local surface = Upvalue(strip.Update, "powerSurface")
+    -- Resolve the actual anchors in button coordinates. The stub stores points, not screen rectangles.
+    local function Edge(point, height)
+        if point:find("TOP") then return 0 end
+        if point:find("BOTTOM") then return height end
+        return height / 2
+    end
+    local function Top(region)
+        if region == row then return 0 end
+        local point, relative, anchor, _, y = region:GetPoint()
+        assert(region:GetScale() == 1)
+        return Top(relative) + Edge(anchor, relative:GetHeight()) - y - Edge(point, region:GetHeight())
+    end
+    local player = menu.env.MSUF_DB.player
+    local saved, detached = player.embedPowerBarIntoHealth, player.powerBarDetached
+    player.powerBarDetached = false
+    for _, embedded in ipairs({ true, false }) do
+        player.embedPowerBarIntoHealth = embedded
+        core.UF.Config.Refresh()
+        colors.ColorPainter.RefreshResourcesStrip()
+        local unit = assert(surface.scene.frame)
+        local bar, host = assert(unit.targetPowerBar), unit:GetParent()
+        local origin, parent, corner, x = host:GetPoint()
+        local center, reference, pivot, dx = unit:GetPoint()
+        assert(origin == "TOPLEFT" and parent == row and corner == "TOPLEFT")
+        assert(center == "CENTER" and reference == host and pivot == "CENTER" and dx == 0)
+        assert(unit:GetWidth() == host:GetWidth() and x >= 0 and x + unit:GetWidth() <= row:GetWidth())
+        for i, side in ipairs({ "LEFT", "RIGHT" }) do
+            local point, anchor, edge, offset = bar:GetPoint(i)
+            assert(anchor == unit and point:find(side) and edge:find(side) and offset == 0)
+        end
+        local top = Top(bar)
+        assert(row:IsVisible() and row:GetScript("OnClick") and bar:IsShown()
+            and top >= 0 and top + bar:GetHeight() <= row:GetHeight(),
+            "Power color sample escapes its button with Embed into health = " .. tostring(embedded))
+        assert(player.embedPowerBarIntoHealth == embedded, "Power color sample changed the player setting")
+    end
+    player.embedPowerBarIntoHealth, player.powerBarDetached = saved, detached
+    core.UF.Config.Refresh()
+    colors.ColorsSetPainterCategory(previous)
+    Settle()
+end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
