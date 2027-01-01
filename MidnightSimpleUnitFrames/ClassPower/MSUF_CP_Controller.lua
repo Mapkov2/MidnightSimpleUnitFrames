@@ -40,6 +40,7 @@ local math_min = math.min
 local wipe = wipe
 local CreateFrame = CreateFrame
 local UnitPower, UnitPowerMax = UnitPower, UnitPowerMax
+local NativeUnitPowerMax = UnitPowerMax
 local UnitPowerDisplayMod = UnitPowerDisplayMod
 local UnitHasVehicleUI = UnitHasVehicleUI
 local InCombatLockdown = InCombatLockdown
@@ -1123,7 +1124,7 @@ end
 --- The second result is the native maximum, false if unavailable, nil if unsampled.
 function MSUF.ClassPowerConfig.CreateMaxResolver(UnitPowerMax, C_Spell, ClassicSpellMaxApplications)
 -- Only the provider that owns this reader can declare a single converted power.
-local nativeReader = UnitPowerMax == _G.UnitPowerMax
+local nativeReader = UnitPowerMax == NativeUnitPowerMax
 local convertedPower = ClientCPProvider and UnitPowerMax == ClientCPProvider.UnitPowerMax
     and ClientCPProvider.ConvertedMaxPowerType
 return function(powerType, renderMode, fallbackMax)

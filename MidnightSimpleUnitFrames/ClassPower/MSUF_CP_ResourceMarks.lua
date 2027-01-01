@@ -456,7 +456,7 @@ local function RepositionClassMarks()
         end
     end
 end
-local Refresh
+local Refresh, ActivateMarks
 local function RefreshClassMaximum(rawMax, token, classOnly, laidOut)
     if resizeQueued or pending then return end
     if classOnly and not laidOut then
@@ -486,21 +486,22 @@ local function RefreshClassMaximum(rawMax, token, classOnly, laidOut)
     end
     Refresh(nil, nil, nil, rawMax)
 end
-Refresh = function(minMana, minPlayer, sampleManaMax, classMax, spellSamples)
-    if DeferInCombat() then return end
+local function SampleWaitingSpells(spellSamples, classMax)
     -- Waiting rules hold no prices between events. An affordable sample belongs
     -- to this rebuild only, which detaches the table in Disable below.
-    if spellSamples then
-        local ready = false
-        for rule in pairs(spellSamples) do
-            local cost = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, E.CP.powerType)
-            if cost and cost <= classMax then
-                spellSamples[rule] = cost
-                ready = true
-            end
+    local ready = false
+    for rule in pairs(spellSamples) do
+        local cost = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, E.CP.powerType)
+        if cost and cost <= classMax then
+            spellSamples[rule] = cost
+            ready = true
         end
-        if not ready then return end
     end
+    return ready
+end
+Refresh = function(minMana, minPlayer, sampleManaMax, classMax, spellSamples)
+    if DeferInCombat() then return end
+    if spellSamples and not SampleWaitingSpells(spellSamples, classMax) then return end
     -- A waiting mark alone does not invalidate any drawn view below its threshold.
     -- Without a token either pool can recover. Reuse both reads even if only one is accessible.
     local manaMax, manaReady, playerMax, playerPower
@@ -639,6 +640,14 @@ Refresh = function(minMana, minPlayer, sampleManaMax, classMax, spellSamples)
         end
     end
     if classActive then nextClassMark, waitingClassSpells = nil, nil end
+    ActivateMarks(powerUnits, maxUnits, targetChanges, spellCosts)
+end
+local function BindMarkUnits(event, units)
+    if units.player and units.vehicle then events:RegisterUnitEvent(event, "player", "vehicle")
+    elseif units.vehicle then events:RegisterUnitEvent(event, "vehicle")
+    elseif units.player then events:RegisterUnitEvent(event, "player") end
+end
+ActivateMarks = function(powerUnits, maxUnits, targetChanges, spellCosts)
     for _, view in ipairs(active) do
         if view == staggerView then
             view.curve = nil
@@ -657,13 +666,8 @@ Refresh = function(minMana, minPlayer, sampleManaMax, classMax, spellSamples)
         if E.SupportsEvent and E.SupportsEvent("TRAIT_CONFIG_UPDATED") then events:RegisterEvent("TRAIT_CONFIG_UPDATED") end
     end
     if #active > 0 or maxUnits.player or maxUnits.vehicle then
-        local function Bind(event, units)
-            if units.player and units.vehicle then events:RegisterUnitEvent(event, "player", "vehicle")
-            elseif units.vehicle then events:RegisterUnitEvent(event, "vehicle")
-            elseif units.player then events:RegisterUnitEvent(event, "player") end
-        end
-        Bind("UNIT_MAXPOWER", maxUnits)
-        for event, units in pairs(powerUnits) do Bind(event, units) end
+        BindMarkUnits("UNIT_MAXPOWER", maxUnits)
+        for event, units in pairs(powerUnits) do BindMarkUnits(event, units) end
         if targetChanges then
             events:RegisterEvent("PLAYER_TARGET_CHANGED")
             if E.SupportsEvent and E.SupportsEvent("COMBO_TARGET_CHANGED") then events:RegisterEvent("COMBO_TARGET_CHANGED") end
