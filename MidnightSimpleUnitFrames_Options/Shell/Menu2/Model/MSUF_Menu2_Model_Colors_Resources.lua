@@ -156,8 +156,9 @@ local function SetClassPowerBgRGB(token, r, g, b)
     ApplyClassPowerColors()
 end
 local function ResetClassPowerRGB(token, bg)
-    local g = EnsureClassPowerOverrides()
-    if bg then g.classPowerBgColorOverrides[token] = nil else g.classPowerColorOverrides[token] = nil end
+    local key = bg and "classPowerBgColorOverrides" or "classPowerColorOverrides"
+    local shipped = MSUF.Defaults.Get("general", key)
+    EnsureClassPowerOverrides()[key][token] = shipped and shipped[token]
     ApplyClassPowerColors()
 end
 local function ClassPowerSlotToken(resourceToken, slot)

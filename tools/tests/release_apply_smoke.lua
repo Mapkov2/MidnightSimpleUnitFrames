@@ -495,6 +495,42 @@ if arg[3] == "factory-reset" then
         RoundTrip(function() Reset("pet") end, function(why) Is(true, 333, why) end,
             function(why) Is(false, factory.pet.width, why) end)
     end)
+    Case("factory-reset:class-resource-colors", function()
+        local fills, backgrounds = factory.general.classPowerColorOverrides, factory.general.classPowerBgColorOverrides
+        local function Is(fill, background, why)
+            local g = env.MSUF_DB.general
+            assert(ns.ProfileFields.Equal(g.classPowerColorOverrides.COMBO_POINTS, fill), why .. ": wrong combo point color")
+            assert(ns.ProfileFields.Equal(g.classPowerBgColorOverrides.COMBO_POINTS, background), why .. ": wrong combo point background")
+            assert(g.classPowerColorOverrides.RUNES[1] == .3, why .. " changed another resource")
+        end
+        local function Shipped(why) Is(fills.COMBO_POINTS, backgrounds.COMBO_POINTS, why) end
+        local function Reset()
+            Press("Class resource", "Reset…", "colors")
+            assert(M.colorsCPToken == "COMBO_POINTS", "the reset took another resource")
+        end
+        assert(fills.COMBO_POINTS and backgrounds.COMBO_POINTS, "the factory ships no combo point colors")
+        M.ColorsPage.SetClassPowerRGB("RUNES", .3, .4, .5)
+        Shipped("new profile")
+        Reset()
+        Shipped("reset of a new profile")
+        M.ColorsPage.SetClassPowerRGB("COMBO_POINTS", 0, 0, 1)
+        M.ColorsPage.SetClassPowerBgRGB("COMBO_POINTS", 1, 0, 0)
+        Settle()
+        RoundTrip(Reset, function(why) Is({ 0, 0, 1 }, { 1, 0, 0 }, why) end, Shipped)
+        -- A resource without a shipped color follows the client again.
+        assert(not fills.CHI and not backgrounds.CHI)
+        M.ColorsPage.SetClassPowerRGB("CHI", .1, .2, .3)
+        M.ColorsPage.SetClassPowerBgRGB("CHI", .1, .2, .3)
+        M.colorsCPToken = "CHI"
+        local rows = M.ColorsPage.ClassPowerRows()
+        rows.resetColor.action()
+        rows.resetBackground.action()
+        M.colorsCPToken = "COMBO_POINTS"
+        Settle()
+        local g = env.MSUF_DB.general
+        assert(g.classPowerColorOverrides.CHI == nil and g.classPowerBgColorOverrides.CHI == nil, "the reset stored a color nobody ships")
+        Shipped("reset of another resource")
+    end)
     assert(#h.violations == 0, "protected reset write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     return
