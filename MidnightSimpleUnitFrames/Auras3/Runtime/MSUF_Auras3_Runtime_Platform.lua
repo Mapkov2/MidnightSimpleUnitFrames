@@ -181,10 +181,15 @@ local function IsSingleIconSlot(lane)
         or (not lane.initialAnchor and lane.visual == "icon")
 end
 
+local function UsesOverlayGrid(lane)
+    return lane.showDurationBar and not lane.auraBarFill and lane.cols and lane.rows and not IsSingleIconSlot(lane)
+end
+
 -- The preview magnifies the real icon and pad after runtime quantization. A fixed
 -- AuraSlot attaches its button directly at the configured point, without flow padding.
 local function LaneMetrics(lane, pixel, zoom)
     local runtimePixel = pixel * (zoom or 1)
+    if UsesOverlayGrid(lane) then return A3.Runtime.ButtonVisuals.OverlayGrid(lane, pixel, zoom) end
     local single = IsSingleIconSlot(lane)
     local width = DisplaySize(lane.buttonWidth or (single and lane.width) or lane.size or 1, runtimePixel, pixel, 1)
     local height = DisplaySize(lane.buttonHeight or (single and lane.height) or lane.size or 1, runtimePixel, pixel, 1)
@@ -299,7 +304,14 @@ function A3.ResolveOutlineLaneOffset(frame, lane, x, y, zoom)
 end
 
 local SetRoundLayout = Require("MSUF_SetRoundLayoutToNearestPixel", FILE)
-local function PlaceLaneHost(host, frame, lane, forcePlacement)
+local function SizeLaneHost(host, width, height, force)
+    if force or host._msufA3PlacedWidth ~= width or host._msufA3PlacedHeight ~= height then
+        host:SetSize(width, height)
+        host._msufA3PlacedWidth, host._msufA3PlacedHeight = width, height
+    end
+end
+
+local function PlaceLaneHost(host, frame, lane, forcePlacement, flowW, flowH)
     if forcePlacement then
         host._msufA3PlacedParent, host._msufA3PlacedWidth = nil, nil
     end
@@ -309,11 +321,11 @@ local function PlaceLaneHost(host, frame, lane, forcePlacement)
         and host._msufA3PlacedParent == frame and host._msufA3PlacedBounds == bounds
         and host._msufA3PlacedRevision == (bounds and bounds.revision) then return end
     local x, y, solved = A3.ResolveOutlineLaneOffset(frame, lane, lane.x or 0, lane.y or 0)
-    local width, height = lane.width or lane.size or 1, lane.height or lane.size or 1
+    local width, height = flowW or lane.width or lane.size or 1, flowH or lane.height or lane.size or 1
     if IsSingleIconSlot(lane) and OutlineIconLane(lane) then
         width, height = lane.buttonWidth or lane.width or lane.size, lane.buttonHeight or lane.height or lane.size
     end
-    if solved then
+    if not flowW and (solved or (bounds and bounds.pixelSize and UsesOverlayGrid(lane))) then
         local _, _, _, _, w, h = LaneMetrics(lane, frame.MSUFNormalOutlineBounds.pixelSize)
         width, height = w, h
     end
@@ -333,10 +345,7 @@ local function PlaceLaneHost(host, frame, lane, forcePlacement)
         host._msufA3PlacedParent, host._msufA3PlacedAnchor = frame, lane.anchor
         host._msufA3PlacedX, host._msufA3PlacedY = x, y
     end
-    if host._msufA3PlacedWidth ~= width or host._msufA3PlacedHeight ~= height then
-        host:SetSize(width, height)
-        host._msufA3PlacedWidth, host._msufA3PlacedHeight = width, height
-    end
+    SizeLaneHost(host, width, height)
     if not UsesOutlineAnchor(lane) or not frame.MSUFSpec then
         local registry, key = host._msufA3OutlineRegistry, host._msufA3OutlineKey
         if registry and registry[key] == host then registry[key] = nil end
@@ -363,12 +372,12 @@ local function QueueOutlineRestore(frame, rebuild)
     end
 end
 
-local function BindLaneHost(host, frame, lane, key, forcePlacement)
+local function BindLaneHost(host, frame, lane, key, forcePlacement, flowW, flowH)
     key = key or lane.rootKey or lane.kind
     if not host._msufA3OutlineLane and not (key and frame.MSUFSpec and UsesOutlineAnchor(lane)) then
         host:ClearAllPoints()
         host:SetPoint(lane.anchor, frame, lane.anchor, lane.x, lane.y)
-        host:SetSize(lane.width, lane.height)
+        SizeLaneHost(host, flowW or lane.width, flowH or lane.height, forcePlacement or not flowW)
         return
     end
     local previous = host._msufA3OutlineRegistry
@@ -394,7 +403,7 @@ local function BindLaneHost(host, frame, lane, key, forcePlacement)
         host._msufA3PlacedLayout = nil
         return
     end
-    PlaceLaneHost(host, frame, lane, forcePlacement)
+    PlaceLaneHost(host, frame, lane, forcePlacement, flowW, flowH)
 end
 
 -- Allocate at owner creation/configuration. Native initializeFrame captures this
@@ -473,6 +482,8 @@ return {
     AURA_CONTAINER_ADDON = AURA_CONTAINER_ADDON,
     AURA_ICON_BASE_OFFSET = AURA_ICON_BASE_OFFSET,
     BindLaneHost = BindLaneHost,
+    SizeLaneHost = SizeLaneHost,
+    UsesOverlayGrid = UsesOverlayGrid,
     OutlineIconLane = OutlineIconLane,
     ApplyAuraTooltipStyle = ApplyAuraTooltipStyle,
     AurasAreSecret = AurasAreSecret,

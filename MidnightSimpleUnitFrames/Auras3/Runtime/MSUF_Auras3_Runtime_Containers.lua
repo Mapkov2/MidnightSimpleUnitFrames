@@ -942,9 +942,22 @@ local function RefreshPixelFlowGroup(container, lane, state)
     end
 end
 
+local function FlowPixelsBlocked()
+    return IsCombatLocked() or AuraRuntimeCombatBlocked()
+end
+
 function Containers.FlowPixelRefreshDue(container, state)
     return state._msufA3FlowPixelRevision ~= A3._pixelLayoutRevision
-        and not InCombat() and not AuraRuntimeCombatBlocked() and GridPixel(container) ~= nil
+        and not FlowPixelsBlocked() and GridPixel(container) ~= nil
+end
+
+function Containers.CatchUpPendingFlow(container)
+    if FlowPixelsBlocked() then
+        -- Registration clears its own pending flag. Keep the missed sweep on the regen driver.
+        if not A3._pixelLayoutPending then A3.RefreshPixelLayout() end
+    elseif GridPixel(container) then
+        Containers.RefreshFlowOwner(container, container._msufA3NativeLaneConfig)
+    end
 end
 
 function Containers.RefreshFlowOwner(container, config)
@@ -964,8 +977,9 @@ function Containers.RefreshFlowOwner(container, config)
     end
 end
 
-function Containers.RefreshFlowPixels()
-    if InCombat() or AuraRuntimeCombatBlocked() then return end
+function Containers.RefreshFlowPixels(advanceRevision)
+    if FlowPixelsBlocked() then return false end
+    if advanceRevision then A3._pixelLayoutRevision = (A3._pixelLayoutRevision or 0) + 1 end
     for container in pairs(pixelFlowOwners) do
         local config = container._msufA3NativeLaneConfig
         local pixel = config and container._msufA3NativeRegistered == true and GridPixel(container)
@@ -979,6 +993,7 @@ function Containers.RefreshFlowPixels()
             end
         end
     end
+    return true
 end
 
 local function AbortGroupSlotsBuild(container, parentFrame)

@@ -13,7 +13,7 @@ A3.EditModeModules.Preview = function(config, layout, drag, IsBossScope, ForEach
 local PaintSwipe, AuraState, PlaceText = AuraPainter.Swipe, AuraPainter.AuraState, AuraPainter.PlaceText
 local DispelBorder, LayoutDurationBar = AuraPainter.DispelBorder, AuraPainter.LayoutDurationBar
 local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
-local math_floor, math_min, math_max, math_ceil = math.floor, math.min, math.max, math.ceil
+local math_min, math_max, math_ceil = math.min, math.max, math.ceil
 local CreateFrame, UIParent = CreateFrame, UIParent
 local EM = A3.EditMode
 local function IsArenaScope(unit)
@@ -188,9 +188,6 @@ end
 local function ApplyPreviewDurationBarProgress(icon, cfg, auraState)
     local bar = icon.DurationBar
     if not bar then return end
-    local size = math_max(1, (icon.GetWidth and icon:GetWidth()) or 1)
-    local height = Clamp(cfg.durationBarHeight, 2, 1, math_max(1, size))
-    local inset = math_max(1, math_floor(size / 32 + 0.5))
     local frac
     if cfg.durationBarDirection == "ELAPSED" then
         frac = auraState and auraState.elapsedFrac or 1
@@ -198,7 +195,8 @@ local function ApplyPreviewDurationBarProgress(icon, cfg, auraState)
         frac = auraState and auraState.remainingFrac or 1
     end
     frac = math_max(0.02, math_min(1, tonumber(frac) or 1))
-    LayoutDurationBar(bar, icon, cfg.durationBarPosition, height, inset, size, auraState and frac or nil)
+    LayoutDurationBar(bar, icon, cfg.durationBarPosition, bar._msufDurationHeight, bar._msufDurationX,
+        bar._msufDurationWidth, auraState and frac or nil, bar._msufDurationY)
 end
 
 local function ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg, elapsed)
@@ -705,6 +703,9 @@ local function LayoutPreviewIcons(group, unit, kind, spec, cfg, metrics, textCfg
             PaintEditAuraBar(icon, lane.auraBar, kind, cfg.texture or spec.texture, i)
         else
             AuraPainter.HideAuraBarSample(icon)
+            if textCfg.showDurationBar == true then
+                AuraPainter.PrepareDurationBar(icon.DurationBar, lane.iconW, iconH, textCfg.durationBarHeight)
+            end
             if icon.Icon then
                 local entry = entries and entries[i]
                 icon.Icon:SetTexture((entry and entry.icon) or cfg.texture or spec.texture)

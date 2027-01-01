@@ -194,6 +194,11 @@ RegisterNativeContainer = function(container, forceRefresh)
         return true
     end
 
+    -- Hidden and parked flows both miss pixel sweeps. Retirement clears the pending flag.
+    if container._msufA3FlowPixel and container._msufA3FlowPixelRevision ~= A3._pixelLayoutRevision then
+        Containers.CatchUpPendingFlow(container)
+    end
+
     -- Enable the container so Blizzard registers it for UNIT_AURA on this unit
     -- (ShouldRegisterForEvents = IsVisible() and IsEnabled()). Without this the
     -- container never self-updates: a hidden->shown transition reparses via

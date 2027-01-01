@@ -666,14 +666,13 @@ function A3.QueueProfileRefresh(scope)
 end
 
 function A3.RefreshPixelLayout()
-    if InCombat() or AuraRuntimeCombatBlocked() then
+    -- The sweep owns the combat guards. Only acknowledge a completed revision.
+    if not Runtime.Containers.RefreshFlowPixels(true) then
         A3._pixelLayoutPending = true
         Facade.EnsureDeferredAuraRuntimeDriver():RegisterEvent("PLAYER_REGEN_ENABLED")
         return false
     end
     A3._pixelLayoutPending = nil
-    A3._pixelLayoutRevision = (A3._pixelLayoutRevision or 0) + 1
-    Runtime.Containers.RefreshFlowPixels()
     return true
 end
 

@@ -148,7 +148,7 @@ end
 
 --- Swipe, timer, stack and duration bar of an icon-type lane aura or indicator;
 --- both read the same field names. Returns the icon's swipe region, if any.
-local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, textAlpha, font, stackText)
+local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, textAlpha, font, stackText, width, cellHeight)
   if cfg.showCooldownSwipe == true and not barOnly then
     AuraPainter.TopSwipe(EnsurePreviewTexture(visual, "_swipe", "OVERLAY", 1), visual, size, 0.42)
   end
@@ -169,8 +169,11 @@ local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, te
   end
   if cfg.showDurationBar == true then
     local height = tonumber(cfg.durationBarHeight) or 2
-    if not (height < size) then height = size elseif height < 1 then height = 1 end
-    AuraPainter.GroupDurationBar(EnsurePreviewTexture(visual, "_durationBar", "OVERLAY", 2), visual, cfg.durationBarPosition, height)
+    if not width then
+      if not (height < size) then height = size elseif height < 1 then height = 1 end
+    end
+    AuraPainter.GroupDurationBar(EnsurePreviewTexture(visual, "_durationBar", "OVERLAY", 2), visual,
+      cfg.durationBarPosition, height, width, cellHeight)
   end
   return visual._swipe
 end

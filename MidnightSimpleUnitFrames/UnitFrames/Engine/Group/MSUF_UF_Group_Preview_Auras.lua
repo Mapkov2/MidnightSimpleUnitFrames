@@ -132,11 +132,13 @@ end
 local function PlaceFrameAuraPreview(visual, lane, host, anchor, x, y, alpha)
   local size = max(1, tonumber(lane.size) or 18)
   visual:ClearAllPoints()
-  visual:SetSize(host._msufPreviewAuraWidth or lane.buttonWidth or size, host._msufPreviewAuraHeight or lane.buttonHeight or size)
+  local width, height = host._msufPreviewAuraWidth or lane.buttonWidth or size, host._msufPreviewAuraHeight or lane.buttonHeight or size
+  visual:SetSize(width, height)
   visual:SetPoint(anchor, host, anchor, x, y)
   visual._sceneAuraLayoutHost = host
   if visual.SetFrameLevel and host.GetFrameLevel then visual:SetFrameLevel((host:GetFrameLevel() or 0) + 1) end
   if visual.SetAlpha then visual:SetAlpha(alpha) end
+  return width, height
 end
 
 local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot, sampleIndex, host, reminderPlaced, scene, sample, animateReflow)
@@ -158,7 +160,7 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
   end
   x, y = x + px, y + py
 
-  PlaceFrameAuraPreview(visual, lane, host, initialAnchor, x, y, 1)
+  local cellWidth, cellHeight = PlaceFrameAuraPreview(visual, lane, host, initialAnchor, x, y, 1)
   if lane.auraBarFill then return PaintFrameAuraBar(visual, lane, descriptor, slot + 1, scene) end
   if animateReflow then
     local compactX, compactY = FrameAuraPreviewOffset(lane, max(0, slot - 1), host)
@@ -216,7 +218,7 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
   local still = AuraPainter.AuraState(visual, stateKind, compact and 2 or slot + 1, lane, 0, duration)
   local stillTimer, stillStacks = still.text, still.stacks
   swipe = PaintIconLayers(visual, lane, size, barOnly, PreviewLayerOn("auraText", scene),
-    stillTimer, textAlphas and textAlphas[descriptor.key], sample and sample.font, stillStacks)
+    stillTimer, textAlphas and textAlphas[descriptor.key], sample and sample.font, stillStacks, cellWidth, cellHeight)
 
   if type(A3.ApplyAuraIconShape) == "function" then
     A3.ApplyAuraIconShape(visual, lane.iconShape, nil, texture, swipe)
@@ -667,8 +669,8 @@ function GF.AnimateUnitFrameAuras(frame, elapsed)
           visual._scenePandemicStyled = Auras.ApplyPandemicVisual(visual, lane, inWindow) ~= nil
         end
       end
-      if visual._durationBar then
-        AuraPainter.DurationBar(visual._durationBar, visual, lane, visual:GetWidth(), visual:GetHeight(), state)
+      if visual._durationBar and lane.showDurationBar and not lane.auraBarFill then
+        AuraPainter.DurationBar(visual._durationBar, visual, lane, nil, nil, state)
       end
     end
   end

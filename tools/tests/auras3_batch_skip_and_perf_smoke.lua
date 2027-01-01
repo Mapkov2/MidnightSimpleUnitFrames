@@ -45,6 +45,9 @@ local function NewEnvironment(opts)
     local function NewRegion(kind, parent)
         local r = { _kind = kind, _parent = parent, _shown = true, _alpha = 1, _level = 1 }
         function r:GetParent() return self._parent end
+        function r:GetEffectiveScale() return self.scale or 1 end
+        function r:SetScale(scale) self.scale = scale end
+        function r:GetOnUpdateMode() return 1 end
         function r:SetParent(p) self._parent = p end
         function r:Show() self._shown = true end
         function r:Hide() self._shown = false end
@@ -59,14 +62,19 @@ local function NewEnvironment(opts)
         function r:GetFrameLevel() return self._level end
         function r:SetFrameStrata(s) self._strata = s end
         function r:GetFrameStrata() return self._strata or "MEDIUM" end
-        function r:ClearAllPoints() self._allPoints = nil end
+        function r:ClearAllPoints() self._allPoints, self.points = nil, nil end
         function r:SetAllPoints(target) self._allPoints = target or self._parent end
-        function r:SetPoint() end
-        function r:SetSize() end
-        function r:SetWidth() end
-        function r:SetHeight() end
+        function r:SetPoint(point, target, relative, x, y)
+            self.points = self.points or {}
+            self.points[point] = { target, relative, x, y }
+        end
+        function r:SetSize(w, h) self.w, self.h = w, h end
+        function r:SetWidth(w) self.w = w end
+        function r:SetHeight(h) self.h = h end
         function r:EnableMouse() end
-        function r:SetScript() end
+        function r:SetScript(name, callback) self[name] = callback end
+        function r:RegisterEvent(name) self[name] = true end
+        function r:UnregisterEvent(name) self[name] = nil end
         function r:SetTexture() end
         function r:SetTexCoord() end
         function r:SetDrawLayer() end
@@ -217,6 +225,7 @@ local function NewEnvironment(opts)
     local function NewAuraButton(parent)
         stats.buttonsCreated = stats.buttonsCreated + 1
         local b = NewRegion("Button", parent)
+        function b:SetSample(sample) self.sample = sample end
         b._sealed = false
         b._suspended = false
         b._mouseClickEnabled = true
@@ -345,8 +354,10 @@ local function NewEnvironment(opts)
             DispelVisualSignature = function() return "-" end,
         },
         Require = function(name)
-            if name == "MSUF_PixelLayoutRegion" then return function(r) return r end end
-            if name == "MSUF_GetPhysicalPixelSize" then return function() return 1 end end
+            if name == "MSUF_PixelLayoutRegion" then
+                return function(r) r._msufPixelLayoutEnabled = opts.pixel ~= nil return r end
+            end
+            if name == "MSUF_GetPhysicalPixelSize" then return function() return opts.pixel or 1 end end
             if name == "MSUF_SetRoundLayoutToNearestPixel" then return function() end end
             if name == "MSUF_RunNextFrame" then return function() end end
             if name == "MSUF_NormalizeFrameStrata" then return function(s) return s or "MEDIUM" end end
@@ -386,6 +397,7 @@ local function NewEnvironment(opts)
             UpdateSlots = function() return true end,
             HideRootMissing = function() end,
             ReleaseContainerEffects = function() end,
+            RelistContainerEffects = function() end,
             HideAll = function() return false end,
             IsRoot = function() return false end,
             Install = function() end,
@@ -463,7 +475,7 @@ local function NewEnvironment(opts)
             ManagedLaneFrameLevel = function() return 10 end,
             ResolveLaneParentFrame = function(p) return p end,
         },
-        GroupConfig = { FrameAuraConfig = function() return nil end },
+        GroupConfig = { FrameAuraConfig = function() return opts.cfg end },
         DurationText = {
             ApplyFont = function() end,
             BuildAuraDurationStyle = function() return nil end,
@@ -493,8 +505,15 @@ local function NewEnvironment(opts)
     deps.NativeApply = ns.Auras3RuntimeFactories.NativeApply("MidnightSimpleUnitFrames", ns, A3, UF, ExportPublic, deps)
     deps.Containers.Bind({ RegisterNativeContainer = deps.NativeApply.RegisterNativeContainer })
 
+    if opts.pixel then
+        LoadRuntime("Facade", ns)
+        A3.Runtime.Facade, A3.Runtime.EffectPreview, deps.UnitConfig = {}, {}, {}
+        UF.RegisterElement = function() end
+        deps.Facade = ns.Auras3RuntimeFactories.Facade("MidnightSimpleUnitFrames", ns, A3, UF, ExportPublic, deps)
+    end
     return {
         deps = deps,
+        auras = A3,
         stats = stats,
         NewRegion = NewRegion,
         NewAuraButton = NewAuraButton,
@@ -538,6 +557,344 @@ local function MakeLane(overrides)
     }
     for k, v in pairs(overrides or {}) do lane[k] = v end
     return lane
+end
+
+-- Duration overlays must fit the actual cell, including the edge inset.
+do
+    local env = NewEnvironment({ is122 = true })
+    local fixture = assert(loadfile(root .. "/tools/tests/aura_mock_painter_fixture.lua"))()
+    local ns = { PreviewAnimation = {}, Client = { IsRetail = true }, Util = {} }
+    local painter = fixture.Install(root, ns)
+    ns.MSUF_Auras3.GetDurationBarColor = env.auras.GetDurationBarColor
+    env.auras.MockAuraPainter = painter
+    local parent = env.NewRegion("Frame")
+    local lane = MakeLane({ size = 24, buttonWidth = 24, buttonHeight = 6, max = 2, perRow = 1,
+        showDurationBar = true, durationBarHeight = 16, durationBarDisplay = "OVERLAY", durationBarPosition = "TOP" })
+    local container = assert(env.deps.NativeApply.ApplyLane(env.NewRegion("Frame", parent), lane, parent))
+    local group = container._groups[container._msufA3ManagedGroupKey]
+    local button = group:Acquire()
+    local mock = env.NewRegion("Texture", button)
+    local function Check(bar, height, expected, inset)
+        local top = lane.durationBarPosition == "TOP"
+        local edge = bar.points[top and "TOPLEFT" or "BOTTOMLEFT"]
+        local far = bar.points[top and "BOTTOMRIGHT" or "TOPRIGHT"]
+        local extent = far and height - math.abs(far[4]) - inset or bar.h
+        assert(edge[1] == button and edge[2] == (top and "TOPLEFT" or "BOTTOMLEFT"))
+        assert(edge[3] == 1 and edge[4] == (top and -inset or inset))
+        if far then
+            assert(far[1] == button and far[2] == (top and "BOTTOMRIGHT" or "TOPRIGHT") and far[3] == -1)
+        end
+        assert(extent == expected and inset + extent <= height,
+            ("duration bar %s extends to %g in a %g-high cell"):format(lane.durationBarPosition, inset + extent, height))
+    end
+    assert(group.layout.elementHeight == 6 and group.layout.lineSpacing == 2)
+    Check(button._bar, 6, 5, 1)
+    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+        lane.durationBarPosition = edge
+        for _, row in ipairs({ { 6, 5, 1 }, { 1, 1, 0 }, { 1.5, 1, 0.5 }, { 24, 16, 1 } }) do
+            lane.buttonHeight = row[1]
+            env.deps.ButtonVisuals.PrepareAuraButton(button, lane, 1)
+            Check(button._bar, unpack(row))
+            painter.GroupDurationBar(mock, button, edge, lane.durationBarHeight, button.w, button.h)
+            Check(mock, unpack(row))
+            painter.DurationBar(mock, button, lane, nil, nil, { remainingFrac = 0.7 })
+            Check(mock, unpack(row))
+            assert(lane.durationBarHeight == 16)
+        end
+    end
+    painter.DurationBar(mock, button, lane, 1.5, 1, { remainingFrac = 1 })
+    assert(mock.points.BOTTOMLEFT[3] == 0.25 and mock.w == 1 and mock.h == 1)
+    lane.showDurationBar = false
+    env.deps.ButtonVisuals.PrepareAuraButton(button, lane, 1)
+    assert(not button._bar)
+end
+
+-- Exercise physical pixel changes on the real flow owner and the workbench refit path.
+do
+    local opts = { pixel = 0.82, secret = true }
+    local env = NewEnvironment(opts)
+    local ns = { PreviewAnimation = {}, Client = { IsRetail = true }, Util = {} }
+    local painter = assert(loadfile(root .. "/tools/tests/aura_mock_painter_fixture.lua"))().Install(root, ns)
+    ns.MSUF_Auras3.GetDurationBarColor = env.auras.GetDurationBarColor
+    env.auras.MockAuraPainter = painter
+    local native, visuals = env.deps.NativeApply, env.deps.ButtonVisuals
+    ns.MSUF_Auras3.Runtime = env.auras.Runtime
+    local function Check(button, edge, cell, height)
+        local bar = assert(button._bar)
+        local near = bar.points[edge .. "LEFT"]
+        local far = bar.points[edge == "TOP" and "BOTTOMRIGHT" or "TOPRIGHT"]
+        local inset = math.abs(near[4])
+        local span = far and button.h - inset - math.abs(far[4]) or bar.h
+        assert(near[1] == button and near[4] == (edge == "TOP" and -1 or 1))
+        assert(math.abs(span - height) < 1e-6 and inset + span <= cell + 1e-6,
+            ("%s duration overlay ends at %g in a %g cell, expected height %g"):format(edge, inset + span, cell, height))
+    end
+    local flows = {}
+    local function AddFlow(kind, edge, request)
+        local parent = env.NewRegion("Frame")
+        local owner = env.NewRegion("Frame", parent)
+        local lane = MakeLane({ size = 24, buttonWidth = 24, buttonHeight = 6, max = 2, perRow = 1,
+            cols = 1, rows = 2, stepX = 24, stepY = 6, width = 24, height = 12, spacing = 0,
+            showDurationBar = true, durationBarHeight = request, durationBarDisplay = "OVERLAY", durationBarPosition = edge })
+        local first, key
+        if kind == "plain" or kind == "priority" then
+            if kind == "priority" then
+                lane.kind, lane.rootKey = "custom1", "CustomAuras1"
+                lane.customPriority, lane.customPrioritySpellIDs = true, { 17, 139, 194384, 33206, 47788 }
+            end
+            key = lane.rootKey
+            first = assert(native.ApplyLane(owner, lane, parent))
+        else
+            key = "GroupSlots"
+            parent._group, owner._msufA3NativeRoot = true, true
+            local config = { kind = "groupAuraOwner", rootKey = key, unit = "raid1", flowLane = lane,
+                _msufA3StructuralSignature = "gs:overlay" }
+            if kind == "trailing" then
+                config.flowLane = MakeLane({ max = 2 })
+                config.trailingFlowLane = lane
+                lane.kind, lane.rootKey, lane.nativeFilter = "debuff", "Debuffs", "HARMFUL"
+            elseif kind == "adopted" then
+                parent.AuraContainer = CreateFrame("AuraContainer", nil, parent)
+                parent.AuraContainer._msufPixelLayoutEnabled = true
+            end
+            first = assert(native.ApplyGroupSlots(owner, config, parent))
+            if kind == "adopted" then assert(first == parent.AuraContainer) end
+        end
+        local groupKey = kind == "priority" and first._msufA3PriorityGroupKeys[1]
+            or kind == "trailing" and "msuf_debuff" or first._msufA3ManagedGroupKey
+        local group = assert(first._groups[groupKey])
+        local button = group:Acquire()
+        group:Release(button)
+        flows[#flows + 1] = function(pixel)
+            assert(owner[key] == first and first:IsEnabled() and not owner._msufA3ParkedLanes, kind)
+            local w, h = group.layout.elementWidth, group.layout.elementHeight
+            local nearestW, nearestH = math.floor(24 / pixel + 0.5) * pixel, math.floor(6 / pixel + 0.5) * pixel
+            local fill = math.min(request, 5)
+            local expectedW = nearestW < 23 and nearestW + pixel or nearestW
+            local expectedH = nearestH < math.max(5, 1 + fill) and nearestH + pixel or nearestH
+            assert(group.layout.lineSpacing == 0 and math.abs(w - expectedW) < 1e-6 and math.abs(h - expectedH) < 1e-6, kind)
+            if kind ~= "trailing" then
+                local limit = kind == "priority" and 2 * h or w
+                assert(math.abs(first._lineSize - limit - pixel * 0.125) < 1e-6, kind .. " wrap capacity")
+            end
+            local a = group:Acquire()
+            assert(a == button and a.w == 24 and a.h == 6 and lane.durationBarHeight == request)
+            Check(a, edge, h, fill)
+            if kind ~= "priority" then
+                local b = group:Acquire()
+                Check(b, edge, h, fill)
+                group:Release(b)
+            end
+            group:Release(a)
+        end
+    end
+    opts.pixel = 1
+    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+        for _, kind in ipairs({ "plain", "group", "trailing", "priority", "adopted" }) do
+            AddFlow(kind, edge, 4.9)
+        end
+        AddFlow("plain", edge, 16)
+        AddFlow("plain", edge, 2)
+    end
+    local created = env.stats.buttonsCreated
+    local function CheckFlows(pixel)
+        opts.pixel = pixel
+        assert(env.auras.RefreshPixelLayout())
+        assert(env.stats.buttonsCreated == created, "pixel refresh allocated permanent aura buttons")
+        for i = 1, #flows do flows[i](pixel) end
+    end
+    local function Regen()
+        local driver = assert(env.auras._deferredAuraRuntimeFrame)
+        assert(env.auras._pixelLayoutPending and driver.PLAYER_REGEN_ENABLED)
+        driver:OnEvent("PLAYER_REGEN_ENABLED")
+        assert(not env.auras._pixelLayoutPending and not driver.PLAYER_REGEN_ENABLED)
+    end
+    CheckFlows(1)
+    env.SetUtilCombat(true)
+    opts.pixel = 0.82
+    local revision = env.auras._pixelLayoutRevision
+    assert(not env.auras.RefreshPixelLayout(), "combat event dropped the pixel retry")
+    assert(env.auras._pixelLayoutRevision == revision)
+    for i = 1, #flows do flows[i](1) end
+    env.SetUtilCombat(false)
+    Regen()
+    for i = 1, #flows do flows[i](0.82) end
+    env.SetCombat(true)
+    opts.pixel = 1
+    assert(not env.auras.RefreshPixelLayout())
+    for i = 1, #flows do flows[i](0.82) end
+    env.SetCombat(false)
+    Regen()
+    for i = 1, #flows do flows[i](1) end
+    for i = 800, 820 do CheckFlows(i / 1000) end
+    CheckFlows(5.75 / 7)
+    CheckFlows(5.75 / 8)
+    CheckFlows(2.54)
+    CheckFlows(1)
+    CheckFlows(0.82)
+    -- Hidden owners miss the registry sweep. Resolve the current pitch on first show.
+    local parent = env.NewRegion("Frame")
+    parent:Hide()
+    local owner = env.NewRegion("Frame", parent)
+    local hidden = MakeLane({ size = 24, buttonWidth = 24, buttonHeight = 6, max = 2,
+        perRow = 1, cols = 1, rows = 2, width = 24, height = 12, stepX = 24, stepY = 6,
+        spacing = 0, showDurationBar = true, durationBarHeight = 4.9, durationBarPosition = "TOP" })
+    owner._msufA3NativeRoot, owner._msufA3Applied = true, true
+    owner._msufA3Config = { lanes = { buff = hidden } }
+    local pending = assert(native.ApplyLane(owner, hidden, parent))
+    local visibleParent = env.NewRegion("Frame")
+    visibleParent:Hide()
+    local ordinary = env.NewRegion("Frame", visibleParent)
+    ordinary._msufA3NativeRoot, ordinary._msufA3Applied, ordinary._msufA3Config = true, true, owner._msufA3Config
+    local immediate = assert(native.ApplyLane(ordinary, hidden, visibleParent))
+    assert(pending._msufA3NativeRegistrationPending)
+    created = env.stats.buttonsCreated
+    CheckFlows(1)
+    local hiddenGroup = pending._groups[pending._msufA3ManagedGroupKey]
+    local oldLayout = hiddenGroup.layout
+    visibleParent:Show()
+    assert(native.RefreshAppliedNativeRoot(ordinary, false, true))
+    assert(immediate._groups[immediate._msufA3ManagedGroupKey].layout.elementHeight == 6)
+    env.SetCombat(true)
+    parent:Show()
+    assert(native.RefreshAppliedNativeRoot(owner, false, true))
+    assert(hiddenGroup.layout == oldLayout and math.abs(pending._msufA3LayoutHost.h - 13.12) < 1e-6,
+        "first show relaid out a flow during combat")
+    env.SetCombat(false)
+    Regen()
+    assert(owner.Buffs == pending and pending:IsEnabled() and env.stats.buttonsCreated == created)
+    assert(hiddenGroup.layout.elementHeight == 6 and pending._msufA3LayoutHost.h == 12, "hidden owner kept stale pitch")
+
+    -- A valid 40-icon lane must end at the same place in flow, host and previews.
+    local function Near(a, b) return math.abs(a - b) < 1e-6 end
+    local function CheckFootprint(cols, rows, edge, gap, request, dx, dy)
+        local frame = env.NewRegion("Frame")
+        local rootFrame = env.NewRegion("Frame", frame)
+        local anchor = (dy < 0 and "TOP" or "BOTTOM") .. (dx > 0 and "LEFT" or "RIGHT")
+        local lane = MakeLane({ size = 24, buttonWidth = 24, buttonHeight = 6, max = 40, perRow = cols,
+            cols = cols, rows = rows, stepX = 24 + gap, stepY = 6 + gap, spacing = gap, padding = gap,
+            width = cols * (24 + gap) + gap, height = rows * (6 + gap) + gap, anchor = anchor,
+            initialAnchor = anchor, xSign = dx, ySign = dy, showDurationBar = true,
+            durationBarHeight = request, durationBarDisplay = "OVERLAY", durationBarPosition = edge })
+        local current = assert(native.ApplyLane(rootFrame, lane, frame))
+        local host = current._msufA3LayoutHost
+        local group = current._groups[current._msufA3ManagedGroupKey]
+        local sample = env.NewAuraButton(host)
+        sample._msufPixelLayoutEnabled = true
+        local count = env.stats.buttonsCreated
+        for _, pixel in ipairs({ 0.82, 1.4, 2.54, 1, 0.82 }) do
+            opts.pixel = pixel
+            assert(env.auras.RefreshPixelLayout())
+            local l = group.layout
+            local w, h = l.elementWidth, l.elementHeight
+            local pad = math.floor(gap / pixel + 0.5) * pixel
+            local space = gap == 0 and 0 or math.max(pixel, pad)
+            local x, y = (cols - 1) * (w + space), (rows - 1) * (h + space)
+            assert(Near(l.elementSpacing, space) and Near(l.lineSpacing, space))
+            assert(Near(current._lineSize, x + w + pixel * 0.125))
+            assert(Near(host.w, x + w + 2 * pad) and Near(host.h, y + h + 2 * pad), "last cell disagrees with host")
+            assert(host.points[anchor][1] == frame and current.points[anchor][1] == host)
+            visuals.LayoutSample(sample, lane, 40)
+            local point = sample.points[anchor]
+            assert(Near(point[3], dx * x) and Near(point[4], dy * y), "last sample origin drifted")
+            for _, zoom in ipairs({ 1, 1.6 }) do
+                local display = pixel / zoom
+                local function Snap(value) return math.floor(value / display + 0.5) * display end
+                local preview = { MSUFNormalOutlineBounds = { pixelSize = display } }
+                local iw, ih, p, g, pw, ph = env.auras.OutlineLaneMetrics(preview, lane, zoom)
+                assert(Near(iw, Snap(w)) and Near(ih, Snap(h)) and Near(g, Snap(space)) and Near(p, Snap(pad)))
+                assert(Near(pw, (cols - 1) * (iw + g) + iw + 2 * p) and Near(ph, (rows - 1) * (ih + g) + ih + 2 * p))
+            end
+            assert(rootFrame.Buffs == current and env.stats.buttonsCreated == count and lane.durationBarHeight == request)
+        end
+    end
+    CheckFootprint(2, 20, "TOP", 0, 16, 1, -1)
+    CheckFootprint(2, 20, "BOTTOM", 1, 4.9, -1, 1)
+    CheckFootprint(20, 2, "TOP", 1, 16, -1, -1)
+    CheckFootprint(20, 2, "BOTTOM", 0, 4.9, 1, 1)
+
+    -- Retiring a visible lane clears its registration flags. A scale change while
+    -- parked must still reach that same owner when it comes back during combat.
+    local function CenterLane(show)
+        return MakeLane({ unit = "player", anchor = "CENTER", initialAnchor = "TOPLEFT", xSign = 1, ySign = -1,
+            size = 24, buttonWidth = 24, buttonHeight = 6, max = 40, perRow = 2, cols = 2, rows = 20,
+            stepX = 24, stepY = 6, width = 48, height = 120, spacing = 0, showDurationBar = show,
+            durationBarHeight = 4.9, durationBarDisplay = "OVERLAY", durationBarPosition = "TOP" })
+    end
+    local function CheckRevival(mode)
+        opts.pixel = 1
+        local frame = env.NewRegion("Frame")
+        frame.MSUFUnitKey = "player"
+        local cfg = { unit = "player", enabled = true, lanes = { buff = CenterLane(true) } }
+        opts.cfg = cfg
+        assert(env.auras.RenderUnitChangedFrame(frame))
+        local c = frame.Auras.Buffs
+        local group, host = c._groups[c._msufA3ManagedGroupKey], c._msufA3LayoutHost
+        local original, count = group.layout, env.stats.buttonsCreated
+        opts.cfg = nil
+        assert(not env.auras.RenderUnitChangedFrame(frame))
+        assert(not c:IsEnabled() and not c._msufA3NativeRegistrationPending)
+        if mode ~= "current" then
+            opts.pixel = 0.82
+            assert(env.auras.RefreshPixelLayout())
+        end
+        env.SetUtilCombat(mode == "event")
+        env.SetCombat(mode == "lockdown" or mode == "current")
+        opts.cfg = cfg
+        assert(env.auras.RenderUnitChangedFrame(frame))
+        assert(frame.Auras.Buffs == c and c:IsEnabled())
+        if mode ~= "ooc" then assert(group.layout == original and host.h == 120) end
+        env.SetUtilCombat(false)
+        env.SetCombat(false)
+        if mode == "event" or mode == "lockdown" then
+            assert(env.auras._pixelLayoutPending, "parked flow missed regen on " .. mode)
+            Regen()
+        else
+            assert(not env.auras._pixelLayoutPending)
+        end
+        local height = mode == "current" and 6 or 6.56
+        assert(Near(group.layout.elementHeight, height) and Near(host.h, 20 * height))
+        assert(c._msufA3FlowPixelRevision == env.auras._pixelLayoutRevision and env.stats.buttonsCreated == count)
+        opts.cfg = nil
+    end
+    for _, mode in ipairs({ "current", "ooc", "event", "lockdown" }) do CheckRevival(mode) end
+
+    -- World repair deliberately distrusts cached geometry even when the requested size is unchanged.
+    opts.pixel = 1
+    for _, show in ipairs({ false, true }) do
+        local frame = env.NewRegion("Frame")
+        local c = assert(native.ApplyLane(env.NewRegion("Frame", frame), CenterLane(show), frame))
+        local host = c._msufA3LayoutHost
+        assert(host.w == 48 and host.h == 120)
+        host:SetSize(5, 5)
+        assert(env.deps.Containers.SyncManagedAuraContainerGeometry(c, true))
+        assert(host.w == 48 and host.h == 120, "forced CENTER repair trusted stale host size")
+    end
+
+    -- The workbench keeps fractional icon height before fitting its canvas.
+    local work = painter.NewWorkbench(env.NewRegion("Frame"))
+    local sample = env.NewAuraButton(work.canvas)
+    sample._msufPixelLayoutEnabled = true
+    local lane = MakeLane({ size = 25, buttonWidth = 25, buttonHeight = 6.25, spacing = 0, stepX = 25, stepY = 6.25,
+        showDurationBar = true, durationBarHeight = 5, durationBarDisplay = "OVERLAY" })
+    work.buttons[1], work.count, work.lane = sample, 1, lane
+    work.offsetX, work.offsetY = 0, 0
+    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+        lane.durationBarPosition = edge
+        opts.pixel = 1.4
+        visuals.LayoutSample(sample, lane, 1)
+        visuals.PaintSample(sample, lane, 1, {})
+        Check(sample, edge, 5.6, 4.6)
+        local bar = sample._bar
+        opts.pixel = 1.25
+        work:Fit(1.12)
+        Check(sample, edge, 6.25, 5)
+        assert(sample.h == 6.25 and sample._bar.points[edge .. "RIGHT"])
+        opts.pixel = 1.4
+        work:Fit(1)
+        Check(sample, edge, 5.6, 4.6)
+        assert(sample._bar == bar and lane.buttonHeight == 6.25 and lane.durationBarHeight == 5)
+    end
 end
 
 -- 1. OOC LIFO skip, mouse passthrough, shrink-then-grow, live resize, batch #2 grow

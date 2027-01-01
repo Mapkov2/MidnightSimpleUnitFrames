@@ -246,26 +246,37 @@ function Painter.TopSwipe(swipe, icon, size, share)
     swipe:Show()
 end
 
---- Places a preview aura's duration bar inside icon: height px tall on the
---- configured edge (TOP, else bottom), inset px in. With a fill share it
---- covers that share of the inner width from the left edge, otherwise all of
---- it. The Edit Mode and the menu previews share it.
-local function LayoutDurationBar(bar, icon, position, height, inset, width, frac)
+-- Reserve the edge inset inside the cell, leaving a usable fill even on tiny icons.
+function Painter.DurationBarMetrics(width, height, requested)
+    local inset = max(1, floor(width / 32 + 0.5))
+    local x = min(inset, max(0, (width - 1) * 0.5))
+    local y = min(inset, max(0, height - 1))
+    return min(height - y, max(1, tonumber(requested) or 2)), x, y
+end
+
+-- Geometry changes on layout, while the fill share changes on each animation tick.
+function Painter.PrepareDurationBar(bar, width, height, requested)
+    bar._msufDurationWidth = width
+    bar._msufDurationHeight, bar._msufDurationX, bar._msufDurationY = Painter.DurationBarMetrics(width, height, requested)
+end
+
+local function LayoutDurationBar(bar, icon, position, height, inset, width, frac, edge)
+    edge = edge or inset
     bar:ClearAllPoints()
     bar:SetHeight(height)
     if frac then
-        bar:SetWidth(max(1, floor(max(1, width - inset * 2) * frac + 0.5)))
+        bar:SetWidth(min(width - inset * 2, max(1, floor((width - inset * 2) * frac + 0.5))))
         if position == "TOP" then
-            bar:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -inset)
+            bar:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -edge)
         else
-            bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", inset, inset)
+            bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", inset, edge)
         end
     elseif position == "TOP" then
-        bar:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -inset)
-        bar:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -inset, -inset)
+        bar:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -edge)
+        bar:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -inset, -edge)
     else
-        bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", inset, inset)
-        bar:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -inset, inset)
+        bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", inset, edge)
+        bar:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -inset, edge)
     end
     local r, g, b = A3.GetDurationBarColor()
     bar:SetVertexColor(r, g, b, 0.92)
@@ -274,16 +285,20 @@ end
 
 Painter.LayoutDurationBar = LayoutDurationBar
 
---- Core group icons draw the bar full width, one pixel in, opaque, and keep
---- the anchor-before-height order of their pooled regions.
-function Painter.GroupDurationBar(bar, icon, position, height)
+--- The initial group paint is opaque. Spell indicators retain their fixed one-pixel inset.
+function Painter.GroupDurationBar(bar, icon, position, height, width, cellHeight)
+    local x, y = 1, 1
+    if width then
+        Painter.PrepareDurationBar(bar, width, cellHeight, height)
+        height, x, y = bar._msufDurationHeight, bar._msufDurationX, bar._msufDurationY
+    end
     bar:ClearAllPoints()
     if position == "TOP" then
-        bar:SetPoint("TOPLEFT", icon, "TOPLEFT", 1, -1)
-        bar:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -1, -1)
+        bar:SetPoint("TOPLEFT", icon, "TOPLEFT", x, -y)
+        bar:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -x, -y)
     else
-        bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", 1, 1)
-        bar:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -1, 1)
+        bar:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", x, y)
+        bar:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -x, y)
     end
     bar:SetHeight(height)
     bar:SetTexture(WHITE)
@@ -296,9 +311,7 @@ end
 --- configured height and edge, inset by 1/32 of the icon, and with an aura
 --- state the elapsed or remaining share of the width (else the full width).
 function Painter.DurationBar(bar, icon, cfg, width, height, auraState)
-    local scaleSize = max(1, min(width, height))
-    local barHeight = max(1, min(height, floor((tonumber(cfg.durationBarHeight) or 2) + 0.5)))
-    local inset = max(1, floor(scaleSize / 32 + 0.5))
+    if width then Painter.PrepareDurationBar(bar, width, height, cfg.durationBarHeight) end
     local frac
     if cfg.durationBarDirection == "ELAPSED" then
         frac = auraState and auraState.elapsedFrac or 0.38
@@ -306,8 +319,8 @@ function Painter.DurationBar(bar, icon, cfg, width, height, auraState)
         frac = auraState and auraState.remainingFrac or 0.62
     end
     frac = max(0.02, min(1, tonumber(frac) or 0.62))
-    LayoutDurationBar(bar, icon, cfg.durationBarPosition, barHeight, inset, width,
-        auraState and frac or nil)
+    LayoutDurationBar(bar, icon, cfg.durationBarPosition, bar._msufDurationHeight, bar._msufDurationX,
+        bar._msufDurationWidth, auraState and frac or nil, bar._msufDurationY)
 end
 
 --- Sample aura state (stacks, timer text, remaining/elapsed share) for one
@@ -754,7 +767,7 @@ function Workbench:Fit(scale)
     self.canvas:SetScale(scale)
     local native = A3.Runtime and A3.Runtime.ButtonVisuals
     if native then
-        for i = 1, self.count do native.LayoutSample(self.buttons[i], self.lane, i) end
+        for i = 1, self.count do native.LayoutSample(self.buttons[i], self.lane, i, true) end
     end
     self.canvas:ClearAllPoints()
     self.canvas:SetPoint("CENTER", self.parent, "CENTER", -self.offsetX * scale, -self.offsetY * scale)

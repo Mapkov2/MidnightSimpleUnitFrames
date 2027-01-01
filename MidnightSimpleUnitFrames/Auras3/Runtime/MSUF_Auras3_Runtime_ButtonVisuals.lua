@@ -44,12 +44,6 @@ local function PriorityColumn(lane)
     return lane.verticalGrowth or lane.cols == 1 and lane.max > 1
 end
 
-local function GridMetrics(lane, pixel, defaults)
-    local size = lane.size or (defaults and defaults.iconSize) or 1
-    local spacing = lane.spacing or (defaults and defaults.spacing) or 0
-    return GridValue(lane.buttonWidth or size, pixel, 1),
-        GridValue(lane.buttonHeight or size, pixel, 1), GridGap(spacing, pixel)
-end
 MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
 local function PaintDurationBarColor(A3, Clamp01, bar, lane)
     if not bar then return end
@@ -79,7 +73,6 @@ local ApplyFont = dependencies.DurationText.ApplyFont
 A3.ApplyAuraBarFont = ApplyFont
 local BuildAuraDurationStyle = dependencies.DurationText.BuildAuraDurationStyle
 local Clamp01 = dependencies.Platform.Clamp01
-local ClampNumber = dependencies.Platform.ClampNumber
 local CreateFrame = dependencies.Platform.CreateFrame
 local DEFAULT_SHARED = dependencies.Schema.DEFAULT_SHARED
 local DS = dependencies.Appearance.DS
@@ -99,6 +92,37 @@ local _durationTextBindingOptions = {}
 local _durationBarOptions = {}
 local _applicationCountOptions = {}
 local _auraSymbolOptions = { showWhenHarmful = true, showWhenHelpful = false }
+
+-- Native flow positions sealed buttons without resizing them. Keep their original
+-- shape and round a cell outward only on an axis where the overlay would cross it.
+-- Both growth directions must fit.
+local function GridMetrics(lane, pixel, defaults)
+    local size = lane.size or (defaults and defaults.iconSize) or 1
+    local spacing = lane.spacing or (defaults and defaults.spacing) or 0
+    local w, h = lane.buttonWidth or size, lane.buttonHeight or size
+    local width, height = GridValue(w, pixel, 1), GridValue(h, pixel, 1)
+    if pixel and lane.showDurationBar and not lane.auraBarFill and (width < w or height < h) then
+        local fill, x, y = A3.MockAuraPainter.DurationBarMetrics(w, h, lane.durationBarHeight)
+        if width + 1e-6 < w - x then width = width + pixel end
+        if height + 1e-6 < math_max(y + fill, h - y) then height = height + pixel end
+    end
+    return width, height, GridGap(spacing, pixel)
+end
+
+-- Compiled icon flows carry the actual occupied grid. Quantize at runtime scale
+-- first, then zoom the cells, gaps and padding before computing the footprint.
+local function OverlayGrid(lane, pixel, zoom)
+    local step = pixel * (zoom or 1)
+    local w, h, gap = GridMetrics(lane, step, DEFAULT_SHARED)
+    local pad = GridValue(lane.padding or 0, step)
+    if step ~= pixel then
+        w, h = GridValue(w, pixel, 1), GridValue(h, pixel, 1)
+        gap, pad = GridGap(gap, pixel), GridValue(pad, pixel)
+    end
+    return w, h, pad, gap, lane.cols * w + (lane.cols - 1) * gap + 2 * pad,
+        lane.rows * h + (lane.rows - 1) * gap + 2 * pad
+end
+
 local function LayoutButton(button, lane, index, pixel)
     local n = index - 1
     local perRow = math_max(lane.perRow or 1, 1)
@@ -115,11 +139,16 @@ local function LayoutButton(button, lane, index, pixel)
     local stepX = lane.stepX or lane.step or width or 1
     local stepY = lane.stepY or lane.step or height or 1
     if pixel and width and height then
-        local snappedWidth, snappedHeight = GridMetrics(lane, pixel)
-        -- Preserve the explicit axis pitches of custom and portrait lanes.
-        stepX = snappedWidth + GridGap(stepX - width, pixel)
-        stepY = snappedHeight + GridGap(stepY - height, pixel)
-        width, height = snappedWidth, snappedHeight
+        if dependencies.Platform.UsesOverlayGrid(lane) then
+            local gap
+            width, height, gap = GridMetrics(lane, pixel, DEFAULT_SHARED)
+            stepX, stepY = width + gap, height + gap
+        else
+            -- Raw workbench and portrait samples carry explicit axis pitches.
+            local w, h = GridValue(width, pixel, 1), GridValue(height, pixel, 1)
+            stepX, stepY = w + GridGap(stepX - width, pixel), h + GridGap(stepY - height, pixel)
+            width, height = w, h
+        end
     end
     local x = col * stepX * (lane.xSign or 1)
     local y = row * stepY * (lane.ySign or -1)
@@ -127,6 +156,7 @@ local function LayoutButton(button, lane, index, pixel)
     local parent = button:GetParent()
     button:SetPoint(lane.initialAnchor or "TOPLEFT", parent, lane.initialAnchor or "TOPLEFT", x, y)
     button:SetSize(width, height)
+    return width, height
 end
 
 local function LayoutAuraBorder(button, border, lane, useNativeAtlas)
@@ -171,18 +201,23 @@ function A3.ApplyAuraDispelPreview(border, icon, size, mode, shape, dispelType, 
     return true
 end
 
-local function LayoutDurationBar(button, bar, lane)
+local function LayoutDurationBar(button, bar, lane, width, cellHeight)
     if not (button and bar and lane) then return end
-    local height = ClampNumber(lane.durationBarHeight, DEFAULT_SHARED.durationBarHeight, 1, math_max(1, lane.size or DEFAULT_SHARED.iconSize))
-    local inset = math_max(1, math_floor(((lane.size or DEFAULT_SHARED.iconSize) / 32) + 0.5))
+    local size = lane.size or DEFAULT_SHARED.iconSize
+    cellHeight = cellHeight or lane.buttonHeight or size
+    local height, x, y = A3.MockAuraPainter.DurationBarMetrics(width or lane.buttonWidth or size, cellHeight, lane.durationBarHeight)
+    -- Anchor a saturated overlay to the opposite edge of the resolved cell.
+    local fills = height + y >= cellHeight
     bar:ClearAllPoints()
-    bar:SetHeight(height)
+    if not fills then bar:SetHeight(height) end
     if lane.durationBarPosition == "TOP" then
-        bar:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
-        bar:SetPoint("TOPRIGHT", button, "TOPRIGHT", -inset, -inset)
+        bar:SetPoint("TOPLEFT", button, "TOPLEFT", x, -y)
+        if fills then bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -x, 0)
+        else bar:SetPoint("TOPRIGHT", button, "TOPRIGHT", -x, -y) end
     else
-        bar:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
-        bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+        bar:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", x, y)
+        if fills then bar:SetPoint("TOPRIGHT", button, "TOPRIGHT", -x, 0)
+        else bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -x, y) end
     end
 end
 
@@ -295,6 +330,11 @@ local function FlowPixelMetrics(container, lane)
     local pixel = GridPixel(container)
     local rawPadding = lane.padding or 0
     if lane.combinedAuraBarFlow then return nil, GridValue(rawPadding, pixel) end
+    if pixel and dependencies.Platform.UsesOverlayGrid(lane) then
+        local _, _, pad, _, hostW, hostH = OverlayGrid(lane, pixel)
+        local extent = lane.customPriority and PriorityColumn(lane) and hostH or hostW
+        return extent - 2 * pad + pixel * 0.125, pad, hostW, hostH
+    end
     if lane.customPriority and PriorityColumn(lane) then
         local _, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
         return lane.max * (height + spacing) - spacing + (pixel or 1) * 0.125, GridValue(rawPadding, pixel)
@@ -315,7 +355,9 @@ local function FlowPixelMetrics(container, lane)
 end
 
 function ButtonVisuals.SyncPixelFlow(container, lane)
-    local limit, padding = FlowPixelMetrics(container, lane)
+    local limit, padding, width, height = FlowPixelMetrics(container, lane)
+    local host = container._msufA3LayoutHost
+    if width and host then dependencies.Platform.SizeLaneHost(host, width, height) end
     container:SetFlowLayoutMaximumLineSize(limit)
     SetFlowPadding(container, padding)
 end
@@ -379,7 +421,7 @@ local function SyncContainerGeometry(container, lane, parentFrame, forceGeometry
         and dependencies.Platform.OutlineIconLane(lane) and not dependencies.Platform.InCombat() then
         UF.GetNormalOutlineBounds(parentFrame)
     end
-    local lineSize, padding = FlowPixelMetrics(container, lane)
+    local lineSize, padding, hostW, hostH = FlowPixelMetrics(container, lane)
     ApplyContainerFlowLayout(container, initialAnchor, lane.xSign or 1, lane.ySign or -1, lineSize, padding)
     container.createdButtons = lane.max
     container:SetSize(lane.buttonWidth or lane.size or 1, lane.buttonHeight or lane.size or 1)
@@ -394,7 +436,7 @@ local function SyncContainerGeometry(container, lane, parentFrame, forceGeometry
             layoutHost:SetParent(visualParent)
         end
         layoutHost._msufA3FlowContainer = container
-        dependencies.Platform.BindLaneHost(layoutHost, parentFrame, lane, nil, forceGeometry)
+        dependencies.Platform.BindLaneHost(layoutHost, parentFrame, lane, nil, forceGeometry, hostW, hostH)
         -- Anchor the sealed container to its host once; growth-direction
         -- changes alter the tracking signature and recreate the container, so
         -- this never needs to re-anchor a live (sealed) container.
@@ -643,7 +685,7 @@ function PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicat
                 Clamp01(color[4], 1))
         else
             A3.MockAuraPainter.ClearAuraBarDecoration(bar)
-            LayoutDurationBar(visualOwner, bar, lane)
+            LayoutDurationBar(visualOwner, bar, lane, sample and button._msufSampleWidth, sample and button._msufSampleHeight)
             ApplyDurationBarColor(bar, lane)
         end
         if not lane.auraBarFill and type(bar.SetReverseFill) == "function" then
@@ -1012,11 +1054,16 @@ function ButtonVisuals.PaintSample(button, lane, index, sample)
     if A3.ApplyPandemicVisual then A3.ApplyPandemicVisual(button, lane, sample.pandemic == true) end
     button:Show()
 end
-function ButtonVisuals.LayoutSample(button, lane, index)
-    LayoutButton(button, lane, index, GridPixel(button))
+function ButtonVisuals.LayoutSample(button, lane, index, refit)
+    local width, height = LayoutButton(button, lane, index, GridPixel(button))
+    if lane.showDurationBar and not lane.auraBarFill then
+        button._msufSampleWidth, button._msufSampleHeight = width, height
+        if refit then LayoutDurationBar(button, button._msufA3DurationBar, lane, width, height) end
+    end
 end
 ButtonVisuals.GridPixel = GridPixel
 ButtonVisuals.GridMetrics = GridMetrics
+ButtonVisuals.OverlayGrid = OverlayGrid
 ButtonVisuals.PriorityColumn = PriorityColumn
 ButtonVisuals.PrepareAuraButton = PrepareAuraButton
 ButtonVisuals.SyncContainerGeometry = SyncContainerGeometry
