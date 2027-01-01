@@ -708,7 +708,8 @@ function PainterBuild.PreviewShell(state)
     local section, _, fixedPreview = W.FixedPreviewSection(ctx, builder, {
         title = "Color preview",
         height = 180,
-        shouldShow = function() return not state.compactSuitePreview end,
+        -- A cached Suite page needs its preview back before it can paint a tab picked at another size.
+        shouldShow = function() return not state.compactSuitePreview or state.Current() ~= "suite" end,
     })
     -- Palette and usage guidance belong to the settings flow. Keeping them out
     -- of the fixed shell leaves that slot exclusively to the compact preview.
