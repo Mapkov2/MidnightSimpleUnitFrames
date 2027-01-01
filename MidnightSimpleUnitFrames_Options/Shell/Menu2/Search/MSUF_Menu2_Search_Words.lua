@@ -3502,7 +3502,7 @@ Data.SETTING_WORDS = [[
  horizontal sideways across left right shift nudge time offset move clock count |
  vertical up down higher lower raise nudge time offset move clock height |
  wider narrower long short longer shorter stretch span horizontal length bigger smaller |
- direction expand arrange spell icons left right up down cast line orientation sequence row stack side |
+ growth spell indicator bar fill direction left right reverse |
  glow border shadow outline highlight pulse flash animation sparkle halo ring shine decoration visual style look |
  bigger smaller width pixels dimensions scale large tiny px spell icon grow shrink square cast big |
  show all test try demo example sample display everything sim see mockup dry run showcase sneak peek |
@@ -9407,7 +9407,7 @@ menu2.profile.tools.profiles.inspector.revert
  richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung |
  debuff richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung |
  schutz richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung |
- symbolrichtung wachsen zeile spalte nach links rechts symbole aneinanderreihen anordnung zauber stapeln oben wachsrichtung |
+ wachstum zaubersymbole zauberindikator balken balkenfuellrichtung fuellrichtung fuellung richtung nach links rechts umkehren |
  wachsen staerkungen richtung gute effekte anordnen positive reihe links rechts zeile nach oben vorteile |
  nachteile richtung schlechte effekte anordnen gegner reihe malus negative anordnung belastende dots debuff |
  lebensbalken einfaerben hp balken toenen lebensleiste zauber faerbt leuchten lebensanzeige markieren |
@@ -10103,38 +10103,38 @@ abziehen abzug abzweigen achse achtung action addon addonsymbol adjutant adressa
 ahnen aktion aktionsleiste aktionsleisten aktiv aktive aktiver aktivieren aktualisieren aktualisierung aktuell aktuelle aktuelles aktuellster akustik akustisch
 akut alarm alarmgrenze alarmrand alias alignment alle allein alleine alleingang alleinstehend aller allgemein allgemeine allgemeiner allmaehlich alltaeglich
 alltag alpha alphabetisch alphabetische alt alte alten alter alternative altes ampel ampelfarbe ampelfarben ampelton amulett an analyse anbieter anbinden
-anbringen anderem anders andersherum andersrum andocken andockpunkt aneinanderreihen anfang anfangen anfangsfeld anfangsgruss anfuegen anfuehrer anfuehrerkrone
-anfuehrersymbol angegriffen angeheftet angeheftete angepasst angepeilt angeschlagen angewaehlt angewaehltes angewendet angezeigt angleichen angreifer angriff
-angriffen angriffs angriffsfaehigkeit angriffskante angriffslinie angriffsmodus angriffssymbol angriffston angriffszeichen angriffsziel angst anhaengen
-anhaenger anheben anheften anheftung anim animation animationen animationsvorschau animieren animiert animierte anker ankern ankerpunkt ankerseite ankerstelle
-ankerziel ankleben anklicken ankommend ankommende ankuendigen ankuendigung ankunft anlassen anlegen anleitung anmachen anordnen anordnung anpassen anpassung
-anpeilt anpinnen anruf ans ansatz ansatzpunkt anschalten anschauen anschmiegen ansehen ansetzen ansicht anstatt ansteigend anstrich anteil antialiasing antippen
-anvisieren anvisiert anvisiertes anvisierung anwaehlbar anwaehlen anwahl anwendbar anwenden anwendung anwesen anwesend anzahl anzeige anzeigeart anzeigeauswahl
-anzeigebedingung anzeigedauer anzeigeebene anzeigeform anzeigemodus anzeigen anzeigename anzeigenamen anzeigestil anzeigetyp anzeigezeit anziehen arbeit
-arbeitsweise arena arenagegner arenarahmen arkan arkane arkaner arkanes arkanfarbe arkanfenster arkanist arkanmagie arkanmagier arkanton art arten assassine
-assi assist assistent assistenz assistenzsymbol astral astralbalken astralkraft astralmacht atem atembalken atemleiste atemzahl atemzeit aufbau aufbauen
-aufblenden aufblendzeit aufblitzen auferstehung auferweckung auffaellig auffaelliger auffallen auffassen aufflackern auffrischen auffuellart auffuellen
-auffuellung aufgabe aufgeben aufgebraucht aufgeladen aufgeladene aufgluehen aufhalten aufhebbar aufheben aufhellen aufkleber aufladen aufladung aufladungen
-auflage aufleucht aufleuchten auflistung aufloesen aufloesung aufmachung aufmerksamkeit aufnehmen aufpassen aufpoppen aufraeumen aufreihen aufreihung aufruecken
-aufs aufschrift aufsetzen aufsteigend aufstellen aufstellung auftauchdauer auftauchen auftauchend auftauchzeit aufteilen aufteilung aufwaerts aufwaertsfuellung
-aufwertung aufziehen aufzucken augenhoehe aura auraleisten auren aurenfilter aurensymbole ausblenden ausblendzeit ausblick ausbreiten ausbreitung ausdauer
-ausdehnen ausdehnung auseinander auseinandersetzung auserkoren ausfaden ausfahren ausfall ausfiltern ausfransen ausfuehrlich ausfuehrung ausfuellen ausgabe
-ausgang ausgangs ausgangsdauer ausgangslage ausgangspunkt ausgangsset ausgangston ausgangswerte ausgeben ausgeblendet ausgebraucht ausgegraut ausgelagert
-ausgeloggt ausgeloggte ausgerichtet ausgeruht ausgeruhte ausgeschlafen ausgeschlossen ausgeschlossene ausgeschrieben ausgewaehlt ausgewaehlte ausgewaehltes
-ausgrau ausgrauen aushalten ausklang ausklingen ausladen auslassungspunkte auslauf auslaufen auslaufzeit ausleiten ausloesen ausloeser ausnahme ausnahmen
-ausnehmen ausprobieren ausragen ausrichten ausrichtung ausrichtungshilfe ausrichtungslinien ausruestung ausschalten ausschlag ausschliessen ausschluss
-ausschnitt aussehen aussen aussenlinie aussenseite ausserhalb aussetzen aussortieren aussparen ausstehend ausstieg aussuchen austausch austritt auswaehlbar
-auswaehlen auswahl auswahlfarbe auswahlfilter auswahlkriterien auswahlliste auswahlmaske auswahlrand auswahlregel auswahlregeln auswahlton ausweich
-ausweichtoenung ausweichton auszeichnung auto automatik automatisch automatische autoren avatar avatargrund back backdrop backup badge baer baeren baerenform
-baerengestalt baerenkraft baerenmodus baerentanz baerenwert baerenwut baerform bahn bald balken balkenansicht balkenanzeige balkenart balkenbild balkenbreite
-balkendicke balkenende balkenfarbe balkenfarben balkenfarbton balkenfond balkenform balkenfuellung balkengrafik balkengroesse balkengrund balkenhintergrund
-balkenhoehe balkeninhalt balkenkante balkenlook balkenmasse balkenmodus balkenmuster balkenoptik balkenrand balkens balkenstaerke balkenstil balkenstruktur
-balkentapete balkentext balkentextur balkenton balkenuntergrund balkenunterlage ball banal band bandfarbe bandhoehe bank bann bannart bannarten bannbar bannbare
-bannbaren bannbares bannbild bannen banner bannfarbe bannrand banns bannsymbol banntypen bannzeichen bar barriere bars basiert basis basisfarbe battle bauart
-baumheiler baumhueter baumklasse beachten bearbeiten bearbeitung bearbeitungsmodus bearbeitungsziel beben bedeutend bedeutsam bedeutung bedingung bedrohlich
-bedroht bedrohung bedrohungen bedrohungsanzeige bedrohungsfarbe bedrohungsmarkierung bedrohungsrand bedrohungswert beeinflusst beendbar beenden beendet beep
-befehle befehlsliste befestigen befestigung befestigungspunkt befuellen befuellungsart beginn beginnt begleiter begleitern begleiterrahmen begrenzen begrenzung
-begriff begruessung begruessungsfenster begruessungstext behaelter behalten behausung behausungsort beibehalten beides beinamen beispiel beispielbild beispiele
+anbringen anderem anders andersherum andersrum andocken andockpunkt anfang anfangen anfangsfeld anfangsgruss anfuegen anfuehrer anfuehrerkrone anfuehrersymbol
+angegriffen angeheftet angeheftete angepasst angepeilt angeschlagen angewaehlt angewaehltes angewendet angezeigt angleichen angreifer angriff angriffen angriffs
+angriffsfaehigkeit angriffskante angriffslinie angriffsmodus angriffssymbol angriffston angriffszeichen angriffsziel angst anhaengen anhaenger anheben anheften
+anheftung anim animation animationen animationsvorschau animieren animiert animierte anker ankern ankerpunkt ankerseite ankerstelle ankerziel ankleben anklicken
+ankommend ankommende ankuendigen ankuendigung ankunft anlassen anlegen anleitung anmachen anordnen anordnung anpassen anpassung anpeilt anpinnen anruf ans
+ansatz ansatzpunkt anschalten anschauen anschmiegen ansehen ansetzen ansicht anstatt ansteigend anstrich anteil antialiasing antippen anvisieren anvisiert
+anvisiertes anvisierung anwaehlbar anwaehlen anwahl anwendbar anwenden anwendung anwesen anwesend anzahl anzeige anzeigeart anzeigeauswahl anzeigebedingung
+anzeigedauer anzeigeebene anzeigeform anzeigemodus anzeigen anzeigename anzeigenamen anzeigestil anzeigetyp anzeigezeit anziehen arbeit arbeitsweise arena
+arenagegner arenarahmen arkan arkane arkaner arkanes arkanfarbe arkanfenster arkanist arkanmagie arkanmagier arkanton art arten assassine assi assist assistent
+assistenz assistenzsymbol astral astralbalken astralkraft astralmacht atem atembalken atemleiste atemzahl atemzeit aufbau aufbauen aufblenden aufblendzeit
+aufblitzen auferstehung auferweckung auffaellig auffaelliger auffallen auffassen aufflackern auffrischen auffuellart auffuellen auffuellung aufgabe aufgeben
+aufgebraucht aufgeladen aufgeladene aufgluehen aufhalten aufhebbar aufheben aufhellen aufkleber aufladen aufladung aufladungen auflage aufleucht aufleuchten
+auflistung aufloesen aufloesung aufmachung aufmerksamkeit aufnehmen aufpassen aufpoppen aufraeumen aufreihen aufreihung aufruecken aufs aufschrift aufsetzen
+aufsteigend aufstellen aufstellung auftauchdauer auftauchen auftauchend auftauchzeit aufteilen aufteilung aufwaerts aufwaertsfuellung aufwertung aufziehen
+aufzucken augenhoehe aura auraleisten auren aurenfilter aurensymbole ausblenden ausblendzeit ausblick ausbreiten ausbreitung ausdauer ausdehnen ausdehnung
+auseinander auseinandersetzung auserkoren ausfaden ausfahren ausfall ausfiltern ausfransen ausfuehrlich ausfuehrung ausfuellen ausgabe ausgang ausgangs
+ausgangsdauer ausgangslage ausgangspunkt ausgangsset ausgangston ausgangswerte ausgeben ausgeblendet ausgebraucht ausgegraut ausgelagert ausgeloggt ausgeloggte
+ausgerichtet ausgeruht ausgeruhte ausgeschlafen ausgeschlossen ausgeschlossene ausgeschrieben ausgewaehlt ausgewaehlte ausgewaehltes ausgrau ausgrauen aushalten
+ausklang ausklingen ausladen auslassungspunkte auslauf auslaufen auslaufzeit ausleiten ausloesen ausloeser ausnahme ausnahmen ausnehmen ausprobieren ausragen
+ausrichten ausrichtung ausrichtungshilfe ausrichtungslinien ausruestung ausschalten ausschlag ausschliessen ausschluss ausschnitt aussehen aussen aussenlinie
+aussenseite ausserhalb aussetzen aussortieren aussparen ausstehend ausstieg aussuchen austausch austritt auswaehlbar auswaehlen auswahl auswahlfarbe
+auswahlfilter auswahlkriterien auswahlliste auswahlmaske auswahlrand auswahlregel auswahlregeln auswahlton ausweich ausweichtoenung ausweichton auszeichnung
+auto automatik automatisch automatische autoren avatar avatargrund back backdrop backup badge baer baeren baerenform baerengestalt baerenkraft baerenmodus
+baerentanz baerenwert baerenwut baerform bahn bald balken balkenansicht balkenanzeige balkenart balkenbild balkenbreite balkendicke balkenende balkenfarbe
+balkenfarben balkenfarbton balkenfond balkenform balkenfuellrichtung balkenfuellung balkengrafik balkengroesse balkengrund balkenhintergrund balkenhoehe
+balkeninhalt balkenkante balkenlook balkenmasse balkenmodus balkenmuster balkenoptik balkenrand balkens balkenstaerke balkenstil balkenstruktur balkentapete
+balkentext balkentextur balkenton balkenuntergrund balkenunterlage ball banal band bandfarbe bandhoehe bank bann bannart bannarten bannbar bannbare bannbaren
+bannbares bannbild bannen banner bannfarbe bannrand banns bannsymbol banntypen bannzeichen bar barriere bars basiert basis basisfarbe battle bauart baumheiler
+baumhueter baumklasse beachten bearbeiten bearbeitung bearbeitungsmodus bearbeitungsziel beben bedeutend bedeutsam bedeutung bedingung bedrohlich bedroht
+bedrohung bedrohungen bedrohungsanzeige bedrohungsfarbe bedrohungsmarkierung bedrohungsrand bedrohungswert beeinflusst beendbar beenden beendet beep befehle
+befehlsliste befestigen befestigung befestigungspunkt befuellen befuellungsart beginn beginnt begleiter begleitern begleiterrahmen begrenzen begrenzung begriff
+begruessung begruessungsfenster begruessungstext behaelter behalten behausung behausungsort beibehalten beides beinamen beispiel beispielbild beispiele
 beispielsymbole beistand beitreten belag belanglos belassen belastende belastungen beleben belebt belebung belebungsschild beliebige bemalung bemerkbar bemerkt
 benennen benennung benutzbar benutzerdefiniert benutzerfarbe benutzt berechnen bereich bereichsauswahl bereinigbar bereit bereitschaft bereitschaftscheck
 bereitstatus berserker beruf berufe berufs berufsangabe berufsanzeige berufsbeschriftung berufsbezeichnung berufsbild berufsfarbe berufsgesicht berufsgrafik
@@ -10414,11 +10414,11 @@ stopp stoppbar stoppbare stoppbild stoppen stopper stoppfarbe stopps stoppsicher
 strecken streichen streifen streifenfarbe streifenform streifenmass streit streiter strg strich strichart strichbreite striche strichfarbe strichform
 strichliste strichstaerke strichton strikes string struktur stueck stuecke stueckeln stueckweise stueckzahl stufe stufen stufenanzeige stufenkreis stufennummer
 stufenschrift stufenwechsel stufenweise stufenzahl stun stunden sturm stutzen style sub subgroup suchen suchfeld suf summon summoning support sweep sweeping
-symbol symbolart symbole symbolen symbolform symbolgrafik symbolgroesse symbolmass symbolpaket symbolplatz symbolrahmen symbolrand symbolrichtung symbols
-symbolseite symbolstil symbolthema symbolvariante symbolzeichen sync synchron synchronisierung system tab taeter tafel tag tai takt talent talentbaum talente
-tank tankfenster tankframes tankgruppe tankrahmen tankrolle tanks tanzer tanzmoench tapete tapfer target tarnen tarnform tarnmodus tarnstatus tarnung tastatur
-taste tasten tastenbelegung tastenkombi tastenkuerzel tastenwahl tatze tatzen tauchanzeige tauchen taucher tauchleiste tauchzeit taufen tauschen tausend
-tausender team teamfarbe teamflaeche teamform teamfuellung teamkarte teamkasten teamlook teammitglied teammitglieder teammuster teamnummer teamschutz teamspiel
+symbol symbolart symbole symbolen symbolform symbolgrafik symbolgroesse symbolmass symbolpaket symbolplatz symbolrahmen symbolrand symbols symbolseite
+symbolstil symbolthema symbolvariante symbolzeichen sync synchron synchronisierung system tab taeter tafel tag tai takt talent talentbaum talente tank
+tankfenster tankframes tankgruppe tankrahmen tankrolle tanks tanzer tanzmoench tapete tapfer target tarnen tarnform tarnmodus tarnstatus tarnung tastatur taste
+tasten tastenbelegung tastenkombi tastenkuerzel tastenwahl tatze tatzen tauchanzeige tauchen taucher tauchleiste tauchzeit taufen tauschen tausend tausender
+team teamfarbe teamflaeche teamform teamfuellung teamkarte teamkasten teamlook teammitglied teammitglieder teammuster teamnummer teamschutz teamspiel
 teamzeichen teil teile teilen teiler teilerbreite teilnehmer teilnummer teilstrich teilstriche teilung teilungslinie teilweise telemetrie teleport tellmewhen
 tempo test testansicht testanzeige testbild testdaten testen tester testfall testlage testlauf testmodus testsymbole testwert testzustand text textanker textart
 textausrichtung texte textfarbe textform textgroesse texthoehe textposition textton textur texturpaket thema theme threat tick tickende ticker tickmarke ticks
@@ -10484,28 +10484,28 @@ wunschrot wunschtoenung wunschton wurf wut wutbalken wutfarbe wutleiste wutrand 
 zaehlerschrift zaehlerstand zaehlerzahl zaehlnummer zaehlt zaehlung zaehlweise zaehlwerk zaehne zaesur zahl zahlen zahlenanzeige zahlenart zahlenbild
 zahlenbuchstaben zahlendarstellung zahlenfont zahlenform zahlenformat zahlenschrift zahlenstand zahlenstil zahlenton zahlentyp zahlenweise zahlenwert
 zahlenzeichen zahlzeichen zahnrad zappeln zart zauber zauberanzeige zauberbalken zauberbezogen zauberbild zauberblau zaubereintrag zauberer zauberfarbe
-zauberfeind zauberform zauberfortschritt zaubergeber zaubergegner zaubergestalt zaubericon zauberkennung zauberkosten zauberkraft zauberkundiger zauberleiste
-zauberleistenfarbe zauberleistensymbol zauberlicht zauberliste zaubermodus zaubern zaubername zauberrand zauberraub zauberschaden zauberschein zauberschule
-zauberschuss zauberspezifisch zauberspezifische zaubersymbol zaubersymbole zaubert zaubertafel zauberticks zaubertitel zauberton zaubertyp zauberueberwachung
-zauberwandel zauberwirker zauberzeichen zauberzeit zauberzustand zehn zehnte zehnteilung zehntel zehntelgenau zehntelprozent zehntelsekunde zehntelsekunden
-zehnter zehntes zehrung zeichen zeichenanzahl zeichenart zeichenfarbe zeichenform zeichengrenze zeichengroesse zeichenlimit zeichens zeichensatz zeichenstil
-zeichenzahl zeichnen zeichnung zeig zeige zeigen zeiger zeigerbild zeigerfarbe zeigerleuchten zeigermarkierung zeigerrand zeigerton zeigerwahl zeigerwirkung
-zeigt zeile zeilen zeilenabstand zeilenanzahl zeilenbreite zeilenfarbe zeilenhoehe zeilenlaenge zeilenschimmer zeilenton zeilenzahl zeit zeitabhaengig
-zeitangabe zeitanzeige zeitart zeitbalken zeitdauer zeitdeckel zeiten zeitfenster zeitformat zeitfrist zeitgeber zeitgrenze zeitgroesse zeitheilung zeitkerbe
-zeitkreis zeitleiste zeitlich zeitlimit zeitlinie zeitmarke zeitobergrenze zeitort zeitpunkt zeitschaden zeitschrift zeitstil zeitstrafe zeitstreifen zeitstrich
-zeitteiler zeittext zeitton zeitwert zeitwort zeitzaehler zeitzahl zeitzeichen zeitziffern zentral zentrale zentrales zentralfeld zentrieren zentriert
-zentriertes zentrierung zentrum zentrumspunkt zentrumswert zerstoeren zerstoerung zieh ziehen ziehrand ziel zielauswahl zielbeschriftung zielbezogen zieldebuffs
-zieldistanz zielecke zielen zielfarbe zielfenster zielfilter zielgruppe zielhilfe zielkraft zielkreuz zielmarke zielmarkierung zielmenue zielname zielort
-zielplatz zielpunkt zielrahmen zielressource ziels zielschaden zielschrift zielsymbole zielton zielvoreinstellung zielvorlage zielwert zielzeichen zielziel zier
-zierart zierbild zierde zierform zierrand ziert ziffer ziffergroesse ziffern ziffernform ziffernschrift ziffernstil ziffernweise zitieren zittern zivil
-zivilisten zone zoom zoomart zoomen zoomstufe zucken zuenden zuerst zufriedenheit zufuegen zufuellen zug zugewiesen zuhause zukuenftige zukuenftiges zukunft
-zulassen zuletzt zumachbar zumachen zunahme zunehmend zuordnen zuordnung zurechtstutzen zurueck zurueckblaettern zurueckdrehen zurueckholen zuruecknehmen
-zurueckpfeil zurueckschalten zurueckschieben zuruecksetzen zurueckwerfen zusaetzlich zusaetzliche zusaetzlicher zusaetzliches zusage zusammen zusammenbeissen
-zusammenfassen zusammenklappen zusammenlegen zusammenreissen zusammenruecken zusammenstellung zusammenstreichen zusatz zusatzanzeige zusatzanzeigen zusatzbalken
-zusatzknopf zusatzleiste zusatzleisten zusatzpunkte zusatzschutz zusatzsymbol zusatztaste zusatzzahl zuschalten zuschneiden zuschnitt zustaende zustand
-zustandsanzeige zustandsbalken zustimmung zuwachs zuweisen zuwendungen zwang zwei zweifach zweig zweimal zweite zweiten zweiter zweites zweitfassung zweitmarke
-zweitversion zwischenfarbe zwischenfilme zwischenluecke zwischenluft zwischenphase zwischenraum zwischensequenzen zwischenspeichern zwischenstrich
-zwischenstueck zwischenstufe zwischentoene zwischenton zwischenzeichen zylinder zzz
+zauberfeind zauberform zauberfortschritt zaubergeber zaubergegner zaubergestalt zaubericon zauberindikator zauberkennung zauberkosten zauberkraft zauberkundiger
+zauberleiste zauberleistenfarbe zauberleistensymbol zauberlicht zauberliste zaubermodus zaubern zaubername zauberrand zauberraub zauberschaden zauberschein
+zauberschule zauberschuss zauberspezifisch zauberspezifische zaubersymbol zaubersymbole zaubert zaubertafel zauberticks zaubertitel zauberton zaubertyp
+zauberueberwachung zauberwandel zauberwirker zauberzeichen zauberzeit zauberzustand zehn zehnte zehnteilung zehntel zehntelgenau zehntelprozent zehntelsekunde
+zehntelsekunden zehnter zehntes zehrung zeichen zeichenanzahl zeichenart zeichenfarbe zeichenform zeichengrenze zeichengroesse zeichenlimit zeichens zeichensatz
+zeichenstil zeichenzahl zeichnen zeichnung zeig zeige zeigen zeiger zeigerbild zeigerfarbe zeigerleuchten zeigermarkierung zeigerrand zeigerton zeigerwahl
+zeigerwirkung zeigt zeile zeilen zeilenabstand zeilenanzahl zeilenbreite zeilenfarbe zeilenhoehe zeilenlaenge zeilenschimmer zeilenton zeilenzahl zeit
+zeitabhaengig zeitangabe zeitanzeige zeitart zeitbalken zeitdauer zeitdeckel zeiten zeitfenster zeitformat zeitfrist zeitgeber zeitgrenze zeitgroesse
+zeitheilung zeitkerbe zeitkreis zeitleiste zeitlich zeitlimit zeitlinie zeitmarke zeitobergrenze zeitort zeitpunkt zeitschaden zeitschrift zeitstil zeitstrafe
+zeitstreifen zeitstrich zeitteiler zeittext zeitton zeitwert zeitwort zeitzaehler zeitzahl zeitzeichen zeitziffern zentral zentrale zentrales zentralfeld
+zentrieren zentriert zentriertes zentrierung zentrum zentrumspunkt zentrumswert zerstoeren zerstoerung zieh ziehen ziehrand ziel zielauswahl zielbeschriftung
+zielbezogen zieldebuffs zieldistanz zielecke zielen zielfarbe zielfenster zielfilter zielgruppe zielhilfe zielkraft zielkreuz zielmarke zielmarkierung zielmenue
+zielname zielort zielplatz zielpunkt zielrahmen zielressource ziels zielschaden zielschrift zielsymbole zielton zielvoreinstellung zielvorlage zielwert
+zielzeichen zielziel zier zierart zierbild zierde zierform zierrand ziert ziffer ziffergroesse ziffern ziffernform ziffernschrift ziffernstil ziffernweise
+zitieren zittern zivil zivilisten zone zoom zoomart zoomen zoomstufe zucken zuenden zuerst zufriedenheit zufuegen zufuellen zug zugewiesen zuhause zukuenftige
+zukuenftiges zukunft zulassen zuletzt zumachbar zumachen zunahme zunehmend zuordnen zuordnung zurechtstutzen zurueck zurueckblaettern zurueckdrehen zurueckholen
+zuruecknehmen zurueckpfeil zurueckschalten zurueckschieben zuruecksetzen zurueckwerfen zusaetzlich zusaetzliche zusaetzlicher zusaetzliches zusage zusammen
+zusammenbeissen zusammenfassen zusammenklappen zusammenlegen zusammenreissen zusammenruecken zusammenstellung zusammenstreichen zusatz zusatzanzeige
+zusatzanzeigen zusatzbalken zusatzknopf zusatzleiste zusatzleisten zusatzpunkte zusatzschutz zusatzsymbol zusatztaste zusatzzahl zuschalten zuschneiden
+zuschnitt zustaende zustand zustandsanzeige zustandsbalken zustimmung zuwachs zuweisen zuwendungen zwang zwei zweifach zweig zweimal zweite zweiten zweiter
+zweites zweitfassung zweitmarke zweitversion zwischenfarbe zwischenfilme zwischenluecke zwischenluft zwischenphase zwischenraum zwischensequenzen
+zwischenspeichern zwischenstrich zwischenstueck zwischenstufe zwischentoene zwischenton zwischenzeichen zylinder zzz
 ]]
 end
 if locale == "enUS" or locale == "enGB" then
@@ -14240,7 +14240,7 @@ menu2.profile.tools.profiles.inspector.revert
  direction order arrange line up flow stack left right expand |
  harmful direction order arrange line up flow stack left right expand |
  defensive direction order arrange line up flow stack left right expand |
- icon direction grow left right row column stack icons up cast layout alignment way go arrange |
+ growth spell indicator bar fill direction left right reverse |
  beneficial effects row positive icon direction good flow where icons go left right stacking bonus layout stack up down |
  negative effects harmful icon direction bad layout enemy row stacking dots stack icons way goes |
  hp tint lifebar recolor shade cast glow hue |

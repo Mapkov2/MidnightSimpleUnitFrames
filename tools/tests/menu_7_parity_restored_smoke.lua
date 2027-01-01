@@ -717,6 +717,54 @@ if client == "Mainline" then
     party.enabled, party.spellIndicators = enabled, indicators
     mw.core.GF.InvalidateCompiledSpecs("party")
 end
+-- Growth on a single placed spell controls bar fill, with either suffix of the old four-way choice.
+if client == "Mainline" then
+    local GF, P = mw.core.GF, M.GroupIndicatorsParts
+    local party, spec, name = GF.GetConf("party"), "RestorationDruid", "Rejuvenation"
+    local spell = { enabled = true, placed = { type = "icon", anchor = "TOPLEFT", x = 7, y = -5, size = 18, growth = "LEFTUP" } }
+    party.enabled = true
+    party.spellIndicators = { enabled = true, spec = spec, specs = { [spec] = { [name] = spell } } }
+    GF.InvalidateCompiledSpecs("party")
+    P.SetCurrentSpellAura("party", name, spec)
+    local ui = Editor("gf_party")
+    local function SpellRow(path)
+        local _, widget = Row(ui, "Spell indicators", "menu2.gf_auras.group.spell." .. path)
+        return widget
+    end
+    for _, shape in ipairs({ "icon", "square", "number", "bar" }) do
+        SpellRow("selected.placed.type")._msuf2CommandAction.set(shape)
+        mw:RunTimers()
+        local bar = shape == "bar"
+        assert((SpellRow("placed.growth")._msuf2AppliedEnabled ~= false) == bar, "wrong Growth gate for " .. shape)
+        assert((SpellRow("placed.barwidth")._msuf2AppliedEnabled ~= false) == bar)
+        assert(SpellRow("placed.size")._msuf2AppliedEnabled ~= false)
+        assert(P.PlacedConfig("party", false).growth == "LEFTUP", "shape change rewrote legacy growth")
+    end
+    local function Fill(saved, reverse)
+        local row = SpellRow("placed.growth")
+        assert(#row.values == 2 and row:GetValue() == (reverse and "LEFTDOWN" or "RIGHTDOWN"), "wrong bar fill choices")
+        assert(P.PlacedConfig("party", false).growth == saved, "wrong saved bar direction")
+        local compiled = GF.CompileSpellIndicators(GF.GetConf("party"), "party", 5)
+        local root = mw.core.MSUF_Auras3.SpellIndicators.CompileSlots("party1", compiled, compiled.style)
+        for _, slot in ipairs(root.slots) do
+            if slot.specKey == spec and slot.auraName == name then
+                assert(slot.visual == "bar" and slot.durationBarReverseFill == reverse, "wrong compiled bar fill")
+                return row
+            end
+        end
+        error("missing Rejuvenation bar")
+    end
+    Fill("LEFTUP", true)._msuf2OnValueChanged("RIGHTDOWN")
+    mw:RunTimers()
+    Fill("RIGHTUP", false)
+    assert(M.Undo(), "bar fill change missing from history")
+    mw:RunTimers()
+    Fill("LEFTUP", true)
+    P.PlacedConfig("party", true).growth = "RIGHTDOWN"
+    Fill("RIGHTDOWN", false)._msuf2OnValueChanged("LEFTDOWN")
+    mw:RunTimers()
+    Fill("LEFTDOWN", true)
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")

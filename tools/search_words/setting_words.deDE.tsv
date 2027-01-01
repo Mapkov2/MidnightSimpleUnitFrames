@@ -1485,7 +1485,7 @@ menu2.gf_auras.auras.group-workspace.root.enabled	master schalter alle an aura s
 menu2.gf_auras.auras.group-workspace.lane.buff.layout.growth	richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung
 menu2.gf_auras.auras.group-workspace.lane.debuff.layout.growth	debuff richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung
 menu2.gf_auras.auras.group-workspace.lane.externals.layout.growth	schutz richtung reihenfolge anordnung links nach rechts stapeln aufreihen ausrichtung
-menu2.gf_auras.group.spell.placed.growth	symbolrichtung wachsen zeile spalte nach links rechts symbole aneinanderreihen anordnung zauber stapeln oben wachsrichtung
+menu2.gf_auras.group.spell.placed.growth	wachstum zaubersymbole zauberindikator balken balkenfuellrichtung fuellrichtung fuellung richtung nach links rechts umkehren
 menu2.gf_auras.auras.group-workspace.lane.buff.bars.bar-growth	wachsen staerkungen richtung gute effekte anordnen positive reihe links rechts zeile nach oben vorteile
 menu2.gf_auras.auras.group-workspace.lane.debuff.bars.bar-growth	nachteile richtung schlechte effekte anordnen gegner reihe malus negative anordnung belastende dots debuff
 menu2.gf_auras.group.spell.frame.color	lebensbalken einfaerben hp balken toenen lebensleiste zauber faerbt leuchten lebensanzeige markieren

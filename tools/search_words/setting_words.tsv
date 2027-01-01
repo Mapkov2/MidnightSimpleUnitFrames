@@ -650,7 +650,7 @@ menu2.gf_auras.group.spell.placed.bartimeranchor	time position, time spot, count
 menu2.gf_auras.group.spell.placed.bartimerx	horizontal, sideways, across, left right, shift, nudge, time offset, move left, move right, clock across, count across, clock horizontal, time horizontal
 menu2.gf_auras.group.spell.placed.bartimery	vertical, up, down, higher, lower, raise, nudge, time offset, move up, move down, clock height, time vertical, clock up, clock down
 menu2.gf_auras.group.spell.placed.barwidth	wider, narrower, long, short, longer, shorter, stretch, span, horizontal length, length, bigger, smaller
-menu2.gf_auras.group.spell.placed.growth	direction, expand, arrange, spell icons, left, right, up, down, cast icons, line up, orientation, sequence, spell row, stack side
+menu2.gf_auras.group.spell.placed.growth	growth, spell indicator, bar fill, fill direction, left, right, reverse
 menu2.gf_auras.group.spell.placed.iconeffect	glow, border, shadow, outline, highlight, pulse, flash, animation, sparkle, halo, ring, shine, decoration, visual style, look
 menu2.gf_auras.group.spell.placed.size	bigger, smaller, width, pixels, dimensions, scale, large, tiny, px, spell icon dimensions, grow, shrink, square, cast icon, big spell icon
 menu2.gf_auras.group.spell.preview_all	show all, test, try, demo, example, sample, display all, everything, sim, test all, see all, mockup, dry run, showcase, sneak peek

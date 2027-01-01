@@ -611,9 +611,23 @@ local function SpellRows()
             local record = P.PlacedConfig(P.CurrentScope(), false)
             return record and (tonumber(record.barWidth) or tonumber(record.width)) or 54
         end })
-    Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN", { "Growth", P.SPELL_GROWTH_VALUES }, enabled = placedOn, reason = placedReason,
-        tip = Specs.Tip("Growth", "For Bar, the first direction controls the fill: Right fills left-to-right; "
-            .. "Left fills right-to-left. Up or Down remains the secondary layout direction.", TIP_LINE) })
+    -- Each spell has one slot. Only bar fill uses growth, so keep the saved vertical suffix when changing direction.
+    local function BarGrowth()
+        local record = P.PlacedConfig(P.CurrentScope(), false)
+        return tostring(record and record.growth or "RIGHTDOWN"):upper()
+    end
+    Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN",
+        { "Growth", VT("RIGHTDOWN", "Left to Right", "LEFTDOWN", "Right to Left") }, enabled = barOn, reason = barReason,
+        get = function()
+            local growth = BarGrowth()
+            return (growth == "LEFTUP" or growth == "LEFTDOWN") and "LEFTDOWN" or "RIGHTDOWN"
+        end,
+        convert = function(value)
+            if value == "LEFTUP" or value == "RIGHTUP" then return value end
+            local growth = BarGrowth()
+            if growth == "LEFTUP" or growth == "RIGHTUP" then return value == "LEFTDOWN" and "LEFTUP" or "RIGHTUP" end
+            return value or "RIGHTDOWN"
+        end })
     Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn"),
         reason = iconReason })
     Add(placed, "spell.placed.", { "toggle", "barSmoothFill", false, { "Smooth fill" }, enabled = barOn, reason = barReason,

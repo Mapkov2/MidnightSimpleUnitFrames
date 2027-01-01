@@ -1485,7 +1485,7 @@ menu2.gf_auras.auras.group-workspace.root.enabled	master switch turn enable all 
 menu2.gf_auras.auras.group-workspace.lane.buff.layout.growth	direction order arrange line up flow stack left right expand
 menu2.gf_auras.auras.group-workspace.lane.debuff.layout.growth	harmful direction order arrange line up flow stack left right expand
 menu2.gf_auras.auras.group-workspace.lane.externals.layout.growth	defensive direction order arrange line up flow stack left right expand
-menu2.gf_auras.group.spell.placed.growth	icon direction grow left right row column stack icons up cast layout alignment way go arrange
+menu2.gf_auras.group.spell.placed.growth	growth spell indicator bar fill direction left right reverse
 menu2.gf_auras.auras.group-workspace.lane.buff.bars.bar-growth	beneficial effects row positive icon direction good flow where icons go left right stacking bonus layout stack up down
 menu2.gf_auras.auras.group-workspace.lane.debuff.bars.bar-growth	negative effects harmful icon direction bad layout enemy row stacking dots stack icons way goes
 menu2.gf_auras.group.spell.frame.color	hp tint lifebar recolor shade cast glow hue
