@@ -89,6 +89,7 @@ local function SetSpellTileBorder(tile, selected, color, scale, alpha)
 end
 
 local SetIconTexture -- the tile painter runs on every refresh, so MSUF_SetIconTexture is required once, on first use
+local SPELL_GRID_HINT = "Click: edit. Drag: reorder or preview."
 local SpellTileGrid = {}
 SpellTileGrid.__index = SpellTileGrid
 local SpellTileDragOnUpdate
@@ -100,7 +101,7 @@ function SpellTileGrid.New(ctx, parent, x, y, width, refreshPage)
     local self = setmetatable({
         ctx = ctx, parent = parent, frame = frame, refreshPage = refreshPage,
         label = W.LabelAt(parent, "Spells for this spec", x, y + 48, width, "GameFontNormalSmall", T.colors.accent),
-        hint = W.Text(parent, "Click: edit. Right-click: toggle. Drag: reorder or preview.", x, y + 27, width, T.colors.muted),
+        hint = W.Text(parent, SPELL_GRID_HINT, x, y + 27, width, T.colors.muted),
         tileSize = 52, gap = 8,
     }, SpellTileGrid)
     -- The editor has a stable navigation identity; individual tile slots vary by spec.
@@ -374,7 +375,7 @@ function SpellTileGrid:Refresh()
     trackable = type(trackable) == "table" and trackable or {}
     local specCfg = type(siCfg.specs) == "table" and specKey and siCfg.specs[specKey]
     local customCount = CountCustomBuffs(specCfg)
-    self.hint:SetText(#trackable == 0 and "No spells for this spec." or "Click: edit. Right-click: toggle. Drag: reorder or preview.")
+    self.hint:SetText(#trackable == 0 and "No spells for this spec." or SPELL_GRID_HINT)
     if self.hint.SetTextColor then
         local color = indicatorsOn and T.colors.muted or T.colors.dim
         self.hint:SetTextColor(color[1], color[2], color[3], color[4] or 1)

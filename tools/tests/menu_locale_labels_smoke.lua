@@ -277,6 +277,7 @@ local function Type(slider, typed, value, shown)
     assert(slider.editBox:GetWidth() >= M.Theme.MeasureTabWidth(shown), shown .. " does not fit its box")
 end
 mw.env.MSUF_DB.boss.rangeFadeEnabled = true
+local showPrompt = M.ShowPrompt
 M.ShowPrompt = function() end
 mw.env.MSUF_DB.player.nameTextLayer = 0
 local layer = assert(Slider("player", function(setting) return setting.control == "menu2.uf_player.unit.text.advanced.nametextlayer" end))
@@ -293,6 +294,7 @@ assert(icon.editBox:GetText() == "Auto" and icon._msuf2LayerShortcutButton)
 Type(icon, "30", 30, "30")
 Type(icon, "0", 30, "30")
 Type(icon, "Auto", 0, "Auto")
+M.ShowPrompt = showPrompt
 local rate = Slider("boss", function(setting) return setting.control == "menu2.uf_boss.unit.range_fade.update_rate" end)
 assert(rate or client ~= "Mainline", "no update rate row")
 if rate then
@@ -541,6 +543,7 @@ do
     assert(resetWorld.M.activeKey == group.ctx.key and group.ctx.key ~= ui.ctx.key)
     revisit = trace
 end
+local capturedTooltip = mw.env.GameTooltip
 mw.env.GameTooltip = nativeTooltip
 
 -- 4. The status texts of the Group Editor paint with shared colors too.
@@ -664,6 +667,73 @@ do
     assert(left._msuf2SearchText == "Left" and left._msuf2Label._msuf2SearchText == "Left", "lost the dock search key")
     assert(M.Tr("Links") == "Chatlinks", "chat link translation lost")
     locale.Links = saved
+end
+
+-- The spell grid shares only click and drag advice. Each tile explains its own right-click.
+do
+    local popups = assert(loadfile(root .. "/tools/tests/static_popup_stub.lua"))().Install(mw.env)
+    local spec = (client == "Forever" or client == "Vanilla") and "ClassicDruid" or "RestorationDruid"
+    local cfg = { enabled = true, spec = spec, specs = {} }
+    M.GroupPage.Conf("party").spellIndicators = cfg
+    if client == "Mainline" then
+        cfg.spec = "multi"
+        M.gfSpellMultiSpecSelection = { party = "ArcaneMage" }
+    end
+    mw.core.GF.InvalidateCompiledSpecs("party")
+    local frame = Rows.Show(mw, "party", function(row) return row.control == "menu2.gf_auras.group.spell.tile.slot.1" end)
+    local grid = frame._tiles[1]._grid
+    if client == "Mainline" then
+        assert(grid.hint:GetText() == M.Tr("No spells for this spec."), "missing empty spell hint")
+        cfg.spec = spec
+        grid:Refresh()
+    end
+    local function Tile(kind)
+        for _, tile in ipairs(frame._tiles) do
+            if tile:IsVisible() and (tile._isAddTile and "add" or tile._customBuff and "custom" or "default") == kind then return tile end
+        end
+        error("missing " .. kind .. " spell tile")
+    end
+    local function RightClick(tile, tooltip)
+        lines = {}
+        mw.env.GameTooltip = capturedTooltip
+        World.FireScript(tile, "OnEnter")
+        World.FireScript(tile, "OnLeave")
+        mw.env.GameTooltip = nativeTooltip
+        assert(table.concat(lines, "\n"):find(M.Tr(tooltip), 1, true), tooltip)
+        World.FireScript(tile, "OnClick", "RightButton")
+        mw:RunTimers()
+    end
+    World.FireScript(Tile("add"), "OnClick", "LeftButton")
+    local _, input = mw.env.StaticPopup_Visible("GENERIC_INPUT_BOX")
+    assert(input and M.IsPromptShown("MSUF2_GF_SPELL_CUSTOM_BUFF_ID"), "missing add buff prompt")
+    -- The boot world has no spell names. Model one real buff and delegate every other lookup.
+    local spells, previous = mw.env.C_Spell, rawget(mw.env, "C_Spell")
+    local buffName = M.Tr("Arcane Intellect")
+    mw.env.C_Spell = setmetatable({ GetSpellName = function(id)
+        if id == 1459 then return buffName end
+        return spells.GetSpellName(id)
+    end }, { __index = spells })
+    input.editBox:SetText("1459")
+    assert(popups.Click(input, 1))
+    mw:RunTimers()
+    local custom, normal = Tile("custom"), Tile("default")
+    assert(custom._auraName == "1459" and normal._specKey == spec)
+    local key = "MSUF2_REMOVE_CUSTOM_SPELL_INDICATOR"
+    local name = normal._auraName
+    local function Enabled() return not cfg.specs[spec][name] or cfg.specs[spec][name].enabled ~= false end
+    local before = Enabled()
+    RightClick(normal, "Right-click to toggle")
+    assert(Enabled() ~= before and not M.IsPromptShown(key), "built-in tile did not toggle directly")
+    RightClick(Tile("custom"), "Right-click to remove")
+    local _, prompt = mw.env.StaticPopup_Visible("GENERIC_CONFIRMATION")
+    assert(prompt and M.IsPromptShown(key), "missing custom removal confirmation")
+    assert(prompt.text == M.Format('Remove custom buff "%s"?', buffName), "wrong buff in removal confirmation")
+    assert(popups.Click(prompt, 2))
+    mw.env.C_Spell = previous
+    assert(cfg.specs[spec]["1459"].enabled == true and not M.IsPromptShown(key), "cancel removed or toggled custom buff")
+    local hint = "Click: edit. Drag: reorder or preview."
+    assert(grid.hint:IsVisible() and grid.hint:GetText() == M.Tr(hint) and M.Tr(hint) ~= hint, "wrong shared spell hint after adding custom buff")
+    assert(grid.hint._msuf2SearchText == hint, "wrong spell grid search hint")
 end
 
 -- Shift-expand Player Castbar without selecting a timer, both on first visit and after returning from Party.
