@@ -907,6 +907,52 @@ Case("class-resource-moved-while-hidden", function()
     s.h:EnterCombat(); s.Form(1); At(s, 100, 48, "first Cat Form in combat")
 end)
 
+Case("player-hp-combat-login", function()
+    local s = Druid(function(s)
+        s.bars.showClassPower, s.bars.playerHPBarEnabled = true, true
+        s.form = 1
+    end)
+    local h, php = s.h, s.h.UF.PlayerHP
+    h.env.UnitAffectingCombat = function() return h.env.InCombatLockdown() end
+    h:EnterCombat()
+    s.Login()
+    local bar = assert(php.State.frame, "a reload in combat left the extra health bar out")
+    assert(bar:IsShown() and php.State.visible and not php.State.pending, "the extra health bar waits for the end of combat")
+    assert(not bar:IsProtected() and Protected(h, h.UF.frames.player), "only the player frame is protected")
+    local _, anchor, container = nil, nil, assert(s.Bar(), "no class resource")
+    _, anchor = bar:GetPoint(1)
+    assert(anchor == container and bar:GetWidth() == container:GetWidth(), "the first layout misses the class resource")
+    -- The class resource takes its settled width after the first layout.
+    s.bars.classPowerWidthMode, s.bars.classPowerWidth = "custom", 333
+    s.Apply()
+    assert(bar:GetWidth() == container:GetWidth() and math.abs(bar:GetWidth() - 333) < 1,
+        "the extra health bar kept the provisional width: " .. tostring(bar:GetWidth()))
+    assert(#h.violations == 0, tostring(h.violations[1]))
+
+    -- Something secure hangs on the bar: every write waits, whether or not the answer can be read.
+    local native, writes = bar.IsProtected, 0
+    for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "Show", "Hide", "SetFrameLevel" }) do
+        local real = bar[name]
+        bar[name] = function(...) writes = writes + 1; return real(...) end
+    end
+    for _, answer in ipairs({ true, SECRET }) do
+        bar.IsProtected = function() return answer end
+        s.bars.playerHPBarOffsetX = (s.bars.playerHPBarOffsetX or 0) + 20
+        php.Refresh()
+        assert(writes == 0 and php.State.pending, "a protected extra health bar was written in combat")
+    end
+    bar.IsProtected = native
+
+    -- Switching it off in combat keeps waiting.
+    s.bars.playerHPBarEnabled = false
+    php.Refresh()
+    assert(bar:IsShown() and writes == 0 and php.State.pendingDisable, "the hide did not wait for the end of combat")
+    h:LeaveCombat(); s.Settle()
+    assert(not bar:IsShown() and not php.State.pending, "the waiting hide did not finish")
+    s.bars.playerHPBarEnabled = true
+    php.Refresh()
+    assert(bar:IsShown() and php.State.visible and not php.State.pending, "the extra health bar did not come back")
+end)
 
 Case("rounded-pending-apply", function()
     local h = World()

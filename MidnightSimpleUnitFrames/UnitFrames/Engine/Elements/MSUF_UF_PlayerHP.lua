@@ -25,6 +25,7 @@ end
 local InCombat = RequireFunction("MSUF_IsPlayerInCombat")
 local UnitAffectingCombat = RequireFunction("UnitAffectingCombat")
 local PixelLayoutRegion = RequireFunction("MSUF_PixelLayoutRegion")
+local issecretvalue = issecretvalue
 -- These providers precede the visual/element XML on every client. Validate
 -- their callable shape before the controller binds any injected painter APIs.
 for _, name in ipairs({ "MSUF_GetFontPath", "MSUF_GetFontFlags", "MSUF_FontPathEquals",
@@ -91,9 +92,16 @@ local function Defer(disable)
     return false
 end
 
+-- The bar is a plain frame: combat can build and lay it out unless something secure hangs on it.
+local function LayoutLocked()
+    if not (PHP.frame and Combat()) then return false end
+    local protected = PHP.frame.IsProtected and PHP.frame:IsProtected()
+    return issecretvalue(protected) or protected
+end
+
 function PlayerHP.Refresh(playerFrame)
     PHP.owner = playerFrame or GetPlayerFrame()
-    if Combat() then return Defer(false) end
+    if LayoutLocked() then return Defer(false) end
     if not (_cpDB.bars and _cpDB.bars.playerHPBarEnabled == true) then return PlayerHP.Hide() end
     if not visual.Create(PHP.owner) then return false end
     local frame = PHP.frame
