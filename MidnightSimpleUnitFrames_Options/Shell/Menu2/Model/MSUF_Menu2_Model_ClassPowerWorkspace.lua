@@ -83,9 +83,14 @@ local function KeysOf(kind)
         keys["player.powerBarBorderEnabled"], keys["player.powerBarBorderThickness"] = true, true
         keys["player.detachedPowerBarOriginX"], keys["player.detachedPowerBarOriginY"] = true, true
         for _, slot in ipairs({ "Left", "Center", "Right" }) do
+            keys["player.powerText" .. slot .. "Custom"] = true
             keys["player.powerText" .. slot .. "FontSize"] = true
             keys["player.powerText" .. slot .. "OffsetX"] = true
             keys["player.powerText" .. slot .. "OffsetY"] = true
+        end
+    elseif kind == "hp" then
+        for _, slot in ipairs({ "Left", "Center", "Right" }) do
+            keys["bars.playerHPBarText" .. slot .. "Custom"] = true
         end
     elseif kind == "class" then
         -- This flag marks an offset that has already been converted from the

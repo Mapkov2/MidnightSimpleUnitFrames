@@ -1925,6 +1925,48 @@ Case("legacy-shared-outline", function()
     assert(M.ResetPageToDefaults("opt_fonts"))
     Check(0, false)
 end)
+Case("resource-label-reset", function()
+    local create, factory = ns.MSUF_CreateFactoryDefaultProfile, M.DeepCopy(env.MSUF_DB)
+    ns.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
+    local slots = { "Left", "Center", "Right" }
+    local function Labels(kind, scope, prefix)
+        local db = env.MSUF_DB
+        for _, slot in ipairs(slots) do
+            local key = prefix .. slot
+            factory[scope][key], factory[scope][key .. "Custom"] = "NONE", nil
+            db[scope][key], db[scope][key .. "Custom"] = "CUSTOMTEXT", kind .. slot
+        end
+        return function(reset)
+            local current = env.MSUF_DB[scope]
+            for _, slot in ipairs(slots) do
+                local key = prefix .. slot
+                assert(current[key] == (reset and "NONE" or "CUSTOMTEXT"), key)
+                local label = current[key .. "Custom"]
+                if reset then assert(label == nil, key .. " kept its custom label")
+                else assert(label == kind .. slot, key .. " lost its custom label") end
+            end
+        end
+    end
+    local hp = Labels("hp", "bars", "playerHPBarText")
+    local power = Labels("power", "player", "powerText")
+    for _, kind in ipairs({ "hp", "power" }) do
+        local function Check(reset)
+            Settle()
+            hp(reset and kind == "hp")
+            power(reset and kind == "power")
+        end
+        M.ClearHistory()
+        M.ClassPowerWorkspace.ResetToDefaults(kind)
+        Check(true)
+        assert(M.Undo())
+        Check(false)
+        assert(M.Redo())
+        Check(true)
+        assert(M.Undo())
+        Check(false)
+    end
+    ns.MSUF_CreateFactoryDefaultProfile = create
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
