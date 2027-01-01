@@ -7,6 +7,100 @@ local function Login(saved)
     return world
 end
 
+-- /msuf reset gives every frame the name, health and power text of a fresh profile: saved, on the frame and after a reload.
+-- Other text settings, on/off switches, group frames and units this client lacks keep their values.
+do
+    local world = Login({})
+    local core, db = world.core, world.env.MSUF_DB
+    local dispatch, supports = core.SlashCommands.Dispatch, core.Client.SupportsUnit
+    local factory = assert(core.PublicGlobals.MSUF_CreateFactoryDefaultProfile())
+    core.PublicGlobals.MSUF_NormalizeProfileDefaults(factory, true)
+    assert(factory.player.showPowerText == true and factory.targettarget.showPowerText == false,
+        "control, the factory no longer has both power text defaults")
+    local units = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
+    local switches = { { "showName", "showName" }, { "showHP", "showHealthText" }, { "showPowerText", "showPowerText" } }
+    local wrong = {}
+    local function Expect(actual, expected, label)
+        if actual ~= expected then
+            wrong[#wrong + 1] = ("%s is %s, not %s"):format(label, tostring(actual), tostring(expected))
+        end
+    end
+    local function Spec(from, unit) return from.core.UF.Config.CompileSpec(unit, {}) end
+    local function Shown(from, unit, text)
+        for _, side in ipairs({ "Left", "Center", "Right" }) do
+            local region = from.core.UF.frames[unit][text .. side]
+            if region and region:IsShown() then return true end
+        end
+        return false
+    end
+    local function ExpectLive(from, shown, moment)
+        for _, unit in ipairs({ "player", "target" }) do
+            Expect(Shown(from, unit, "hpText"), shown, "control, " .. moment .. ": " .. unit .. " health text on the frame")
+            Expect(Shown(from, unit, "powerText"), shown, moment .. ": " .. unit .. " power text on the frame")
+        end
+    end
+    local function ExpectFactory(from, moment)
+        local profile = from.env.MSUF_DB
+        for _, switch in ipairs(switches) do
+            local key, field = switch[1], switch[2]
+            local label = (key == "showPowerText" and "" or "control, ") .. moment .. ": "
+            for _, unit in ipairs(units) do
+                if supports(unit) then Expect(profile[unit][key], factory[unit][key], label .. unit .. "." .. key) end
+            end
+            for _, unit in ipairs({ "player", "target", "targettarget" }) do
+                Expect(Spec(from, unit)[field], factory[unit][key], label .. unit .. " spec " .. field)
+            end
+        end
+        ExpectLive(from, true, moment)
+        Expect(profile.focus.powerFontSize, 17, "control, " .. moment .. ": focus.powerFontSize")
+        Expect(profile.focus.showPowerBar, false, "control, " .. moment .. ": focus.showPowerBar")
+        Expect(profile.focus.enabled, false, "control, " .. moment .. ": focus.enabled")
+        Expect(profile.pettarget.enabled, false, "control, " .. moment .. ": pettarget.enabled")
+        Expect(profile.gf_party.showPowerText, true, "control, " .. moment .. ": gf_party.showPowerText")
+    end
+    for _, unit in ipairs({ "player", "target" }) do
+        assert(Shown(world, unit, "hpText") and Shown(world, unit, "powerText"), "control, a fresh " .. unit .. " frame shows no texts")
+    end
+    for _, unit in ipairs(units) do
+        for _, switch in ipairs(switches) do db[unit][switch[1]] = not factory[unit][switch[1]] end
+    end
+    db.focus.powerFontSize, db.focus.showPowerBar, db.focus.enabled = 17, false, false
+    db.pettarget.enabled, db.gf_party.showPowerText = true, true
+    core.UF.Apply(nil)
+    for _, unit in ipairs({ "player", "target" }) do
+        assert(not Shown(world, unit, "hpText") and not Shown(world, unit, "powerText"), "control, " .. unit .. " kept a hidden text")
+    end
+    dispatch("reset")
+    assert(db.player.showHP == false and db.player.showPowerText == false, "control, the reset did not wait for its confirmation")
+    dispatch("reset confirm")
+    assert(world.env.MSUF_DB == db, "control, the reset replaced the profile")
+    ExpectFactory(world, "after the reset")
+    for _, unit in ipairs(units) do
+        if not supports(unit) then
+            for _, switch in ipairs(switches) do
+                Expect(db[unit][switch[1]], not factory[unit][switch[1]], "control, unsupported " .. unit .. "." .. switch[1])
+            end
+        end
+    end
+    world:FireEvent("PLAYER_LOGOUT")
+    local reloaded = Login({ MSUF_GlobalDB = C.Copy(world.env.MSUF_GlobalDB), MSUF_DB = C.Copy(world.env.MSUF_DB) })
+    ExpectFactory(reloaded, "after the reload")
+    -- An old profile has only showPower, which the frame still reads.
+    local old = reloaded.env.MSUF_DB
+    for unit, shown in pairs({ player = false, targettarget = true }) do
+        old[unit].showPowerText, old[unit].showPower = nil, shown
+        Expect(Spec(reloaded, unit).showPowerText, shown, "control, old profile: " .. unit .. " spec showPowerText")
+    end
+    reloaded.core.SlashCommands.Dispatch("reset")
+    reloaded.core.SlashCommands.Dispatch("reset confirm")
+    for _, unit in ipairs({ "player", "targettarget" }) do
+        Expect(old[unit].showPower, factory[unit].showPower, "control, old profile after the reset: " .. unit .. ".showPower")
+        Expect(Spec(reloaded, unit).showPowerText, factory[unit].showPowerText,
+            "old profile after the reset: " .. unit .. " spec showPowerText")
+    end
+    assert(#wrong == 0, flavor .. ": /msuf reset did not restore the text switches\n" .. table.concat(wrong, "\n"))
+end
+
 local source, destination = Login({}), Login({})
 local db = source.env.MSUF_DB
 for _, key in ipairs({ "gcdBarColorEnabled", "gcdBarColor", "gcdBarSpellColor", "gcdBarTimeColor", "focusKickTextColor" }) do

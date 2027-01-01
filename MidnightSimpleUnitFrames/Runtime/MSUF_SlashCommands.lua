@@ -73,7 +73,7 @@ end
 --- profile a new install, a new profile and "reset profile" start from). A
 --- hand-kept copy of these values had drifted far from it.
 local MSUF_RESET_UNITS = { "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena" }
-local MSUF_RESET_FRAME_KEYS = { "width", "height", "showName", "showHP", "showPower" }
+local MSUF_RESET_FRAME_KEYS = { "width", "height", "showName", "showHP", "showPower", "showPowerText" }
 local MSUF_RESET_GROUP_KEYS = { "spacing", "bossLayoutMode" }
 local MSUF_RESET_GROUP_UNITS = { boss = true, arena = true }
 --- Pet target is off by default and the reset always turns it off; every other
