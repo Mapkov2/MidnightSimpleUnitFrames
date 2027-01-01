@@ -172,18 +172,9 @@ CustomConfig.AddPlayerDefensiveAutoBlacklist = function(candidateFilters, candid
         excluded = {}
         candidateFilters.excludeSpellIDs = excluded
     end
-    -- The row shows the auras that share a selected ID's name as well, so those leave the buffs too.
-    local selected = CustomSpellIDHash(entry.spellIDs or entry.includeSpellIDs)
-    local expanded = {}
-    for spellID in pairs(tracked) do
-        if type(A3.AddAuraSpellIDAndAliases) == "function" then
-            A3.AddAuraSpellIDAndAliases(expanded, spellID, selected and selected[spellID])
-        else
-            expanded[spellID] = true
-        end
-    end
+    -- PresetTrackedSpellIDs already contains exactly the IDs the compiled row can show.
     local parts, count = {}, 0
-    for spellID in pairs(expanded) do
+    for spellID in pairs(tracked) do
         excluded[spellID] = true
         count = count + 1
         parts[count] = tostring(spellID)

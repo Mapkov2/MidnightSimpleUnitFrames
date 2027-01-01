@@ -127,4 +127,16 @@ local shown = (lanes.custom4 or lanes.defensivePortrait).candidateFilters.includ
 local hidden = lanes.buff.candidateFilters.excludeSpellIDs
 assert(shown[EXTRA] and Count(shown) > listed + 1, flavor .. ": the player's own defensive ID lost its name")
 for id in pairs(shown) do assert(hidden[id], flavor .. ": " .. id .. " stands in both player rows") end
+-- Use the final compiled set once. Expanding it again risks removing a spell the row never displays.
+local auras = w.core.MSUF_Auras3
+local expand, calls = auras.AddAuraSpellIDAndAliases, 0
+auras.AddAuraSpellIDAndAliases = function(...)
+    calls = calls + 1
+    return expand(...)
+end
+local filters = auras.Runtime.CustomConfig.AddPlayerDefensiveAutoBlacklist(nil, nil, own, shown)
+auras.AddAuraSpellIDAndAliases = expand
+assert(calls == 0, flavor .. ": auto-blacklist expanded " .. calls .. " compiled IDs a second time")
+assert(Count(filters.excludeSpellIDs) == Count(shown), flavor .. ": unexpected auto-blacklist IDs")
+for id in pairs(shown) do assert(filters.excludeSpellIDs[id], flavor .. ": missing auto-blacklist ID " .. id) end
 print("PASS " .. flavor .. ": aura names stay with the list that chose them")
