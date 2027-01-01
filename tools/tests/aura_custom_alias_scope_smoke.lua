@@ -101,9 +101,34 @@ assert(SlotIDs("target", "the effect")[SAME_NAME], flavor .. ": the effect lost 
 list.frame.type = "none"
 list.placed = list.placed or {}
 list.placed.reminderEnabled = true
+assert(M.AddCustomContainerSpell("target", 1, "1459"))
+local customConfig, reminders = w.core.MSUF_Auras3.Runtime.CustomConfig, nil
+local compileReminders = customConfig.CompileCustomReminderItems
+customConfig.CompileCustomReminderItems = function(lane, ...)
+    local items = compileReminders(lane, ...)
+    if lane.unit == "target" and items then reminders = { items = items, source = lane.sourceSpellIDs } end
+    return items
+end
 M.Apply("target", "test")
 Settle(w)
+customConfig.CompileCustomReminderItems = compileReminders
 assert(SlotIDs("target", "the reminder")[SAME_NAME], flavor .. ": the reminder lost the auras of the same name")
+-- A slot watches its own spell by ID and by name. That takes one set, and finds what two equal ones would.
+assert(reminders and #reminders.items == 2, flavor .. ": the reminder has not one slot per spell")
+local normalize, slotSpells = w.core.MSUF_Auras3.SpellIndicators.NormalizeCandidateSpellIDs, {}
+for _, item in ipairs(reminders.items) do
+    local id = next(item.includeSpellIDs)
+    slotSpells[id] = true
+    assert(Count(item.includeSpellIDs) == 1, flavor .. ": a reminder slot watches more than its own spell")
+    local ids, signature = normalize(item.includeSpellIDs, "includeSpellIDs", item.byNameSpellIDs)
+    local _, expected = normalize({ [id] = true }, "includeSpellIDs", { [id] = true })
+    assert(signature == expected and ids[id], flavor .. ": reminder " .. id .. " watches other auras: " .. tostring(signature))
+    local _, exact = normalize(item.includeSpellIDs, "includeSpellIDs")
+    assert((signature ~= exact) == retail, flavor .. ": reminder " .. id .. " no longer differs from its exact ID")
+    assert(item.byNameSpellIDs == item.includeSpellIDs or item.byNameSpellIDs == reminders.source,
+        flavor .. ": reminder " .. id .. " built the same set twice")
+end
+assert(slotSpells[CHOSEN] and slotSpells[1459], flavor .. ": a reminder slot is missing")
 list.placed.reminderEnabled = nil
 M.Apply("target", "test")
 Settle(w)

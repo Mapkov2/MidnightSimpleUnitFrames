@@ -739,13 +739,14 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         if visible then
             placedCount = placedCount + 1
             local slotX, slotY, grid = GridOffset(placedCount)
+            local ownSpell = { [spellID] = true }
             items[#items + 1] = {
                 key = "reminder_" .. tostring(index) .. "_" .. tostring(spellID),
                 display = tostring(entry.name or ("Custom " .. tostring(index))),
                 enabled = true,
                 unit = lane.unit,
-                includeSpellIDs = { [spellID] = true },
-                byNameSpellIDs = { [spellID] = true },
+                includeSpellIDs = ownSpell,
+                byNameSpellIDs = ownSpell,
                 nativeFilter = lane.nativeFilter,
                 maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
                 icon = boundItemID and CustomConfig.ReminderItemIcon(boundItemID) or CustomConfig.ReminderSpellIcon(spellID),
