@@ -368,13 +368,10 @@ local function PreviewRaidGroupText(style)
     if style == "NONE" then return tostring(PREVIEW_RAID_GROUP) end
     return "(" .. PREVIEW_RAID_GROUP .. ")"
 end
+--- No text for the state words: the engine painted them like the live frame, translated and with the skull.
 local function StatusText(spec, runtimeCfg, conf)
     local value = spec and spec.value
-    if value == "statusGhostText" then return "GHOST" end
-    if value == "statusAFKText" then return "AFK" end
     if value == "statusAFKTimer" then return "5m" end
-    if value == "statusDNDText" then return "DND" end
-    if value == "statusConsumptionText" then return MSUF.Translate("DRINKING") end
     if value == "layerStatusText" then return MSUF.UFStatusRuntime.LayerStatusText(false) end
     if value == "threatText" then return "85%" end
     if value == "levelText" then
@@ -386,7 +383,6 @@ local function StatusText(spec, runtimeCfg, conf)
         return PreviewRaidGroupText((runtimeCfg and runtimeCfg.style)
             or (conf and spec.style and conf[spec.style]) or "PAREN")
     end
-    return "DEAD"
 end
 local STATUS_LABELS = {
     roleIcon = "Role", leaderIcon = "Leader", assistIcon = "Assist", raidMarker = "Marker", readyCheckIcon = "Ready",

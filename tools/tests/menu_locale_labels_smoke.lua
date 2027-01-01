@@ -210,6 +210,42 @@ do
     SelectStatus("level", "Stufe")
 end
 
+-- The group sample shows the state words of the live frame: translated, or the skull when it is switched on.
+do
+    local conf = mw.core.GF.GetConf("party")
+    conf.enabled = true
+    local function Sample(key)
+        return M.cache.gf_editor.editorUI.groupBox._msufGFRenderState.mock._cell["_msufScene_" .. key]
+    end
+    local function CheckTile(key, expected)
+        local editor = Rows.Open(mw, "party")
+        M.UnitEditorHomes.Open(editor, "Status icons")
+        mw:RunTimers()
+        local body
+        for row in pairs(editor.focusRows) do
+            for _, entry in ipairs(row:IsVisible() and row.entries or {}) do
+                local status = type(entry.status) == "table" and entry.status.value or entry.status
+                if status == key and entry.body then body = entry.body end
+            end
+        end
+        assert(body, "missing group tile " .. key):Click("LeftButton")
+        mw:RunTimers()
+        local text = Sample(key)
+        assert(text:IsVisible() and text:GetAlpha() == 1, key .. " sample is not visible")
+        assert(text:GetText() == expected, key .. " sample: " .. tostring(text:GetText()))
+    end
+    local skull = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t"
+    CheckTile("statusText", "TOT")
+    CheckTile("statusGhostText", "GEIST")
+    for _, expected in ipairs({ skull, "TOT" }) do
+        Rows.Show(mw, "party", "gf_party.deadSkull"):Click("LeftButton")
+        mw:RunTimers()
+        assert(conf.deadSkull == (expected == skull) and Sample("statusText"):GetText() == expected, "skull switch left the old sample")
+        CheckTile("statusText", expected)
+    end
+    CheckTile("statusGhostText", "GEIST")
+end
+
 -- The 180-unit Focus Target sample leaves 94 units before the health text.
 assert(M.Tr("Marked Add") == "Markiertes Add", "unexpected compact target sample")
 
