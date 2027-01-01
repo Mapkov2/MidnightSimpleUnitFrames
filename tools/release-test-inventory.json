@@ -1586,6 +1586,17 @@
       ]
     },
     {
+      "test": "tools/tests/group_name_old_shorten_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_unit_override_roundtrip_smoke.lua",
       "phase": "profiles",
       "clients": [
@@ -1665,7 +1676,29 @@
       ]
     },
     {
+      "test": "tools/tests/profile_keep_castbar_place_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_first_setup_return_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_font_scope_undo_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
