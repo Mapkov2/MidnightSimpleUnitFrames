@@ -3,6 +3,7 @@
 -- shows and a write keeps the same set.
 --   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
 --   Own.Learned(field)             true and what most frames use, once learned; false while not (never computes)
+--   Own.FactoryValue(field)        what the row shows in a new profile, the target of its resets
 --   Own.SLICE                      the values one frame may learn
 --   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
 --                                  scopes as the unit editor ("player") and the group editor ("party") name them
@@ -357,6 +358,30 @@ function Own.Value(field)
     local entry = Entry(KeyOf(field))
     if field.wordOf then return entry.word end
     return entry.value
+end
+-- The value the row shows in a new profile: the same vote over the factory profile. A field's initial value is only the stand-in
+-- for a slot without any default. Every slot reader asks M.EnsureDB, so for the one inspection that answers with a copy of the
+-- factory profile (readers create missing tables). Kept for the session: the factory profile never changes.
+local factoryDB, factoryValues = nil, {}
+function Own.FactoryValue(field)
+    if field.wordOf then return field.initial end
+    local value = factoryValues[field.id]
+    if value ~= nil then return value end
+    if not factoryDB then
+        local factory = M.UnitSectionsShared.FactoryProfile()
+        if not factory then return field.initial end
+        factoryDB = M.DeepCopy(factory)
+        factoryDB.general = factoryDB.general or {}
+    end
+    local live = M.EnsureDB
+    M.EnsureDB = function() return factoryDB end
+    local ok, entry = pcall(ComputeField, field)
+    M.EnsureDB = live
+    if not ok then error(entry, 0) end
+    value = entry.value
+    if value == nil then value = field.initial end
+    factoryValues[field.id] = value
+    return value
 end
 function Own.Learned(field)
     local entry = Valid() and cache[KeyOf(field)]

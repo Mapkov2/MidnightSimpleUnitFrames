@@ -135,7 +135,10 @@ local function Changes(ui, part, collect, factory)
     for _, s in ipairs(Candidates(part, scope)) do
         local record, field = Parent(profile, s.savedKey)
         local value, default = record and rawget(record, field), s.factoryValue
-        if s.frameDefault then default = s.initial
+        if s.frameDefault then
+            -- Without a saved value the row follows its frames and has nothing to reset.
+            default = nil
+            if value ~= nil then default = M.FrameDefaultsOwn.FactoryValue(s) end
         elseif factory then default = Read(factory, s.savedKey) end
         local differs, access, effective = false
         if value ~= nil and default ~= nil then
@@ -173,9 +176,10 @@ local function WroteDefault(db, change)
     local record, field = Parent(db, change.setting.savedKey)
     local saved = record and rawget(record, field)
     if saved == change.default then return true end
-    -- A switch that started unset can return to absence. Verify both its origin and what the row now shows.
-    return saved == nil and change.binding.kind == "toggle"
-        and MSUF.ProfileFields.UnsetSwitchDefault(record, field) == change.default and change.binding.get() == change.default
+    -- An All frames value that is back at what most frames use is released, and a switch that started unset can return to
+    -- absence. Verify both the origin and what the row now shows.
+    return saved == nil and (change.setting.frameDefault or change.binding.kind == "toggle"
+        and MSUF.ProfileFields.UnsetSwitchDefault(record, field) == change.default) and change.binding.get() == change.default
 end
 -- One setter call per change; changes.done counts the changes a write has started on.
 local function Write(changes, db)

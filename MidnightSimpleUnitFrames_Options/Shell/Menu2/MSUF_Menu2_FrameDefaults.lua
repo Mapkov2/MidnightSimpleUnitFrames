@@ -721,7 +721,7 @@ function Defaults.Reset(db)
     if loadStatus then loadStatus() end
     for id in pairs(values) do
         local field = fields[id]
-        if field then Project(field, field.initial) end
+        if field then Project(field, M.FrameDefaultsOwn.FactoryValue(field)) end
     end
     -- Keep each baseline so a group with a different factory value still follows the next edit.
     return function(key)
