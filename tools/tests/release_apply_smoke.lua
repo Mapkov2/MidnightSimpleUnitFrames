@@ -531,6 +531,23 @@ if arg[3] == "factory-reset" then
         assert(g.classPowerColorOverrides.CHI == nil and g.classPowerBgColorOverrides.CHI == nil, "the reset stored a color nobody ships")
         Shipped("reset of another resource")
     end)
+    Case("factory-reset:resource-segments", function()
+        local function Is(on, height, why)
+            local db = env.MSUF_DB
+            assert((db.player.resourceTenths == true) == on, why .. ": wrong 10 resource segments switch")
+            assert(db.bars.classPowerHeight == height, why .. ": wrong class resource height")
+            assert(db.player.healthTenths == "split", why .. " changed the health segments")
+        end
+        local function Reset(choice) return function() Press("Class resource", "Reset…", choice) end end
+        assert(not factory.player.resourceTenths and factory.bars.classPowerHeight ~= 23)
+        env.MSUF_DB.player.healthTenths, env.MSUF_DB.bars.classPowerHeight = "split", 23
+        Rows.Show(mw, "player", "player.resourceTenths")._msuf2CommandAction.set(true)
+        Settle()
+        Reset("colors")()
+        Reset("extras")()
+        RoundTrip(Reset("class"), function(why) Is(true, 23, why) end,
+            function(why) Is(false, factory.bars.classPowerHeight, why) end)
+    end)
     assert(#h.violations == 0, "protected reset write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     return

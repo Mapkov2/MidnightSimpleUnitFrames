@@ -96,6 +96,7 @@ local function KeysOf(kind)
         -- This flag marks an offset that has already been converted from the
         -- Player frame to the cooldown anchor's top edge.
         keys["bars.classPowerCooldownTopAnchor"] = true
+        keys["player.resourceTenths"] = true
     elseif kind == "extras" then
         for key in pairs(M.ResourceExtrasPage.SettingKeys()) do keys[key] = true end
     end
