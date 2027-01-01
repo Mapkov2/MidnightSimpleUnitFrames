@@ -462,9 +462,8 @@ local PARTY_DEFAULTS = {
     healPredictionBarOffsetY = 0,
     healPredictionBarOpacity = 0.45,
     healPredictionBarTexture = "",
-    enableAbsorbBar      = true,
-    healAbsorbEnabled    = true,
-    absorbTextMode       = GF.ABSORB_DISPLAY_MODES.BAR,
+    -- No default for enableAbsorbBar, absorbTextMode and healAbsorbEnabled: a scope
+    -- without its own value follows All frames, and the defaults step would save one.
     absorbAnchorMode     = PREDICTION_ANCHOR.REVERSE_FROM_MAX,
     absorbBarHeight      = 0,
     absorbBarOffsetY     = 0,
