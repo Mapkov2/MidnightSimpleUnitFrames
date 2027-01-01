@@ -276,16 +276,26 @@ for _, K in ipairs(KINDS) do
         kind .. " fallback preview anchor changed")
     W.unitFrames[kind .. "2"] = W.NewFrame("UF_" .. kind .. "2b")
 
-    -- Combat leaves the previews alone; a disabled kind hides them.
+    -- Combat leaves the previews alone. The castbars run without their unit frames, so their previews stay, too;
+    -- only a castbar that does not run gets no preview.
     W.combat = true
     first.shown = false
     update()
     Check(first.shown == false, kind .. " preview refreshed in combat")
     W.combat = false
     _G.MSUF_DB[kind].enabled = false
+    W.unitFrames[kind .. "1"].shown = false
     _G.MSUF.Castbars.Config.Invalidate()
     update()
-    Check(not first.shown and not second.shown, kind .. " previews show for a disabled kind")
+    Check(first.shown and second.shown, kind .. " castbars run without their frames, but have no preview to move")
+    local backendKey = _G.MSUF.Castbars.Backend.BackendKey(kind)
+    local backend = _G.MSUF_DB.general[backendKey]
+    _G.MSUF_DB.general[backendKey] = "HIDE"
+    _G.MSUF.Castbars.Config.Invalidate()
+    update()
+    Check(not first.shown and not second.shown, kind .. " previews show for a switched-off castbar")
+    _G.MSUF_DB.general[backendKey] = backend
+    W.unitFrames[kind .. "1"].shown = true
     _G.MSUF_DB[kind].enabled = true
     _G.MSUF.Castbars.Config.Invalidate()
 
@@ -356,16 +366,15 @@ EditMode(true)
 PublicPreview(W3, "UpdateArenaCastbarPreview")()
 Check(_G.MSUF_ArenaCastbarPreview3 and not _G.MSUF_ArenaCastbarPreview4, "arena previews built past the slot count")
 
--- 4. Test mode builds every slot itself: it runs in Edit Mode even while the
---    castbar preview option (and with it the preview refresh) is off.
+-- 4. Test mode builds every slot itself, before any preview refresh. Edit Mode turns the preview option on.
 for _, K in ipairs(KINDS) do
     local W = NewWorld(5)
-    _G.MSUF_UnitEditModeActive = true
+    EditMode(true)
     PublicPreview(W, "Set" .. K.cap .. "CastbarTestMode")(true)
     local preview = W.ns.Castbars.Pools.previews[K.kind]
     for index = 1, K.slots do
         local frame = _G[preview:Name(index)]
-        Check(frame and frame.shown and frame.MSUF_testMode, K.kind .. " test mode without the preview option missed slot " .. index)
+        Check(frame and frame.shown and frame.MSUF_testMode, K.kind .. " test mode missed slot " .. index)
     end
 end
 
