@@ -337,6 +337,9 @@ local function InstallClientFacts(target)
 
     local namespace = _G.MSUF_NS
     if type(namespace) ~= "table" then Fail("WoW stubs did not create MSUF_NS") end
+    -- Font previews use the same text setter on every client.
+    _G.issecretvalue = _G.issecretvalue or function() return false end
+    assert(loadfile("MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Apply.lua"))("MidnightSimpleUnitFrames", namespace)
     -- Menu2 Support resolves the core's combat lock on MSUF.Public (Kernel/MSUF_Util.lua
     -- publishes it before Options loads); the generator never enters combat.
     local public = type(namespace.Public) == "table" and namespace.Public or {}

@@ -214,8 +214,8 @@ local function AddField(ui, parent, def, kind, getter, setter, values)
         M.BindDropdown(ui.ctx, field, Read, Write, meta)
         GuardScopeDropdown(ui, field)
     end
-    M.ControlSchema.Owned(field, "opt_fonts", "global")
     GP.RegisterControl(field, meta, title, kind, entries)
+    M.ControlSchema.Owned(field, "opt_fonts", "global")
     if def.help then M.AddControlTooltip(field, def.helpTitle or title, def.help, { hook = true }) end
     M.SetSearchTargetPrepare(field, function(self, target)
         parent.reveal(self, target)
