@@ -437,6 +437,7 @@ local function RefreshActiveOpponentPreviews(reason)
     elseif editMode and (globals.MSUF_ArenaTestMode == true or globals.MSUF_PreviewTestMode == true) then
         globals.MSUF_SyncArenaUnitframePreviewWithUnitEdit()
     end
+    if editMode then MSUF.PreviewAnimation.RepaintUnitSamples() end
 end
 local MaskHas = MSUF.PublicGlobals.MSUF_UF_MaskHas
 local function AddDirty(mask, flag)

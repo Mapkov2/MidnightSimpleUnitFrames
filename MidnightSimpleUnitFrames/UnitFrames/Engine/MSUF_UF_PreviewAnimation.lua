@@ -948,6 +948,8 @@ local function SyncUnitSamples()
   end
 end
 
+PA.RepaintUnitSamples = SyncUnitSamples
+
 -- Target changes also refresh their dependent frames next turn. Coalesce
 -- their notifications and release all subscriptions when the preview ends.
 local sampleEvents

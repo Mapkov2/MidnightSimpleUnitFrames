@@ -1112,6 +1112,35 @@ do
             end
         end
     end
+    -- Edit Mode's own writers (arrow keys, drag, popup and the bar's buttons) apply directly, not through the apply service.
+    assert(EM2.State.Enter("player"))
+    settle()
+    for _, key in ipairs({ "target", "focus", "pet", "boss", "arena" }) do
+        local unit = (key == "boss" or key == "arena") and key .. "1" or key
+        local f = core.Client.SupportsUnit(unit) and db[key].enabled ~= false and core.UF.frames[unit]
+        if f and f:IsShown() then
+            local function Shown()
+                local power = f.targetPowerBar
+                return ("name '%s', health '%s' %.2f, power %.2f"):format(tostring(f.nameText:GetText()), tostring(f.hpText:GetText()),
+                    Fraction(f.hpBar), power and power:IsShown() and Fraction(power) or 0)
+            end
+            EM2.State.SetUnitKey(key)
+            settle()
+            local open = Shown()
+            for label, write in pairs({
+                ["an arrow key step"] = function() EM2.Nudge.By(1, 0) end,
+                ["an applied position"] = function() EM2.Util.ApplySettingsForKeySafe(key) end,
+                ["a full apply"] = function() EM2.Util.ApplyAllSettingsSafe() end,
+            }) do
+                write()
+                assert(Shown() == open, ("%s in Edit Mode lost its sample after %s: %s, was %s"):format(key, label, Shown(), open))
+                settle()
+                assert(Shown() == open, ("%s in Edit Mode lost its sample later after %s: %s"):format(key, label, Shown()))
+            end
+        end
+    end
+    EM2.State.Exit("save")
+    settle()
     -- The sample fills the deficit and absorb slots of both families. An opponent that meets the open page keeps its own
     -- absorb when the page paints its samples again.
     for _, family in ipairs(FAMILIES) do

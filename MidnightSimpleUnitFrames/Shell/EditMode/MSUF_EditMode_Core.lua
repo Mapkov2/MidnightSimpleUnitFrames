@@ -205,10 +205,23 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
     return nextX, nextY, nextX ~= savedX or nextY ~= savedY
 end
 
+--- An apply runs the live elements, and they write "no unit" over an open sample. Every direct apply ends here and
+--- paints only the samples it touched again. key nil means all frames.
+local function RepaintEditSamples(key)
+    local UF = MSUF.UF
+    local family = key and (key:find("^boss") and "boss" or key:find("^arena") and "arena" or "unit")
+    if family ~= "boss" and family ~= "arena" then MSUF.PreviewAnimation.RepaintUnitSamples() end
+    if family == nil or family == "boss" then UF.SyncEditBossSamples() end
+    if family == nil or family == "arena" then UF.SyncEditArenaSamples() end
+end
+
+Util.RepaintEditSamples = RepaintEditSamples
+
 function Util.ApplyAllSettingsSafe()
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         UF.Apply(nil)
+        RepaintEditSamples()
         return true
     end
     return false
@@ -318,7 +331,9 @@ function Util.ApplySettingsForKeySafe(key)
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         RefreshUnitConfigSpec(UF, key)
-        return UF.Apply(key) == true
+        local applied = UF.Apply(key) == true
+        RepaintEditSamples(key)
+        return applied
     end
     return false
 end

@@ -556,7 +556,7 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
     return ApplyUnlocked(active, active and syncReason or offReason, opts)
   end
   local function SyncEditSamples()
-    if state.editMode and state.all and not BossPreviewCombatLocked() then applyFrames(true) end
+    if state.editMode and (state.all or state[kind]) and not BossPreviewCombatLocked() then applyFrames(true) end
   end
   return Apply, ClearCombat, ApplyPage, Sync, SyncEditSamples
 end

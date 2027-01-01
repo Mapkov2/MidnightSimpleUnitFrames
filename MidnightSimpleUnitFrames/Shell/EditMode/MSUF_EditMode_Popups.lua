@@ -359,10 +359,14 @@ end
 
 local function ApplyPowerLayoutForUnitKey(key, detached)
     local ApplyService = MSUF.ApplyService
+    local applied
     if ApplyService and type(ApplyService.ApplyPowerLayout) == "function" then
-        return ApplyService.ApplyPowerLayout(key, detached == true, true)
+        applied = ApplyService.ApplyPowerLayout(key, detached == true, true)
+    else
+        applied = MSUF.Require("MSUF_ApplyPowerBarEmbedLayout_ForUnitKey", CALLER)(key, true)
     end
-    return MSUF.Require("MSUF_ApplyPowerBarEmbedLayout_ForUnitKey", CALLER)(key, true)
+    U.RepaintEditSamples(key)
+    return applied
 end
 
 --- Arena frames: the PvP trinket icon's switch, size, layer and offset, the
