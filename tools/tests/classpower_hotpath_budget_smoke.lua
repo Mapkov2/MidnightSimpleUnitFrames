@@ -192,6 +192,459 @@ do
     Refresh("THICKOUTLINE")
 end
 
+local function CheckClassMarks(toc, vehicle)
+    local client = dofile(repo .. "/tools/tests/client_world.lua").New(repo, toc)
+    local originalHook, originalMax, originalType = hooksecurefunc, UnitPowerMax, UnitPowerType
+    local maximum, vehicleMax, comboReads = 5, 5, 0
+    local emberPower
+    local rule = { target = "CLASS", mode = "PERCENT", value = 50, mark = true }
+    local t = World.Start(repo, toc, "ROGUE", 1, PT_ENERGY, {
+        classPowerShape = "CIRCLE", classPowerShapeAlign = "LEFT", classPowerHeight = 12,
+        classPowerGap = 0, classPowerWidthMode = "custom", classPowerWidth = 300, resourceMarks = { rule },
+    }, { beforeLoad = function(env, state)
+        state.vehicle = vehicle
+        env.defaultShown, hooksecurefunc = true, client.env.hooksecurefunc
+        UnitPowerType = function() return PT_ENERGY, "ENERGY" end
+        local unitMax = UnitPowerMax
+        UnitPowerMax = function(unit, power, unmodified)
+            if power == PT_COMBO then
+                if unit == "vehicle" then return vehicleMax end
+                comboReads = comboReads + 1
+                return maximum
+            end
+            if emberPower and power == emberPower then return unmodified and 40 or 8 end
+            return unitMax(unit, power, unmodified)
+        end
+    end })
+    local cp, b = t.CP, MSUF_DB.bars
+    local mark
+    for _, child in ipairs({ cp.container:GetChildren() }) do
+        if child.marks then mark = child.marks[1] end
+    end
+    local function Check(expected)
+        t.env:RunTimers()
+        assert(mark and mark.rule == rule and mark:IsShown() and mark:GetParent():IsShown())
+        local _, _, edge, x = mark:GetPoint()
+        if edge == "TOPRIGHT" then x = cp.container:GetWidth() + x end
+        assert(math.abs(x - expected) < 0.001, "class mark at " .. x .. ", expected " .. expected)
+    end
+    local refreshLayout = t.ns.Require("MSUF_ClassPower_RefreshLayout", "class marks")
+    Check(30)
+    -- Registration order can differ from the fixture's frame creation order.
+    local listener
+    for _, frame in ipairs(t.env.frames) do
+        if frame:IsEventRegistered("UNIT_MAXPOWER") and debug.getinfo(frame.scripts.OnEvent, "S").source:find("MSUF_CP_ResourceMarks.lua", 1, true) then
+            listener = frame
+        end
+    end
+    assert(listener)
+    local builds, placements = 0, 0
+    local unregister, clear = listener.UnregisterAllEvents, mark.ClearAllPoints
+    listener.UnregisterAllEvents = function(self)
+        builds = builds + 1
+        return unregister(self)
+    end
+    local function Dispatch(frame)
+        assert(frame:IsEventRegistered("UNIT_MAXPOWER"))
+        frame.scripts.OnEvent(frame, "UNIT_MAXPOWER", "player", "COMBO_POINTS")
+    end
+    -- Waiting for six combo points must leave the separate Energy line alone.
+    local playerBar = t.env:CreateFrame("StatusBar", nil, cp._pf)
+    playerBar:SetSize(300, 10)
+    cp._pf.targetPowerBar = playerBar
+    b.resourceMarks[2] = { target = "PLAYER", mode = "PERCENT", value = 50, mark = true }
+    rule.mode, rule.value, rule.mark, rule.threshold = "ABSOLUTE", 6, false, true
+    rule.color = { 0.123, 0.321, 0.456 }
+    assert(refreshLayout())
+    local playerMark
+    for _, child in ipairs({ playerBar:GetChildren() }) do
+        if child.marks then playerMark = child.marks[1] end
+    end
+    assert(playerMark and playerMark:IsShown() and not mark:IsShown())
+    local clearPlayer = playerMark.ClearAllPoints
+    playerMark.ClearAllPoints = function(self)
+        placements = placements + 1
+        return clearPlayer(self)
+    end
+    if not vehicle then
+        assert(t.eventFrame:IsEventRegistered("PLAYER_TALENT_UPDATE"))
+        t.env:RunTimers()
+        maximum, builds, placements = 4, 0, 0
+        t.env:FireEvent("PLAYER_TALENT_UPDATE")
+        t.env:RunTimers()
+        assert(cp.currentMax == 4 and builds == 0 and placements == 0 and playerMark:IsShown(),
+            "ineligible talent change rebuilt Energy")
+    end
+    local function WaitingMax(value, marksFirst)
+        if vehicle then
+            vehicleMax = value
+            t.env:FireEvent("UNIT_MAXPOWER", "vehicle", "COMBO_POINTS")
+        else
+            maximum = value
+            Dispatch(marksFirst and listener or t.eventFrame)
+            Dispatch(marksFirst and t.eventFrame or listener)
+        end
+        t.env:RunTimers()
+    end
+    local function CheckWaiting(first)
+        t.env:RunTimers()
+        builds, placements, comboReads = 0, 0, 0
+        for i = 1, 3 do WaitingMax(5, first) end
+        if not vehicle then
+            assert(comboReads == 3, "waiting MAX reread player combo points")
+            comboReads = 0
+            t.env:FireEvent("PLAYER_TALENT_UPDATE")
+            t.env:RunTimers()
+            assert(comboReads == 1, "waiting talent reread player combo points")
+        end
+        assert(builds == 0 and placements == 0 and playerMark:IsShown(), "waiting class rule rebuilt Energy")
+        WaitingMax(7, first)
+        assert(builds == 1 and placements == 1)
+        t.S.combo = 6
+        t.env:FireEvent("UNIT_POWER_FREQUENT", vehicle and "vehicle" or "player", "COMBO_POINTS")
+        assert(cp.bars[1]:GetStatusBarColor() == rule.color[1], "waiting class threshold did not activate")
+        t.S.combo = 3
+        WaitingMax(5, first)
+        assert(cp.bars[1]:GetStatusBarColor() ~= rule.color[1])
+    end
+    CheckWaiting(true)
+    if not vehicle then
+        CheckWaiting(false)
+        if toc == "Mists" then
+            -- The same provider converts unmodified embers to slots. The mark
+            -- denominator still comes from the separate native display read.
+            local constants = t.ns.Require("MSUF_CP_CONST", "class marks")
+            emberPower = constants.PT.BurningEmbers
+            local resolve = t.ns.ClassPowerConfig.CreateMaxResolver(t.ns.CPClient.UnitPowerMax)
+            local count, raw = resolve(emberPower, constants.CPK.MODE.FRACTIONAL)
+            assert(count == 4 and raw == nil and UnitPowerMax("player", emberPower) == 8)
+            playerMark.ClearAllPoints, listener.UnregisterAllEvents = clearPlayer, unregister
+            hooksecurefunc, UnitPowerMax, UnitPowerType = originalHook, originalMax, originalType
+            return
+        end
+        -- Keep spell subscriptions even when the spell cannot use combo points.
+        local spell = { target = "PLAYER", mode = "SPELL", resource = "MANA", spellID = 123, mark = true }
+        b.resourceMarks[3] = spell
+        assert(refreshLayout() and listener:IsEventRegistered("SPELLS_CHANGED"))
+        CheckWaiting(true)
+
+        local info, cost = C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost
+        local known, bank = C_SpellBook.IsSpellInSpellBook, Enum.SpellBookSpellBank
+        local energy = b.resourceMarks[2]
+        local power, price, samples = PT_ENERGY, 35, 0
+        Enum.SpellBookSpellBank = bank or { Player = 1 }
+        C_SpellBook.IsSpellInSpellBook = function() return true end
+        C_Spell.GetSpellInfo = function(id) return { spellID = id } end
+        C_Spell.GetSpellPowerCost = function(id)
+            samples = samples + 1
+            return { { type = power, cost = id == 456 and 9 or price } }
+        end
+        b.resourceMarks[2], b.resourceMarks[3] = spell, nil
+        spell.resource = "ENERGY"
+        assert(refreshLayout() and select(4, playerMark:GetPoint()) == 105)
+        CheckWaiting(false)
+        price = 40
+        t.env:FireEvent("UNIT_MAXPOWER", "player", "ENERGY")
+        t.env:RunTimers()
+        assert(select(4, playerMark:GetPoint()) == 120)
+
+        -- Recheck each cost once without moving Energy until a spell becomes affordable.
+        spell.target, spell.resource, power = "CLASS", "COMBO_POINTS", PT_COMBO
+        b.resourceMarks[2], b.resourceMarks[3] = energy, spell
+        local function CheckWaitingSpells(initial, first, count)
+            price = initial
+            assert(refreshLayout())
+            t.env:RunTimers()
+            assert(not mark:IsShown() and playerMark:IsShown() and listener:IsEventRegistered("SPELLS_CHANGED"))
+            builds, placements, samples = 0, 0, 0
+            for i = 1, 3 do WaitingMax(5, first) end
+            assert(samples == 3 * count and builds == 0 and placements == 0, "waiting spell rebuilt Energy")
+            price, samples = 4, 0
+            WaitingMax(5, first)
+            assert(samples == count and builds == 1 and placements == 1, "duplicate spell cost or missing refresh")
+            assert(mark:IsShown() and mark.rule == spell and select(4, mark:GetPoint()) == 48)
+        end
+        for _, first in ipairs({ true, false }) do
+            CheckWaitingSpells(8, first, 1)
+            CheckWaitingSpells({ __secret = true }, first, 1)
+        end
+        rule.enabled = false
+        CheckWaitingSpells({ __secret = true }, true, 1)
+        -- Returning to a previous maximum can unlock a spell without resizing the row.
+        local function RecoverWaiting(value, initialPrice, interim, newPrice, expected, interimSamples)
+            price = initialPrice
+            WaitingMax(value, true)
+            local count = cp.currentMax
+            price, builds, placements = newPrice, 0, 0
+            for _, first in ipairs({ true, false }) do
+                comboReads, samples = 0, 0
+                WaitingMax(interim, first)
+                assert(comboReads == 1 and samples == (interimSamples or 0), "redundant waiting MAX read")
+            end
+            for i = 1, 2 do
+                comboReads, samples = 0, 0
+                t.env:FireEvent("PLAYER_TALENT_UPDATE")
+                t.env:RunTimers()
+                assert(comboReads == 1 and samples == 0, "redundant waiting talent read")
+            end
+            assert(cp.currentMax == count and not mark:IsShown() and builds == 0 and placements == 0)
+            maximum, samples, comboReads = value, 0, 0
+            t.env:FireEvent("PLAYER_TALENT_UPDATE")
+            t.env:RunTimers()
+            assert(cp.currentMax == count and comboReads == 1 and samples == 1 and builds == 1 and placements == 1)
+            assert(mark:IsShown() and mark.rule == spell and select(4, mark:GetPoint()) == expected)
+        end
+        RecoverWaiting(7, 8, { __secret = true }, 4, 48)
+        RecoverWaiting(7, 8, nil, 4, 48)
+        RecoverWaiting(12, 13, 10, 11, 110, 1)
+        RecoverWaiting(1, 2, 0, 1, 12)
+        price = 8
+        WaitingMax(5, true)
+        WaitingMax(4, false)
+        samples, builds, placements = 0, 0, 0
+        for i = 1, 3 do t.env:FireEvent("PLAYER_TALENT_UPDATE") end
+        t.env:RunTimers()
+        assert(samples == 0 and builds == 0 and placements == 0)
+        price = 4
+        WaitingMax(4, true)
+        assert(samples == 1 and builds == 1 and mark:IsShown() and select(4, mark:GetPoint()) == 48)
+        WaitingMax(5, false)
+        b.resourceMarks[4] = { target = "CLASS", mode = "SPELL", spellID = 456, mark = true }
+        CheckWaitingSpells(8, false, 2)
+        rule.enabled, b.resourceMarks[3], b.resourceMarks[4] = nil, nil, nil
+        C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost = info, cost
+        C_SpellBook.IsSpellInSpellBook, Enum.SpellBookSpellBank = known, bank
+    end
+    playerMark.ClearAllPoints = clearPlayer
+    rule.mode, rule.value, rule.mark, rule.threshold = "PERCENT", 50, true, nil
+    b.resourceMarks[2], cp._pf.targetPowerBar = nil, nil
+    assert(refreshLayout())
+    Check(30)
+    mark.ClearAllPoints = function(self)
+        placements = placements + 1
+        return clear(self)
+    end
+    if vehicle then
+        -- The controller sizes the row from player power. Its marks read the vehicle's maximum.
+        assert(cp.isVehicle and t.eventFrame:IsEventRegistered("UNIT_MAXPOWER"))
+        local function Fire(unit, count, expectedBuilds, expectedPlacements)
+            builds, placements = 0, 0
+            t.env:FireEvent("UNIT_MAXPOWER", unit, "COMBO_POINTS")
+            t.env:RunTimers()
+            local last = cp.bars[count]
+            assert(cp.currentMax == count and last:IsShown())
+            assert(not cp.bars[count + 1] or not cp.bars[count + 1]:IsShown())
+            local edge = select(4, last:GetPoint()) + last:GetWidth()
+            Check(edge / 2)
+            assert(builds == expectedBuilds and placements == expectedPlacements)
+        end
+        maximum = 4
+        Fire("player", 4, 0, 1)
+        Fire("player", 4, 0, 0)
+        maximum = 5
+        Fire("player", 5, 0, 1)
+        maximum = 0
+        Fire("player", 1, 0, 1)
+        Fire("player", 1, 0, 0)
+        b.classPowerWidthMode = "auto_pips"
+        assert(refreshLayout())
+        t.env:RunTimers()
+        maximum = 4
+        Fire("player", 4, 0, 1)
+        Fire("player", 4, 0, 0)
+        rule.mode, rule.value = "ABSOLUTE", 3
+        assert(refreshLayout())
+        Check(48 * 3 / 5)
+        vehicleMax = 6
+        Fire("vehicle", 4, 1, 1)
+        listener.UnregisterAllEvents, mark.ClearAllPoints = unregister, clear
+        hooksecurefunc, UnitPowerMax, UnitPowerType = originalHook, originalMax, originalType
+        return
+    end
+
+    b.classPowerShapeAlign, b.classPowerGap, rule.value = "CENTER", 2, 20
+    assert(refreshLayout())
+    Check(116 + 68 * 0.2)
+    b.classPowerShapeAlign, b.classPowerFillReverse = "RIGHT", true
+    assert(refreshLayout())
+    Check(300 - 68 * 0.2)
+    local previousViewer = EssentialCooldownViewer
+    EssentialCooldownViewer = t.env:CreateFrame("Frame", nil, UIParent)
+    EssentialCooldownViewer:SetSize(300, 30)
+    b.classPowerWidthMode, b.classPowerShapeAlign = "cooldown", "LEFT"
+    cp.CDMWidthSyncLayouts(true)
+    assert(cp.bars[1]:GetWidth() == 12 and select(4, cp.bars[1]:GetPoint()) == -232)
+    Check(68 * 0.8)
+    EssentialCooldownViewer, b.classPowerWidthMode = previousViewer, "custom"
+    b.classPowerShape = "BAR"
+    assert(refreshLayout())
+    Check(240)
+
+    local function OrderedMax(value, marksFirst, expected)
+        t.env:RunTimers()
+        maximum, builds, placements = value, 0, 0
+        Dispatch(marksFirst and listener or t.eventFrame)
+        Dispatch(marksFirst and t.eventFrame or listener)
+        t.env:RunTimers()
+        assert(cp.currentMax == value)
+        if expected then Check(expected) else assert(not mark:IsShown()) end
+        assert(builds == 1 and placements == (expected and 1 or 0), "duplicate or missing class mark refresh")
+    end
+    b.classPowerShape, b.classPowerGap, b.classPowerFillReverse = "CIRCLE", 0, false
+    b.classPowerShapeAlign, rule.mode, rule.value = "LEFT", "ABSOLUTE", 2
+    assert(refreshLayout())
+    for _, first in ipairs({ true, false }) do
+        OrderedMax(7, first, 24)
+        OrderedMax(5, first, 24)
+        rule.value = 6
+        assert(refreshLayout())
+        assert(not mark:IsShown())
+        OrderedMax(7, first, 72)
+        OrderedMax(5, first, nil)
+        rule.mode, rule.value = "PERCENT", 50
+        assert(refreshLayout())
+        OrderedMax(7, first, 42)
+        OrderedMax(5, first, 30)
+        b.classPowerWidthMode, rule.mode, rule.value = "auto_pips", "ABSOLUTE", 2
+        assert(refreshLayout())
+        OrderedMax(7, first, 24)
+        OrderedMax(5, first, 24)
+        b.classPowerWidthMode = "custom"
+        assert(refreshLayout())
+    end
+    -- Different denominators can produce the same fallback or clamped pip count.
+    -- Check the talent event in isolation, then repeat it and confirm with MAX.
+    local function SameCount(value, count, expected)
+        maximum, builds, placements = value, 0, 0
+        for _, event in ipairs({ "PLAYER_TALENT_UPDATE", "PLAYER_TALENT_UPDATE", "UNIT_MAXPOWER" }) do
+            if event == "UNIT_MAXPOWER" then t.env:FireEvent(event, "player", "COMBO_POINTS")
+            else t.env:FireEvent(event) end
+            t.env:RunTimers()
+            assert(cp.currentMax == count)
+            if expected then Check(expected) else assert(not mark:IsShown(), "stale class denominator") end
+            if event == "PLAYER_TALENT_UPDATE" then
+                assert(builds == 1 and placements == (expected and 1 or 0), "missing or repeated talent refresh")
+            end
+        end
+    end
+    rule.value = 6
+    assert(refreshLayout())
+    OrderedMax(7, true, 72)
+    SameCount({ __secret = true }, 7, nil)
+    SameCount(7, 7, 72)
+    maximum = 12
+    t.env:FireEvent("UNIT_MAXPOWER", "player", "COMBO_POINTS")
+    Check(60)
+    SameCount(15, 10, 48)
+    listener.UnregisterAllEvents, mark.ClearAllPoints = unregister, clear
+
+    -- A talent change can resize the row before the next maximum event.
+    local function ChangeMax(value, event)
+        maximum = value
+        t.env:FireEvent(event, "player", "COMBO_POINTS")
+        t.env:RunTimers()
+        assert(cp.currentMax == value)
+    end
+    local function CheckThreshold()
+        t.S.combo = 1
+        t.env:FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+        assert(cp.bars[1]:GetStatusBarColor() ~= rule.color[1])
+        t.S.combo = 2
+        t.env:FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+        assert(cp.bars[1]:GetStatusBarColor() == rule.color[1], "stale class threshold")
+    end
+    ChangeMax(7, "UNIT_MAXPOWER")
+    b.classPowerWidth = 84
+    rule.mode, rule.value, rule.threshold, rule.color = "ABSOLUTE", 2, true, { 0.123, 0.321, 0.456 }
+    t.S.combo = 2
+    assert(refreshLayout())
+    Check(24)
+    ChangeMax(5, "PLAYER_TALENT_UPDATE")
+    Check(24)
+    CheckThreshold()
+    ChangeMax(5, "UNIT_MAXPOWER")
+    Check(24)
+    b.classPowerWidth = 300
+    assert(refreshLayout())
+    ChangeMax(7, "PLAYER_TALENT_UPDATE")
+    Check(24)
+    CheckThreshold()
+    ChangeMax(7, "UNIT_MAXPOWER")
+    Check(24)
+    ChangeMax(5, "UNIT_MAXPOWER")
+    rule.value, b.classPowerFillReverse, b.classPowerShapeAlign = 6, true, "RIGHT"
+    assert(refreshLayout())
+    assert(not mark:IsShown())
+    ChangeMax(7, "PLAYER_TALENT_UPDATE")
+    Check(300 - 6 * 12)
+    ChangeMax(5, "PLAYER_TALENT_UPDATE")
+    assert(not mark:IsShown())
+    ChangeMax(7, "UNIT_MAXPOWER")
+    Check(300 - 6 * 12)
+    rule.value, rule.mark = 2, false
+    assert(refreshLayout())
+    ChangeMax(5, "PLAYER_TALENT_UPDATE")
+    ChangeMax(7, "PLAYER_TALENT_UPDATE")
+    CheckThreshold()
+    assert(not mark:IsShown())
+    b.resourceMarks = nil
+    assert(refreshLayout())
+    assert(not mark:IsShown() and not cp.RefreshClassMarkMaximum)
+    hooksecurefunc, UnitPowerMax, UnitPowerType = originalHook, originalMax, originalType
+end
+CheckClassMarks("Mainline", false)
+CheckClassMarks("Mists", false)
+CheckClassMarks("Mists", true)
+
+-- A combat form change suspends the numeric binding until regen. Ironfur has
+-- a fixed slot count and no numeric power type for the old mark to sample.
+do
+    local client = dofile(repo .. "/tools/tests/client_world.lua").New(repo, "Mainline")
+    local originalHook, originalPower, originalMax = hooksecurefunc, UnitPower, UnitPowerMax
+    local rule = { target = "CLASS", mode = "ABSOLUTE", value = 2, mark = true }
+    local t = World.Start(repo, "Mainline", "DRUID", 3, PT_ENERGY, {
+        showGuardianIronfur = true, classPowerShape = "CIRCLE", classPowerShapeAlign = "LEFT",
+        classPowerHeight = 12, classPowerGap = 0, classPowerWidthMode = "custom",
+        classPowerWidth = 300, resourceMarks = { rule },
+    }, { beforeLoad = function(env, state)
+        state.form = 1
+        env.defaultShown, hooksecurefunc = true, client.env.hooksecurefunc
+        World.StrictPowerTypes()
+    end })
+    local cp = t.CP
+    local mark = assert(cp.druidMarkVisual:GetParent().marks[1])
+    local function CheckCat()
+        assert(cp.powerType == PT_COMBO and cp.RefreshClassMarkMaximum)
+        assert(mark.rule == rule and mark:IsShown() and select(4, mark:GetPoint()) == 24,
+            "Cat combo mark should occupy two of five 12px slots")
+    end
+    local function ChangeForm(primary, form)
+        t.S.primary, t.S.form = primary, form
+        t.env:FireEvent("UPDATE_SHAPESHIFT_FORM")
+        t.env:AdvanceTime(0.2)
+        t.env:RunTimers()
+    end
+    CheckCat()
+    local bound = cp.RefreshClassMarkMaximum
+    assert(cp._liteBindingsActive and t.eventFrame:IsEventRegistered("UPDATE_SHAPESHIFT_FORM"))
+    t.S.inCombat = true
+    t.env:FireEvent("PLAYER_REGEN_DISABLED")
+    ChangeForm(World.PT.RAGE, 5)
+    assert(cp.powerType == "IRONFUR" and cp.structuralPowerType == cp.powerType and cp.currentMax == 1)
+    assert(cp.RefreshClassMarkMaximum == bound and mark.rule == rule and not mark:IsShown())
+    ChangeForm(World.PT.RAGE, 5)
+    assert(cp.RefreshClassMarkMaximum == bound and mark.rule == rule and not mark:IsShown(),
+        "the suspended Cat mark must stay bound without rebuilding in combat")
+    t.S.inCombat = false
+    t.env:FireEvent("PLAYER_REGEN_ENABLED")
+    t.env:RunTimers()
+    assert(not cp.RefreshClassMarkMaximum and not mark.rule and not mark:IsShown(),
+        "regen should retire the Cat binding for Ironfur")
+    ChangeForm(PT_ENERGY, 1)
+    CheckCat()
+    hooksecurefunc, UnitPower, UnitPowerMax = originalHook, originalPower, originalMax
+end
+
 do
     local t = Start("Mainline", "ROGUE", 1, PT_ENERGY)
     assert(t.CP.visible and t.CP.powerType == PT_COMBO, "Midnight Rogue did not route combo points")

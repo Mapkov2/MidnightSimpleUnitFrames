@@ -402,6 +402,8 @@ builders.LAYOUT = function(E)
                 startX = math_floor(spare / 2 + 0.5)
             end
             local rightInset = spare - startX
+            CP.pipInset = (fillReverse and rightInset or startX) * pixel
+            CP.pipSpan = (framePixels - spare) * pixel
             local xPos = 0
             for i = 1, maxPower do
                 local bar = CP.bars[i]
@@ -434,6 +436,7 @@ builders.LAYOUT = function(E)
                 if CP.ticks[i] then CP_LayoutShown(CP.ticks[i], false) end
             end
         else
+            CP.pipInset, CP.pipSpan = nil, nil
             local xPos = 0
             local prevBoundary = 0
             for i = 1, maxPower do
@@ -546,10 +549,11 @@ builders.LAYOUT = function(E)
     --- Applies size, anchor, segment placement, tick separators, and outline.
     --- This is warm-path code: it can run often during option changes, but it
     --- must not be called for every power value update.
-    local function CP_Layout(playerFrame, maxPower, height, powerType, geometryOnly)
+    local function CP_Layout(playerFrame, maxPower, height, powerType, geometryOnly, refreshMarks)
         if not CP.container or maxPower <= 0 then return end
         if not Layout.Gate(playerFrame, maxPower, height, powerType) then return end
         Layout.Prepare()
+        local moveOnResize
         if CP.output then
             pass.widthPixels = math_max(maxPower, math_floor(CP.width / pass.pixel + 0.5))
             pass.userW = pass.widthPixels * pass.pixel
@@ -565,8 +569,14 @@ builders.LAYOUT = function(E)
             end
         else
             Layout.ResolveWidth()
+            -- A player maximum can resize an auto-fit vehicle row without changing its rules.
+            moveOnResize = refreshMarks and not geometryOnly and CP.layoutWidth ~= pass.userW
+            if moveOnResize then CP.movingClassMarks = true end
             Layout.Position()
+            if moveOnResize then CP.movingClassMarks = nil end
         end
+        local sameWidth = refreshMarks and CP.layoutWidth == pass.userW
+        local oldInset, oldSpan, oldReverse = CP.pipInset, CP.pipSpan, pass.fillReverse
         Layout.Outline()
         Layout.Metrics()
         Layout.Surface()
@@ -582,6 +592,10 @@ builders.LAYOUT = function(E)
         end
         Layout.PlaceBars(keepBackgrounds)
         Layout.Finish()
+        -- Light layouts skip the extras pass, and a shifted row need not resize its host.
+        if moveOnResize or (sameWidth and (oldInset ~= CP.pipInset or oldSpan ~= CP.pipSpan or oldReverse ~= pass.fillReverse)) then
+            refreshMarks()
+        end
         return true
     end
 

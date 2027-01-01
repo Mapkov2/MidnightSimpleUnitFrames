@@ -100,6 +100,7 @@ local events
 local SIGNED, STAGGER
 local pending, nextManaMark, nextPlayerMark, waitingPower, waitingToken
 local staggerView, staggerHost, staggerMax
+local classUnit, nextClassMark, waitingClassSpells, classDenominator, sharedToken, resizeQueued
 local function Number(v) return E.NotSecret(v) and type(v) == "number" and v == v end
 
 -- The colour of the last threshold rule a plain fraction passes, or nil for
@@ -297,6 +298,9 @@ local function Disable()
     pending, nextManaMark = false, nil
     nextPlayerMark, waitingPower, waitingToken = nil, nil, nil
     E.CP.PaintStaggerMarks = nil
+    E.CP.RefreshClassMarks, E.CP.RefreshClassMarkMaximum = nil, nil
+    classUnit, nextClassMark, resizeQueued = nil, nil, nil
+    classDenominator, sharedToken, waitingClassSpells = nil, nil, nil
     staggerView, staggerHost, staggerMax = nil, nil, nil
     for _, view in pairs(views) do
         local wasEnabled = view.enabled
@@ -331,7 +335,11 @@ local function Overlay(host)
         overlays[host] = overlay
         if E.RequestRefresh and host.HookScript then
             host:HookScript("OnSizeChanged", function()
-                if overlay.used and E.RequestRefresh then E.RequestRefresh() end
+                if E.CP.movingClassMarks and host == (E.CP.druidVisual or E.CP.container) then return end
+                if overlay.used and E.RequestRefresh then
+                    resizeQueued = true
+                    E.RequestRefresh()
+                end
             end)
         end
     end
@@ -353,10 +361,17 @@ local function Axis(rule, host)
     return orientation == "VERTICAL", reverse == true, false
 end
 local function Place(texture, overlay, host, vertical, reverse, fraction, size)
-    local length
-    if vertical then length = host:GetHeight() else length = host:GetWidth() end
-    if not Number(length) or length <= 0 then return false end
-    local offset = length * fraction
+    local offset
+    local class = texture.rule.target == "CLASS"
+    if class and size then texture.classFraction = fraction end
+    if class and E.CP.pipSpan then
+        offset = E.CP.pipInset + E.CP.pipSpan * fraction
+    else
+        local length
+        if vertical then length = host:GetHeight() else length = host:GetWidth() end
+        if not Number(length) or length <= 0 then return false end
+        offset = length * fraction
+    end
     texture:ClearAllPoints()
     if vertical then
         local edge, y = reverse and "TOP" or "BOTTOM", reverse and -offset or offset
@@ -367,7 +382,7 @@ local function Place(texture, overlay, host, vertical, reverse, fraction, size)
         local edge, x = reverse and "RIGHT" or "LEFT", reverse and -offset or offset
         texture:SetPoint("TOP", overlay, "TOP" .. edge, x, 0)
         texture:SetPoint("BOTTOM", overlay, "BOTTOM" .. edge, x, 0)
-        texture:SetWidth(size)
+        if size then texture:SetWidth(size) end
     end
     return true
 end
@@ -423,11 +438,68 @@ local function Target(rule)
         if Number(power) then return player.targetPowerBar, power, token end
     end
 end
-local function Refresh(minMana, minPlayer, sampleManaMax)
-    if InCombatLockdown and InCombatLockdown() then
-        pending = true
-        events:RegisterEvent("PLAYER_REGEN_ENABLED")
-        return
+local function DeferInCombat()
+    if not (InCombatLockdown and InCombatLockdown()) then return false end
+    pending = true
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return true
+end
+-- Geometry-only layouts keep the compiled fractions.
+local function RepositionClassMarks()
+    if DeferInCombat() then return end
+    local host = E.CP.druidVisual or E.CP.container
+    local overlay = overlays[host]
+    local reverse = E.db.bars.classPowerFillReverse == true
+    for _, texture in ipairs(overlay.marks) do
+        if texture.placed and texture.rule.mark ~= false then
+            Place(texture, overlay, host, false, reverse, texture.classFraction)
+        end
+    end
+end
+local Refresh
+local function RefreshClassMaximum(rawMax, token, classOnly, laidOut)
+    if resizeQueued or pending then return end
+    if classOnly and not laidOut then
+        -- Only absolute rules depend on the denominator at unchanged geometry.
+        -- Converted or synthetic counts cannot substitute for the native maximum.
+        if classDenominator == nil then return end
+        if rawMax == nil then
+            local maximum = UnitPowerMax(classUnit, E.CP.powerType)
+            rawMax = Number(maximum) and maximum or false
+        end
+        if rawMax == classDenominator then return end
+    end
+    -- An alias or missing token can also invalidate a player or mana view.
+    -- The vehicle maximum belongs exclusively to CLASS.
+    if (nextClassMark or waitingClassSpells) and (classOnly or classUnit == "vehicle"
+        or (token and token == E.CP.powerToken and not sharedToken)
+        or (#active == 0 and not nextManaMark and not nextPlayerMark)) then
+        if rawMax == nil then rawMax = UnitPowerMax(classUnit, E.CP.powerType) end
+        -- A skipped rebuild must still advance the comparison for the next talent event.
+        rawMax = Number(rawMax) and rawMax or false
+        if classUnit == "player" then classDenominator = rawMax end
+        if not rawMax or rawMax <= 0 then return end
+        if not nextClassMark or rawMax < nextClassMark then
+            if not waitingClassSpells then return end
+            return Refresh(nil, nil, nil, rawMax, waitingClassSpells)
+        end
+    end
+    Refresh(nil, nil, nil, rawMax)
+end
+Refresh = function(minMana, minPlayer, sampleManaMax, classMax, spellSamples)
+    if DeferInCombat() then return end
+    -- Waiting rules hold no prices between events. An affordable sample belongs
+    -- to this rebuild only, which detaches the table in Disable below.
+    if spellSamples then
+        local ready = false
+        for rule in pairs(spellSamples) do
+            local cost = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, E.CP.powerType)
+            if cost and cost <= classMax then
+                spellSamples[rule] = cost
+                ready = true
+            end
+        end
+        if not ready then return end
     end
     -- A waiting mark alone does not invalidate any drawn view below its threshold.
     -- Without a token either pool can recover. Reuse both reads even if only one is accessible.
@@ -442,11 +514,13 @@ local function Refresh(minMana, minPlayer, sampleManaMax)
         playerMax = UnitPowerMax("player", playerPower)
         if not manaReady and (not Number(playerMax) or playerMax <= 0 or playerMax < minPlayer) then return end
     end
+    local maxUnit = classUnit
     Disable()
     local rules = E.db.bars.resourceMarks or {}
     local hostCounts = {}
     local powerUnits, maxUnits = {}, {}
     local targetChanges, spellCosts = false, false
+    local classActive = false
     for _, rule in ipairs(rules) do
         if rule.enabled ~= false and rule.mode == "SPELL" then spellCosts = true end
         local host, power, token, bars = Target(rule)
@@ -454,20 +528,54 @@ local function Refresh(minMana, minPlayer, sampleManaMax)
             local unit = rule.target == "CLASS" and E.ClassPowerUnit and E.ClassPowerUnit() or "player"
             local powerEvent = rule.target == "CLASS" and E.ClassPowerEvent and E.ClassPowerEvent() or "UNIT_POWER_FREQUENT"
             local value = tonumber(rule.value) or 0
-            if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
+            if rule.mode == "SPELL" then
+                if spellSamples and spellSamples[rule] ~= nil then value = spellSamples[rule]
+                else value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
+            end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
             local maximum
             if sampleManaMax and rule.target ~= "CLASS" then
                 maximum = rule.target == "ALTMANA" and sampleManaMax or host._msufPowerMax
             elseif minMana and rule.target ~= "CLASS" and power == 0 then maximum = manaMax
             elseif minPlayer and rule.target == "PLAYER" and power == playerPower then maximum = playerMax
+            elseif classMax ~= nil and rule.target == "CLASS" and unit == maxUnit then maximum = classMax
             elseif power ~= STAGGER then maximum = UnitPowerMax(unit, power) end
             -- Keep even an out-of-range absolute rule ready for a health increase.
             local dynamic = power == STAGGER and absolute and Number(value) and value >= 0
-            local fraction = dynamic and 0 or Number(value) and (absolute and Number(maximum) and maximum > 0 and value / maximum
+            local denominator = absolute and Number(maximum) and maximum or false
+            local fraction = dynamic and 0 or Number(value) and (denominator and denominator > 0 and value / denominator
                 or not absolute and value / 100)
             local vertical, reverse, signed = Axis(rule, host)
+            -- Even an out-of-range cost can become valid when the maximum grows.
+            if rule.target == "CLASS" and not E.sample and power ~= STAGGER
+                and (rule.mode ~= "SPELL" or MSUF.CPBuilders.ResourceMarkCostSupported())
+                and (rule.threshold == true or rule.mark ~= false) then
+                classUnit = unit
+                -- Player maxima can move vehicle pips, but only vehicle events recompile their rules.
+                if unit == "player" then
+                    E.CP.RefreshClassMarkMaximum = RefreshClassMaximum
+                    -- nil means no absolute rule, false means no public denominator.
+                    if absolute then classDenominator = denominator end
+                end
+                if not absolute or (fraction and fraction <= 1) then
+                    classActive = true
+                elseif not classActive then
+                    if rule.mode == "SPELL" then
+                        -- An unavailable price can recover at the same maximum.
+                        waitingClassSpells = waitingClassSpells or {}
+                        waitingClassSpells[rule] = false
+                    elseif Number(value) and value >= 0 and (not nextClassMark or value < nextClassMark) then
+                        nextClassMark = value
+                    end
+                    if nextClassMark or waitingClassSpells then maxUnits[unit] = true end
+                end
+            elseif rule.target ~= "CLASS" and (not token or token == E.CP.powerToken) then
+                sharedToken = true
+            end
             if fraction and fraction >= 0 and fraction <= 1 and vertical ~= nil then
+                if rule.target == "CLASS" and rule.mark ~= false and not E.sample then
+                    E.CP.RefreshClassMarks = RepositionClassMarks
+                end
                 local overlay = Overlay(host)
                 local count = (hostCounts[host] or 0) + 1
                 hostCounts[host] = count
@@ -530,6 +638,7 @@ local function Refresh(minMana, minPlayer, sampleManaMax)
             end
         end
     end
+    if classActive then nextClassMark, waitingClassSpells = nil, nil end
     for _, view in ipairs(active) do
         if view == staggerView then
             view.curve = nil
@@ -547,7 +656,7 @@ local function Refresh(minMana, minPlayer, sampleManaMax)
         events:RegisterEvent("PLAYER_ENTERING_WORLD")
         if E.SupportsEvent and E.SupportsEvent("TRAIT_CONFIG_UPDATED") then events:RegisterEvent("TRAIT_CONFIG_UPDATED") end
     end
-    if #active > 0 or maxUnits.player then
+    if #active > 0 or maxUnits.player or maxUnits.vehicle then
         local function Bind(event, units)
             if units.player and units.vehicle then events:RegisterUnitEvent(event, "player", "vehicle")
             elseif units.vehicle then events:RegisterUnitEvent(event, "vehicle")
@@ -600,28 +709,40 @@ local function OnEvent(_, event, unit, token)
             return
         end
         if event == "UNIT_MAXPOWER" then
-            if not E.NotSecret(unit) then return end
+            if not E.NotSecret(unit) or not E.NotSecret(token) then return end
+            -- The controller owns this event after layout, regardless of listener order.
+            local cp = E.CP
+            if unit == "player" and cp.RefreshClassMarkMaximum and cp.HandlesClassMaxPower(token) then return end
         else
             batchUnit, batchPower, batchSample = nil, nil, nil
             if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
                 for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
                 return
             end
+            if not E.NotSecret(token) then return end
         end
-        if not E.NotSecret(token) then return end
         for i = 1, #active do
             local view = active[i]
             if unit == view.unit and (event == "UNIT_MAXPOWER" or event == view.powerEvent)
                 and (not token or not view.token or token == view.token
                 or (view.classResource and E.AcceptPowerToken and E.AcceptPowerToken(view.power, token, view.token))) then
                 if event == "UNIT_MAXPOWER" then
-                    Refresh()
+                    if not resizeQueued then Refresh() end
                     return
                 end
                 PaintBatched(view)
             end
         end
-        if event == "UNIT_MAXPOWER" and unit == "player" and not pending then
+        if event == "UNIT_MAXPOWER" and not pending then
+            if classUnit and unit == classUnit then
+                local cp = E.CP
+                if not token or not cp.powerToken or token == cp.powerToken
+                    or (E.AcceptPowerToken and E.AcceptPowerToken(cp.powerType, token, cp.powerToken)) then
+                    RefreshClassMaximum(nil, token)
+                    return
+                end
+            end
+            if unit ~= "player" then return end
             if token == "MANA" and nextManaMark then
                 Refresh(nextManaMark)
             elseif token == nil and (nextManaMark or nextPlayerMark) then

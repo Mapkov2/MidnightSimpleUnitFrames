@@ -225,18 +225,19 @@ do
 
     --- Lightweight refresh for cases where the mode is still valid but the
     --- visible max or displayed values changed.
-    local function RefreshVisibleModeLight(newMax)
+    local function RefreshVisibleModeLight(newMax, fromMaxEvent, rawMax, token)
         if not CP.visible or not CP.powerType then return end
         local maxP = tonumber(newMax) or tonumber(CP.currentMax) or 1
         if maxP < 1 then maxP = 1 end
 
+        local laidOut
         if maxP ~= CP.currentMax then
             local pf = CP._pf or GetPlayerFrame()
             if pf then
                 local width = CP.layoutWidth
                 CP_EnsureBars(pf, maxP)
-                CP_Layout(pf, maxP, CP._layoutH or ((runtimeEnv._cpDB.bars and runtimeEnv._cpDB.bars.classPowerHeight) or 4),
-                    CP.powerType)
+                laidOut = CP_Layout(pf, maxP, CP._layoutH or ((runtimeEnv._cpDB.bars and runtimeEnv._cpDB.bars.classPowerHeight) or 4),
+                    CP.powerType, false, not CP.RefreshClassMarkMaximum and CP.RefreshClassMarks)
                 if CP.RefreshDruidFormStack then CP.RefreshDruidFormStack("class") end
                 if CP.layoutWidth ~= width then CP.RefreshClassWidthPlayerHP() end
             else
@@ -248,6 +249,8 @@ do
             if CP.outputs then CP.outputs.Refresh() end
         end
 
+        -- A fallback or clamped count can hide a changed rule denominator.
+        if CP.RefreshClassMarkMaximum then CP.RefreshClassMarkMaximum(rawMax, token, not fromMaxEvent, laidOut) end
         if PLAYER_CLASS == "ROGUE"
             and CP.renderMode == CPK.MODE.SEGMENTED
             and CP.powerType == PT.ComboPoints
@@ -265,19 +268,21 @@ do
         AM_UpdateValue()
     end
 
-    local function HandleMaxPowerEvent(powerToken)
-        OnManaUpdate(powerToken)
-
-        if not CP.visible or not CP.powerType then return end
+    local function HandlesClassMaxPower(powerToken)
+        if not CP.visible or not CP.powerType then return false end
         local mode = CP.renderMode
-        if mode ~= CPK.MODE.SEGMENTED and mode ~= CPK.MODE.FRACTIONAL then return end
-
+        if mode ~= CPK.MODE.SEGMENTED and mode ~= CPK.MODE.FRACTIONAL then return false end
         local expectedToken = CP.powerToken or POWER_TYPE_TOKENS[CP.powerType]
-        if powerToken and expectedToken and powerToken ~= expectedToken then
-            if not (AcceptPowerToken and AcceptPowerToken(CP.powerType, powerToken, expectedToken)) then return end
-        end
+        return not powerToken or not expectedToken or powerToken == expectedToken
+            or (AcceptPowerToken and AcceptPowerToken(CP.powerType, powerToken, expectedToken))
+    end
 
-        RefreshVisibleModeLight(GetResolvedVisibleMax())
+    local function HandleMaxPowerEvent(powerToken)
+        if not NotSecret(powerToken) then return end
+        OnManaUpdate(powerToken)
+        if not HandlesClassMaxPower(powerToken) then return end
+        local count, rawMax = GetResolvedVisibleMax()
+        RefreshVisibleModeLight(count, true, rawMax, powerToken)
     end
 
     local function HandleDisplayPowerEvent()
@@ -365,7 +370,8 @@ do
                 end
                 --- The low shard warning depends on the specialization, the count may not have moved.
                 if PLAYER_CLASS == "WARLOCK" then CP._segLastCur = nil end
-                RefreshVisibleModeLight(GetResolvedVisibleMax())
+                local count, rawMax = GetResolvedVisibleMax()
+                RefreshVisibleModeLight(count, false, rawMax)
             end
             return
         end
@@ -456,6 +462,7 @@ do
 
     builders.RUNTIME = function(env)
         CP, AM, CPK, PT = env.CP, env.AM, env.CPK, env.PT
+        CP.HandlesClassMaxPower = HandlesClassMaxPower
         POWER_TYPE_TOKENS, PLAYER_CLASS = env.POWER_TYPE_TOKENS, env.PLAYER_CLASS
         UnitPower, NotSecret, tonumber, C_Timer = env.UnitPower, env.NotSecret, env.tonumber, env.C_Timer
         GetPlayerFrame, CP_EnsureBars, CP_Layout = env.GetPlayerFrame, env.CP_EnsureBars, env.CP_Layout

@@ -1120,10 +1120,15 @@ end
 --- full refresh and of the light refresh (RUNTIME's GetResolvedVisibleMax).
 --- fallbackMax answers a segmented resource whose maximum is secret or
 --- missing: the full refresh guesses 5, a light refresh keeps its count.
+--- The second result is the native maximum, false if unavailable, nil if unsampled.
 function MSUF.ClassPowerConfig.CreateMaxResolver(UnitPowerMax, C_Spell, ClassicSpellMaxApplications)
+-- Only the provider that owns this reader can declare a single converted power.
+local nativeReader = UnitPowerMax == _G.UnitPowerMax
+local convertedPower = ClientCPProvider and UnitPowerMax == ClientCPProvider.UnitPowerMax
+    and ClientCPProvider.ConvertedMaxPowerType
 return function(powerType, renderMode, fallbackMax)
     local descriptor = CPConst.ModeDescriptors[renderMode]
-    local maxP
+    local maxP, rawMax
     if descriptor and descriptor.barCount then
         maxP = descriptor.barCount
     elseif renderMode == CPK.MODE.AURA_SEGMENTED then
@@ -1153,18 +1158,22 @@ return function(powerType, renderMode, fallbackMax)
         end
     else
         --- Standard / Fractional: UnitPowerMax
+        local nativeMaximum = nativeReader or (convertedPower and powerType ~= convertedPower)
         maxP = UnitPowerMax("player", powerType)
         if IsSecret(maxP) or maxP == nil then
+            if nativeMaximum then rawMax = false end
             --- Heuristic fallback (safe; most are 5-6)
             if powerType == PT.Runes then maxP = 6
             elseif powerType == PT.ComboPoints then maxP = 7
             else maxP = fallbackMax or 5 end
+        elseif nativeMaximum then
+            rawMax = maxP
         end
     end
     maxP = math_floor(maxP)
     if maxP < 1 then maxP = 1 end
     if maxP > CPConst.MAX_CLASS_POWER then maxP = CPConst.MAX_CLASS_POWER end
-    return maxP
+    return maxP, rawMax
 end
 end
 Refresh.ResolveMaxPower = MSUF.ClassPowerConfig.CreateMaxResolver(UnitPowerMax, C_Spell, ClassicSpellMaxApplications)

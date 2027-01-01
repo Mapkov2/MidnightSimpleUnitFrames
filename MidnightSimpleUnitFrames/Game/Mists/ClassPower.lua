@@ -23,6 +23,8 @@ local AFFLICTION_SHARD_SPELL = 117198
 
 local Provider = {
     Flavor = "Mists",
+    -- UnitPowerMax passes the native maximum through for every other power.
+    ConvertedMaxPowerType = PT.BurningEmbers,
     SampleRuneColors = { { 1, 0, 0 }, { 0, 1, 1 }, { 0, 0.5, 0 }, { 0.8, 0.1, 1 } },
 }
 
