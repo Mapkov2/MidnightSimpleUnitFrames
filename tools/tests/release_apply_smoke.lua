@@ -548,6 +548,54 @@ if arg[3] == "factory-reset" then
         RoundTrip(Reset("class"), function(why) Is(true, 23, why) end,
             function(why) Is(false, factory.bars.classPowerHeight, why) end)
     end)
+    Case("factory-reset:detached-power-text", function()
+        local shipped, text = factory.player, assert(player.powerTextCenter, "no power text")
+        local function Detach(on)
+            Rows.Show(mw, "player", function(row) return row.control == "menu2.uf_player.unit.power.detached" end)._msuf2CommandAction.set(on)
+            Settle()
+        end
+        local function Move(axis, value)
+            local id = "menu2.classpower.advanced.detached.power.text." .. axis
+            Rows.Show(mw, "player", function(row) return row.control == id end)._msuf2CommandAction.set(value)
+            Settle()
+        end
+        local function Docked()
+            Detach(false)
+            local point, relative, to, x, y = text:GetPoint(1)
+            assert(relative ~= player.targetPowerBar, "the docked text still sits on the detached bar")
+            Detach(true)
+            return table.concat({ point, to, x, y }, " ")
+        end
+        local function Offsets(slot)
+            local conf = env.MSUF_DB.player
+            return tostring(conf["directPower" .. slot .. "OffsetX"]) .. "/" .. tostring(conf["directPower" .. slot .. "OffsetY"])
+        end
+        local function Shipped(slot) return shipped["directPower" .. slot .. "OffsetX"] .. "/" .. shipped["directPower" .. slot .. "OffsetY"] end
+        local function Reset() Press("Power", "Reset detached power bar") end
+        local function Moved(why)
+            for _, slot in ipairs({ "Left", "Center", "Right" }) do assert(Offsets(slot) == "60/-40", why .. ": " .. slot .. " " .. Offsets(slot)) end
+        end
+        local function Restored(why)
+            for _, slot in ipairs({ "Left", "Center", "Right" }) do
+                assert(Offsets(slot) == Shipped(slot), why .. ": " .. slot .. " " .. Offsets(slot) .. ", a new profile has " .. Shipped(slot))
+            end
+        end
+        assert(shipped.directTextLayout and shipped.powerBarDetached and Shipped("Left") ~= "0/0", "the factory layout changed")
+        local new = Docked()
+        Restored("new profile")
+        Move("x", 60)
+        Move("y", -40)
+        assert(Docked() ~= new, "the move did not reach the docked text")
+        RoundTrip(Reset, Moved, Restored)
+        assert(Docked() == new, "the docked power text is at " .. Docked() .. ", a new profile has " .. new)
+        -- On another point the shipped offsets mean another place: the slot follows the sliders instead.
+        local conf = env.MSUF_DB.player
+        conf.directPowerLeftPoint = "TOP"
+        Move("x", 60)
+        Reset()
+        assert(conf.directPowerLeftPoint == "TOP" and Offsets("Left") == "0/0" and Offsets("Right") == Shipped("Right"),
+            "wrong offsets for an own anchor: " .. Offsets("Left"))
+    end)
     assert(#h.violations == 0, "protected reset write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     return

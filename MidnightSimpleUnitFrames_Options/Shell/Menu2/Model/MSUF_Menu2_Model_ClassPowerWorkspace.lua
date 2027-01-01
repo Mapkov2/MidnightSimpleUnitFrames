@@ -213,6 +213,17 @@ function Workspace.CopyResource(source, target, scopes, resolve, after)
     if after then after() end
     return true
 end
+-- Shipped direct offsets fit only the shipped point: a slot anchored elsewhere keeps the rebuilt ones, as in the preview's reset.
+local function ResetDirectPowerText(player, shipped)
+    M.SyncDirectPowerTextOffsets(player)
+    if player.directTextLayout ~= true or shipped.directTextLayout ~= true then return end
+    for _, slot in ipairs({ "Left", "Center", "Right" }) do
+        local key = "directPower" .. slot
+        if player[key .. "Point"] == shipped[key .. "Point"] and player[key .. "RelativePoint"] == shipped[key .. "RelativePoint"] then
+            player[key .. "OffsetX"], player[key .. "OffsetY"] = shipped[key .. "OffsetX"], shipped[key .. "OffsetY"]
+        end
+    end
+end
 -- Writes the factory value of every key the kind owns as one history step; the editor asks first.
 function Workspace.ResetToDefaults(kind)
     local defaults = MSUF.MSUF_CreateFactoryDefaultProfile()
@@ -230,6 +241,7 @@ function Workspace.ResetToDefaults(kind)
             elseif kind == "extras" then styles.pain, styles.arcane = nil, nil end
             if not next(styles) then db.bars.classPowerTextStyles = nil end
         end
+        if kind == "power" then ResetDirectPowerText(db.player, defaults.player) end
         if kind == "class" then
             -- The slot override takes precedence over the legacy combo setting.
             local modes = db.bars.classPowerSlotColorModes
