@@ -1506,7 +1506,7 @@ end
 
 -- Group frames that carry a shape, released ones included: a group member that left takes its button out of every list,
 -- and the next member gets that button. Weak: the set keeps no frame alive.
-local shapedGroupFrames = setmetatable({}, { __mode = "k" })
+RoundedDecorator.shapedGroups = setmetatable({}, { __mode = "k" })
 
 ApplyToGroupFrame = function(f, kind)
   if not IsGroupFrame(f) then return end
@@ -1521,7 +1521,7 @@ ApplyToGroupFrame = function(f, kind)
   UpdateHealthGap(f)
 
   if not enabled then
-    shapedGroupFrames[f] = nil
+    RoundedDecorator.shapedGroups[f] = nil
     f._msufRUF_SuppressGFHover = nil
     local hadRounded = f._msufRGF_Background or f._msufRGF_Edge or f._msufRoundedGFShell or f._msufRGF_MaskedTextures
     if f._msufHealthGap then
@@ -1557,7 +1557,7 @@ ApplyToGroupFrame = function(f, kind)
   end
 
   f._msufRGFDisableRestoreQueued = nil
-  shapedGroupFrames[f] = true
+  RoundedDecorator.shapedGroups[f] = true
   local mouseoverEnabled = RoundedMouseoverEnabled(f)
   f._msufRUF_SuppressGFHover = mouseoverEnabled and true or nil
   local combatLocked = IsCombatLocked()
@@ -1708,7 +1708,7 @@ local function ApplyAll()
   ForEachGroupFrame(function(f, kind) ApplyFrameShape(f, true, kind) end)
   -- No callback is left to strip a released button once the last shape is off, so this pass is its last chance.
   if not enabled then
-    for f in pairs(shapedGroupFrames) do ApplyFrameShape(f, true) end
+    for f in pairs(RoundedDecorator.shapedGroups) do ApplyFrameShape(f, true) end
   end
   if bulkGF and bulkGF.ForEachAdditionalBar then bulkGF.ForEachAdditionalBar(ApplyToAdditionalBar) end
   RefreshGroupBlockRoundedBorders(groupIndicatorHotEnabled)

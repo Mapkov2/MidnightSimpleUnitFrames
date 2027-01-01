@@ -1196,8 +1196,9 @@ local function ApplyScopedFeatureRuntime(kind, reason, scope)
 end
 -- The owners an Edit Mode step moved, as sources. Shift-selected elements move in one step, and its source names only the one
 -- that was grabbed: the diff names them all. nil: the source covers the step. false: one of them has no scoped apply.
-local stepChanges
-local function MovedOwner(path)
+-- PROFILE is the source of an applied import or saved version (ProfileWorkbench.ApplySnapshot).
+local Step = { PROFILE = "profile-workbench", changes = nil }
+function Step.Owner(path)
     local root = path[1] == "profileDB" and path[2]
     if root == "auras3" then
         for at = 3, #path - 1 do
@@ -1210,14 +1211,15 @@ local function MovedOwner(path)
         return NormalizeHistoryUnit(root) == root and "edit_mode:unit:" .. root
     end
 end
-local function MovedTogether(source)
-    if not stepChanges or type(source) ~= "string" or source:sub(1, 10) ~= "edit_mode:" then return nil end
+function Step.Together(source)
+    local changes = Step.changes
+    if not changes or type(source) ~= "string" or source:sub(1, 10) ~= "edit_mode:" then return nil end
     local moved, known = {}, true
-    for i = 1, #stepChanges do
+    for i = 1, #changes do
         -- An external element, Blizzard's own among them, was restored with its snapshot and needs no apply.
-        local path = stepChanges[i].path
+        local path = changes[i].path
         if path[1] ~= "externalEditMode" and path[3] ~= "blizzardEditModeSnapshot" then
-            local owner = MovedOwner(path)
+            local owner = Step.Owner(path)
             known = owner and known
             owner = owner or "other"
             if not moved[owner] then moved[owner], moved[#moved + 1] = true, owner end
@@ -1226,7 +1228,7 @@ local function MovedTogether(source)
     if #moved < 2 then return nil end
     return known and moved or false
 end
-local function ApplyRestoredOwner(reason, source)
+function Step.ApplyOwner(reason, source)
     if source == "classpower:playerPowerSource" then
         MSUF.PublicGlobals.MSUF_ApplyModules()
         _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME)
@@ -1255,12 +1257,12 @@ local function ApplyRestoredOwner(reason, source)
     if feature then return ApplyScopedFeatureRuntime(feature, applyReason, scope) end
     return false
 end
-local function ApplyScopedHistoryRestore(reason, source)
-    local together = MovedTogether(source)
-    if together == nil then return ApplyRestoredOwner(reason, source) end
+function Step.Apply(reason, source)
+    local together = Step.Together(source)
+    if together == nil then return Step.ApplyOwner(reason, source) end
     if together == false then return false end
     for i = 1, #together do
-        if not ApplyRestoredOwner(reason, together[i]) then return false end
+        if not Step.ApplyOwner(reason, together[i]) then return false end
     end
     return true
 end
@@ -1548,7 +1550,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
-    local scoped = ApplyScopedHistoryRestore(reason, source)
+    local scoped = Step.Apply(reason, source)
     ResyncSetterOnlySettings(setterOnly, source, nil, not scoped)
     if scoped then
         FlushApplyServiceNow()
@@ -1597,19 +1599,18 @@ local function ChangedElements(changes)
     end
     return keys or false
 end
-local PROFILE_STEP = "profile-workbench"
 local function RunHistoryRestore(snapshot, reason, source, restore, changes)
     if type(snapshot) ~= "table" then return false end
     if IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
     -- An applied import or saved version stays in this profile (ProfileWorkbench.ApplySnapshot), so going back and forth over
     -- it does too: edits that wait reach the sync members first, and the step itself is no edit for them.
-    local sync = source == PROFILE_STEP and MSUF.ProfileSync
+    local sync = source == Step.PROFILE and MSUF.ProfileSync
     if sync then sync.Flush() end
     historyRestoring = true
     local elements = ChangedElements(changes)
-    stepChanges = changes
+    Step.changes = changes
     local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore, elements)
-    historyRestoring, stepChanges = false, nil
+    historyRestoring, Step.changes = false, nil
     if sync then sync.Rebase() end
     NoteWrite()
     if why == "history_snapshot_failed" then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
@@ -2186,7 +2187,7 @@ function M.ResetHistorySession()
     end
     local count, ok, why = historySessionChanges
     local replacedProfile, steps = false, EnsureHistoryStacks()
-    for i = 1, #steps do replacedProfile = replacedProfile or steps[i].source == PROFILE_STEP end
+    for i = 1, #steps do replacedProfile = replacedProfile or steps[i].source == Step.PROFILE end
     ok, why, skipped = RestoreBulk(cursor, "MSUF2_HISTORY_RESET_SESSION", nil, RestoreHistorySnapshot, changes, skipped)
     if not ok then RevertChanges(cursor, changes, replaced, "before") end
     if replacedProfile then MSUF.ProfileSync.Rebase() end
