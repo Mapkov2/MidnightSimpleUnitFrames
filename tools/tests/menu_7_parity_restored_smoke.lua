@@ -1088,4 +1088,125 @@ do
     assert(entries["498"].spells == "498,403876" and entries["403876"] == occupied and occupied.spells == "21562")
     M.ShowPrompt, mw.env.C_Spell, mw.env.C_UnitAuras = show, spells, auras
 end
+-- Inspector disclosures use the clicked section, even when its part is already selected.
+do
+    local motion, shift = db.general.reduceMotion, mw.env.IsShiftKeyDown
+    mw.env.IsShiftKeyDown = function() return false end
+    local function Section(ui, home, name, snap)
+        db.general.reduceMotion = snap
+        assert(M.UnitEditorHomes.Open(ui, home))
+        mw:RunTimers()
+        local scroll, id = ui.inspectorPanel, home .. "//" .. name
+        local function Top()
+            for i, entry in ipairs(ui.entries) do
+                if entry.heading == id then return ui.entryTops[i + 1] end
+            end
+            error("missing " .. id)
+        end
+        local function Header() return assert(ui.currentRows.disclosures[id], id) end
+        local function Position()
+            scroll:SetVerticalScroll(math.max(0, Top() - 96))
+            World.FireScript(scroll, "OnVerticalScroll", scroll:GetVerticalScroll())
+        end
+        local function Toggle()
+            Click(Header())
+            ui.sectionFold.driver:Stop()
+            mw:RunTimers()
+        end
+        scroll:SetHeight(320)
+        ui:RefreshSelection()
+        Position()
+        if Header().entry.expanded then Toggle() end
+        Position()
+        World.FireScript(scroll, "OnEnter")
+        Toggle()
+        local target = math.min(Top(), math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight()))
+        assert(math.abs(scroll:GetVerticalScroll() - target) < 1, id .. " missed its own heading")
+        assert(not ui._msuf2HidePreviewHighlight, id .. " left the preview highlight hidden")
+        local highlight = assert(Header().openHighlight, id)
+        assert(highlight.middle:IsShown() and highlight.middle._msuf2GradientOrientation == "HORIZONTAL", id)
+        if home == "Health text" then
+            local handle = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hp" .. name)
+            local visible = handle and handle:IsShown() and handle._msufPlaced ~= false
+            assert(ui.unitBox._selectedHandle == (visible and handle or nil), id .. " selected a different text slot")
+        end
+        local part = ui.inspectedKey
+        Toggle()
+        assert(not highlight.middle:IsShown() and ui.inspectedKey == part, id .. " changed focus on close")
+        if not snap and name == "Gradient and gloss" then
+            -- A newer pick in the same home uses the same row cache and must win over the moving fold.
+            local targetRow
+            for _, item in ipairs(ui.entries) do
+                if item.setting and item.setting.control:match("%.health_tenths$") then targetRow = item.setting end
+            end
+            assert(targetRow, "missing health segments row")
+            Position()
+            World.FireScript(Header(), "OnClick", "LeftButton")
+            assert(ui:Reveal(ui.scope, "Health", targetRow))
+            local selected = scroll:GetVerticalScroll()
+            ui.sectionFold.driver:Stop()
+            assert(scroll:GetVerticalScroll() == selected and not ui.revealSetting, "old fold replaced newer pick")
+            Toggle()
+        end
+        scroll:SetHeight(6000)
+        ui:RefreshSelection()
+    end
+    local ui = Editor("player")
+    Section(ui, "Health bar", "Gradient and gloss", false)
+    Section(ui, "Health bar", "Opacity", true)
+    assert(ui.inspectedKey == "Opacity" and ui.unitBox._msuf2MarkedPart == "Health", "health opacity preview")
+    Section(ui, "Power bar", "Opacity", true)
+    assert(ui.inspectedKey == "Opacity" and ui.unitBox._msuf2MarkedPart == "Power", "power opacity preview")
+    Section(ui, "Health text", "Left", false)
+    assert(ui.inspectedSetting and ui.inspectedSetting.textSlot == "left", "left text slot")
+    Section(ui, "Health text", "Right", true)
+    assert(ui.inspectedSetting and ui.inspectedSetting.textSlot == "right", "right text slot")
+    Section(Editor("gf_party"), "Health bar", "Gradient and gloss", true)
+    db.general.reduceMotion, mw.env.IsShiftKeyDown = motion, shift
+end
+-- A wheel notch belongs to the editor column while it can move and to the outer page at a settled edge.
+do
+    local motion, shift, ctrl = db.general.reduceMotion, mw.env.IsShiftKeyDown, mw.env.IsControlKeyDown
+    db.general.reduceMotion = true
+    mw.env.IsShiftKeyDown = function() return false end
+    mw.env.IsControlKeyDown = mw.env.IsShiftKeyDown
+    local ui = Editor("player")
+    -- Older catalogs keep the text style controls in Whole frame.
+    local style = ui.homes.byKey["Text style"] and "Text style" or "Whole frame"
+    assert(M.UnitEditorHomes.Open(ui, style))
+    mw:RunTimers()
+    local page, inner = M.scrollFrame, ui.inspectorPanel
+    local function Position(scroll, child, offset)
+        child:SetHeight(scroll:GetHeight() + 320)
+        scroll:_msuf2RefreshScrollBar()
+        scroll:SetVerticalScroll(offset)
+    end
+    Position(page, M.scrollChild, 128)
+    assert(inner._msuf2MaxScroll == 0, "Text style should fit")
+    World.FireScript(inner, "OnMouseWheel", 1)
+    assert(page:GetVerticalScroll() == 64 and inner:GetVerticalScroll() == 0, "empty area under Shadow blocked page up")
+    World.FireScript(ui.inspectorChild, "OnMouseWheel", -1)
+    assert(page:GetVerticalScroll() == 128 and ui.homeKey == style, "empty area did not scroll the page back")
+    ui.inspectorChild:SetHeight(inner:GetHeight() + 0.5)
+    inner:_msuf2RefreshScrollBar()
+    World.FireScript(inner, "OnMouseWheel", -1)
+    assert(page:GetVerticalScroll() == 192 and inner:GetVerticalScroll() == 0, "rounding swallowed a wheel notch")
+    assert(M.UnitEditorHomes.Open(ui, "Name"))
+    mw:RunTimers()
+    Position(page, M.scrollChild, 128)
+    for _, scroll in ipairs({ inner, ui.listScroll }) do
+        Position(scroll, scroll:GetScrollChild(), 0)
+        World.FireScript(scroll, "OnMouseWheel", -1)
+        assert(scroll:GetVerticalScroll() > 0 and page:GetVerticalScroll() == 128, "one notch moved the wrong column")
+        scroll:SetVerticalScroll(320)
+        World.FireScript(scroll, "OnMouseWheel", -1)
+        assert(scroll:GetVerticalScroll() == 320 and page:GetVerticalScroll() == 192, "bottom edge swallowed wheel")
+        World.FireScript(scroll, "OnMouseWheel", 1)
+        assert(scroll:GetVerticalScroll() < 320 and page:GetVerticalScroll() == 192, "reverse wheel skipped local scroll")
+        scroll:SetVerticalScroll(0)
+        World.FireScript(scroll, "OnMouseWheel", 1)
+        assert(page:GetVerticalScroll() == 128 and ui.homeKey == "Name", "top edge changed selection or blocked page")
+    end
+    db.general.reduceMotion, mw.env.IsShiftKeyDown, mw.env.IsControlKeyDown = motion, shift, ctrl
+end
 print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)

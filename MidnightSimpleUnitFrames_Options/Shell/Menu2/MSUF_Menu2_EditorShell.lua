@@ -663,8 +663,8 @@ local function BindPreviewHighlightAutoHide(P, ui)
             SetHighlightHidden(P, ui, true)
         end
     end
-    function ui._msuf2OnPartSelected()
-        if not OverInspector(ui) and not FocusInInspector(ui) then SetHighlightHidden(P, ui, false) end
+    function ui._msuf2OnPartSelected(fromSection)
+        if fromSection or not OverInspector(ui) and not FocusInInspector(ui) then SetHighlightHidden(P, ui, false) end
     end
     function ui._msuf2BindPreviewBox(box, ...)
         if not box or box._msuf2PreviewHighlightBound then return end

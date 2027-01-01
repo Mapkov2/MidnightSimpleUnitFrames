@@ -213,11 +213,21 @@ end
 function Scroll.WheelStepper(scroll)
     return function(delta)
         if not delta or delta == 0 then return end
+        local current = AccessibleNumber(scroll:GetVerticalScroll(), 0)
+        -- A nested editor column owns a notch while it can move. Let a settled edge (including a
+        -- column with no overflow) hand the whole notch to the page, without moving both together.
+        local pending = scroll._msuf2SmoothScrollTarget
+        if scroll._msuf2WheelToPage and not pending then
+            -- Refresh hides the bar and resets the offset for rounding differences of up to one unit.
+            local limit = Scroll.CurrentMax(scroll)
+            if limit <= 1 or delta > 0 and current <= 0.01 or delta < 0 and current >= limit - 0.01 then
+                return M.ForwardMenuScrollWheel(delta)
+            end
+        end
         local step = 64
         if IsShiftKeyDown and IsShiftKeyDown() then step = 180 end
         if IsControlKeyDown and IsControlKeyDown() then step = math.max(step, (scroll.GetHeight and scroll:GetHeight()) or step) end
-        local current = AccessibleNumber(scroll:GetVerticalScroll(), 0)
-        local target = (scroll._msuf2SmoothScrollTarget or current) - delta * step
+        local target = (pending or current) - delta * step
         -- A scroll frame whose rows have a fixed top (the editor inspector) lands a step on one.
         local snap = scroll._msuf2SnapScroll
         Scroll.SmoothTo(scroll, snap and snap(target, delta) or target)

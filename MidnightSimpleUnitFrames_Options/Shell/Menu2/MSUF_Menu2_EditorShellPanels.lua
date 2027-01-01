@@ -673,6 +673,7 @@ local function PaintSelection(row, value, done)
         edge:Show()
     end
 end
+List.selectionFrom, List.selectionTo = { 0, 0, 0, 0.36 }, { 0, 0, 0, 0.12 }
 local function SetActive(row, active, recycled)
     local before = row.active
     if before == active and (not recycled or not row._msuf2HighlightMotion or row._msuf2HighlightMotion.idle) then return end
@@ -688,7 +689,11 @@ local function SetActive(row, active, recycled)
     end
     if active and (row.red ~= c[1] or row.green ~= c[2] or row.blue ~= c[3]) then
         row.red, row.green, row.blue = c[1], c[2], c[3]
-        row.selected:SetColorTexture(c[1], c[2], c[3], 0.28)
+        -- Keep the solid selection edge, with less tint behind the switches at the far end of the row.
+        local selectionFrom, selectionTo = List.selectionFrom, List.selectionTo
+        selectionFrom[1], selectionFrom[2], selectionFrom[3] = c[1], c[2], c[3]
+        selectionTo[1], selectionTo[2], selectionTo[3] = c[1], c[2], c[3]
+        T.ApplyTextureGradient(row.selected, "HORIZONTAL", selectionFrom, selectionTo, false)
         edge:SetColorTexture(c[1], c[2], c[3], 1)
     end
     W.HighlightMotion(row, before, active, PaintSelection, recycled)
@@ -1500,6 +1505,7 @@ function List.Build(body, ui)
     ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.md, -Space.xs)
     ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -Space.xs, 0)
     ui.listScroll, ui.listChild = Panels.ScrollPanel(panel, LIST_TOP)
+    ui.listScroll._msuf2WheelToPage = true
     ui.homesLook = false
     PlaceListSearch(ui, LIST_SEARCH)
     ui.listRows, ui.listHeaders, ui.listY, ui.listAt, ui.listHoles = {}, {}, {}, {}, {}
@@ -1643,6 +1649,7 @@ end
 -- A wheel step ends on the top of an entry, so the first visible row always shows its label: down to the next top at or
 -- past the target, up to the last top at or before it.
 local function SnapScroll(ui, target, delta)
+    if ui.sectionFold and ui.sectionFold.heading then ui.sectionFold.wheeled = true end
     local snapped = target
     for _, top in ipairs(ui.entryTops or {}) do
         if delta < 0 then
@@ -1695,6 +1702,7 @@ function Inspector.Build(ui)
     ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 80)
     -- The inspector's scroll area ends 6 before the panel's edge (Layout below), not 12: six further left keeps the bar inside.
     ui.inspectorPanel, ui.inspectorChild = Panels.ScrollPanel(panel, Space.sm, T.SCROLLBAR_IN_LANE - 6)
+    ui.inspectorPanel._msuf2WheelToPage = true
     local hint = T.Font(panel, "GameFontDisableSmall", "", T.colors.muted, "control")
     hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", T.spacing.sm, 6)
     hint:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -T.spacing.sm, 6)
@@ -1955,30 +1963,6 @@ function SectionFold.Step(ui, fold)
     end
     ui.inspectorChild:SetHeight(math.max(1, height))
 end
--- An opening near the lower edge should show the first controls along with their heading.
--- Read the settled row tops once, including rows the virtual list hasn't built yet.
-function SectionFold.ShowStart(ui, heading)
-    local scroll, tops, entries = ui.inspectorPanel, ui.entryTops, ui.entries
-    local height, offset = scroll:GetHeight(), scroll:GetVerticalScroll()
-    for i, entry in ipairs(entries) do
-        if entry.heading == heading and entry.expanded then
-            local last = i
-            while last < i + 3 and entries[last + 1] and not entries[last + 1].heading do last = last + 1 end
-            local bottom = tops[last + 2] or ui.inspectorChild:GetHeight()
-            if bottom <= offset + height or tops[i + 1] <= offset then return end
-            local target = math.min(tops[i + 1], bottom - height)
-            -- Start on a label, not halfway through the preceding row.
-            for j = 2, i + 1 do
-                if tops[j] >= target then
-                    scroll:_msuf2RefreshScrollBar()
-                    scroll:SetVerticalScroll(tops[j])
-                    return Inspector.PaintRows(ui)
-                end
-            end
-            return
-        end
-    end
-end
 -- The first paint after the click lists and lays out the rows for the fold, every later one is a step of it; at rest a closed
 -- section leaves the entries.
 function SectionFold.Paint(driver)
@@ -1987,16 +1971,17 @@ function SectionFold.Paint(driver)
     -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
     if not fold.heading then return end
     local moving = driver:GetScript("OnUpdate") ~= nil
-    local opened
     if not moving then
         if driver.channels[1].target == 0 then ui.refreshEditorControls = true
-        else opened = fold.heading end
+        elseif not ui.revealSetting and not fold.wheeled then
+            -- Use the same measured, range-clamped reveal as a direct setting pick. Only the last fold can settle.
+            ui.revealSetting, ui.revealSoft = fold.heading, nil
+        end
         fold.heading = nil
     end
     if ui.refreshEditorControls then Inspector.Refresh(ui)
     elseif moving and fold.entries == ui.entries then SectionFold.Step(ui, fold)
     else Inspector.PaintRows(ui) end
-    if opened then SectionFold.ShowStart(ui, opened) end
 end
 -- Shift-click on a section folds every section of the part when one is open, else opens every one. It snaps (no fold motion),
 -- and the clicked heading keeps its place on screen.
@@ -2057,17 +2042,19 @@ local function ToggleSection(self)
     local ui = self.ui
     if IsShiftKeyDown and IsShiftKeyDown() then return SnapSections(ui, self) end
     -- A section folded by default has no saved state yet. Use its visible state.
-    local opening = not self.entry.expanded
-    if ui.sharedSample then ui.sharedSample:FocusSection(self.entry, opening) end
-    -- In a home, focus the part that owns the section and refresh its preview on open.
-    if ui.homes then M.UnitEditorHomes.Focus(ui, self.entry.focusPart, opening and self.entry.homeSection) end
-    local open, fold = ui.currentRows.openDetails, ui.sectionFold
-    open[self.heading] = opening
-    -- The rows of a section that closes are listed already: its entry says "closed" while the fold shuts, and the entries
-    -- are listed once, at rest. A section that opens, or one clicked while another still moves, lists them now.
-    if opening or fold and fold.heading and fold.heading ~= self.heading then ui.refreshEditorControls = true
-    else self.entry.expanded = false end
-    PlayFold(ui, "sectionFold", ui.inspectorPanel, SectionFold.Paint, self.heading, opening)
+    local entry, heading, fold = self.entry, self.heading, ui.sectionFold
+    local opening = not entry.expanded
+    if fold then fold.wheeled = nil end
+    ui.currentRows.openDetails[heading] = opening
+    if ui.sharedSample then ui.sharedSample:FocusSection(entry, opening) end
+    if opening then
+        ui.revealSetting, ui.revealSoft, ui.pendingSearchHit = nil, nil, nil
+        M.UnitEditorHomes.Focus(ui, entry.focusPart or ui.partByKey[ui.inspectedKey], entry)
+    end
+    -- A closing section keeps its rows until the animation ends, unless another fold was interrupted.
+    if opening or fold and fold.heading and fold.heading ~= heading then ui.refreshEditorControls = true
+    else entry.expanded = false end
+    PlayFold(ui, "sectionFold", ui.inspectorPanel, SectionFold.Paint, heading, opening)
 end
 -- A folded section names how many rows it holds, at its right end.
 local function SectionCount(frame, count)
@@ -2087,6 +2074,27 @@ end
 function Inspector.SetHeadingTitle(frame, entry)
     if entry.localizedLabel then T.SetTranslatedText(frame.title, entry.label)
     else frame.title:SetText(entry.label or entry.heading) end
+end
+-- Only clickable headings get the menu's open gradient. The frames are shared across cached homes.
+SectionFold.fromBlue, SectionFold.toBlue = { 0, 0, 0, 0.62 }, { 0, 0, 0, 0.56 }
+function SectionFold.Style(frame, entry, immediate)
+    local open = entry.disclosure and entry.expanded or false
+    if frame.open == open then return end
+    frame.open = open
+    if entry.disclosure then T.ApplyCollapseVisual(frame.arrow, nil, open, immediate) end
+    local highlight = frame.openHighlight
+    if open then
+        local glow, blue = T.colors.coreGlow, T.colors.coreBlue
+        local fromBlue, toBlue = SectionFold.fromBlue, SectionFold.toBlue
+        fromBlue[1], fromBlue[2], fromBlue[3] = glow[1], glow[2], glow[3]
+        toBlue[1], toBlue[2], toBlue[3] = blue[1], blue[2], blue[3]
+        if highlight then highlight:SetColors(fromBlue, toBlue)
+        else
+            highlight = W.CreateAccordionOpenHighlight(frame, fromBlue, toBlue)
+            frame.openHighlight = highlight
+        end
+    end
+    if highlight then highlight:SetProgress(open and 1 or 0) end
 end
 local function InspectorHeading(ui, cache, entry)
     -- Sections keep their own frames, the table the editor tests read: a label of Basics may have the same name.
@@ -2133,11 +2141,8 @@ local function InspectorHeading(ui, cache, entry)
         SetFolds(frame, folds, section)
         frame:EnableMouse(folds)
     end
-    if folds and frame.open ~= entry.expanded then
-        frame.open = entry.expanded
-        local fold = ui.sectionFold
-        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, not (fold and fold.heading == entry.heading))
-    end
+    local fold = ui.sectionFold
+    if folds or frame.open then SectionFold.Style(frame, entry, not (fold and fold.heading == entry.heading)) end
     if section then SectionCount(frame, folds and not entry.expanded and entry.count or nil) end
     if entry.decorate then entry.decorate(frame, entry, ui) end
     local shortcut = ui.headingActions and ui.headingActions[entry.heading]
@@ -2420,10 +2425,7 @@ local function RestoreHeading(frame, entry, ui)
         frame.titleRoom = entry.room
         frame.title:SetWidth(entry.width - 14 - entry.room)
     end
-    if entry.disclosure and frame.open ~= entry.expanded then
-        frame.open = entry.expanded
-        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, true)
-    end
+    if entry.disclosure or frame.open then SectionFold.Style(frame, entry, true) end
     frame:SetWidth(entry.width)
     frame._msuf2AtY = entry.top
     frame:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", ROW_INSET, -entry.top)

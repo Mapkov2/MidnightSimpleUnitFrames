@@ -276,6 +276,13 @@ function host.InitEditor(ui, spec, setScope)
     function ui:SelectPart(key, show, setting, mode, keepFilter)
         local part = self.partByKey[key]
         if not part then return false end
+        -- A tab or setting in the same home can reuse the moving fold's rows. Its earlier pick no longer owns the scroll.
+        local fold = self.sectionFold
+        if fold and fold.heading then
+            fold.heading = nil
+            fold.driver:Stop()
+            self.currentRows.built, self.refreshEditorControls = nil, true
+        end
         self.pendingSearchHit = nil
         if self.auraListEntry then M.AuraLists.Hide(self) end
         if not keepFilter and not panels.List.AllowsPart(self, part, setting) then

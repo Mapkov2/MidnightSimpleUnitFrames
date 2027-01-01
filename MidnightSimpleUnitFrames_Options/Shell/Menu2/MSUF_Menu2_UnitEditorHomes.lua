@@ -665,17 +665,31 @@ function Homes.PaintScope(ui, part)
     T.SetTranslatedText(line, M.Format("Applies to: %s", all and Tr(applies) or M.CopyPlan.Label(ui.scope)))
 end
 -- A section, tab or action of another part takes the focus without a new list: the preview, the reset and the layer button follow.
-function Homes.Focus(ui, part, openedSection)
-    -- Repaint the saved loss sample even when the Health part already has focus.
-    if openedSection and openedSection.switch == "tempMaxHealthEnabled" then
+function Homes.Focus(ui, part, opened)
+    local section = opened and opened.homeSection
+    if section and section.switch == "tempMaxHealthEnabled" then
         local box = ui.groupBox or ui.unitBox
         if box then box:RequestRefresh("MSUF2_TEMP_MAX_HEALTH_PREVIEW") end
     end
-    if not part or ui.inspectedKey == part.key then return end
-    ui.inspectedKey, ui.inspectedSetting, ui.revealSetting = part.key, nil, nil
+    if not part or not opened and ui.inspectedKey == part.key then return end
+    -- A section can select another slot of the same text. Ordinary fields must not suppress the list pick's zoom.
+    local row = opened and (opened.switch or opened.first)
+    local setting = row and (row.textSlot or row.status) and row or nil
+    if ui.inspectedKey ~= part.key or ui.inspectedSetting ~= setting then M.CancelEditorReset() end
+    ui.inspectedKey, ui.inspectedSetting, ui.revealSetting = part.key, setting, nil
     ui.partForScope[ui.scope] = part.key
+    -- Opacity owns the controls and reset, but the preview belongs to the bar whose opacity is being edited.
+    if section and part.key == "Opacity" then
+        local key = section.home.key
+        local target = key == "Health bar" and "Health" or key == "Power bar" and "Power" or key
+        part = ui.partByKey[target] or part
+    end
     if ui.mod.adapter.Select then ui.mod.adapter.Select(ui, part, true) end
-    ui:Paint()
+    if opened then
+        if ui._msuf2OnPartSelected then ui._msuf2OnPartSelected(true) end
+        M.EditorPreview.PreferPart(ui, part)
+        -- The fold refreshes the inspector once. The selected list row is still this home.
+    else ui:Paint() end
 end
 local function OpenTab(button)
     local ui, home, tab = button.ui, button.home, button.tab

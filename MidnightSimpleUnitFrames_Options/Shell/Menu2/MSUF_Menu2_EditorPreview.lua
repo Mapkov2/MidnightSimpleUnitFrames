@@ -909,6 +909,8 @@ function EditorPreview.SelectPart(tab, part, setting, refreshFollows)
                 M.PreviewSelectionBar.SelectHandle(box, exact)
                 return EditorPreview.Focus(box, exact)
             end
+            -- A disabled slot has no visible handle. Never offer a different slot for dragging or reset.
+            return SelectRegion(box, part, refreshFollows)
         end
     end
     -- The element is selected already (a click in the preview, or this part before Esc): a pick from the list still zooms onto it.
