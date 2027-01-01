@@ -469,6 +469,11 @@ end
 local function ScopeWrite(scope, flag, sharedTable, key, value, default)
     scope = NormalizeScopeKey(scope)
     if scope == "shared" then
+        -- A new positive width supersedes the legacy outline switch.
+        if key == "barOutlineThickness" and sharedTable.showBarBorder == false
+            and type(value) == "number" and value > 0 and value ~= sharedTable[key] then
+            sharedTable.showBarBorder = true
+        end
         sharedTable[key] = value
         return
     end

@@ -76,6 +76,8 @@ end
 local SettingKeys = MSUF.ProfileFields.SettingKeys
 local BARS_GENERAL_KEYS, BARS_SCOPE_KEYS, BARS_TABLE_KEYS =
     SettingKeys("bars", "general"), SettingKeys("bars", "frames"), SettingKeys("bars", "bars")
+-- Restore the legacy outline switch with its shared width, never as a per-frame override.
+BARS_TABLE_KEYS.showBarBorder = true
 local FONT_GENERAL_KEYS, FONT_SCOPE_KEYS, FONT_ROOT_KEYS =
     SettingKeys("fonts", "general"), SettingKeys("fonts", "frames"), SettingKeys("fonts", "root")
 -- Copy To reads the scope sets, so the values a frame's own-settings switch (hlOverride, fontOverride) gates travel with it.

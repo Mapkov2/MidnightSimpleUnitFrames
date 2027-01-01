@@ -623,7 +623,7 @@ local function PromoteToDefault(sourceScope, kind, field)
                 local shared = BARS_TABLE_FIELDS[key] and bars or g
                 local sharedKey = SharedBarKey(key)
                 if sharedKey == "barBackgroundTexture" then M.FrameDefaultsOwn.Follow("general.barBackgroundTexture") end
-                shared[sharedKey] = M.DeepCopy(source[key])
+                GP.ScopeWrite("shared", "hlOverride", shared, sharedKey, M.DeepCopy(source[key]))
             end
         end
         for _, key in ipairs(keys) do ResetBarField(source, key) end

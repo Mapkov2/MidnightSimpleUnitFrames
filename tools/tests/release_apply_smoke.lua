@@ -1868,6 +1868,63 @@ Case("group-copy-look", function()
         Copy("raid", "party", action)
     end
 end)
+Case("legacy-shared-outline", function()
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    env.C_EncodingUtil = codec.New()
+    env.Enum.CompressionMethod, env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
+    local target = assert(ns.UF.GetFrame("target"))
+    local function Check(width, switch)
+        Settle()
+        local bars, border = env.MSUF_DB.bars, target.MSUFSpec.border
+        assert(bars.barOutlineThickness == width and border.thickness == width, "shared width was lost")
+        assert(bars.showBarBorder == switch and border.enabled == (switch and width > 0),
+            "legacy switch vetoed the shared outline")
+    end
+    local function Import(switch)
+        local fields = switch and "showBarBorder=true,barOutlineThickness=0" or "showBarBorder=false"
+        assert(ns.PublicGlobals.MSUF_ImportFromString(
+            '{addon="MSUF",fmt=2,schema=600,kind="all",payload={general={},player={},bars={' .. fields .. '}}}'))
+        Check(0, switch)
+        M.ClearHistory()
+    end
+    local function CheckHistory(width, previous)
+        Check(width, true)
+        assert(M.Undo())
+        Check(0, previous)
+        assert(M.Redo())
+        Check(width, true)
+    end
+    Import(false)
+    local _, row, ui = Rows.Show(mw, "all frames", "bars.barOutlineThickness")
+    M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)).write(3)
+    CheckHistory(3, false)
+    for _, switch in ipairs({ true, false }) do
+        Import(switch)
+        local widget, setting, editor = Rows.Show(mw, "player", function(candidate)
+            return candidate.control == "menu2.opt.bars.global.outline.thickness"
+        end)
+        widget._msuf2CommandAction.set(4)
+        Check(0, switch)
+        assert(player.MSUFSpec.border.thickness == 4 and player.MSUFSpec.border.enabled == switch)
+        local holder = editor.currentRows.widgets[setting.key]
+        if not holder.styleApplyAll:IsShown() then MenuWorld.FireScript(holder.styleDefault, "OnClick", "RightButton") end
+        assert(holder.styleApplyAll:IsVisible() and holder.styleApplyAll:IsEnabled())
+        M.ClearHistory()
+        MenuWorld.FireScript(holder.styleApplyAll, "OnClick", "LeftButton")
+        CheckHistory(4, switch)
+    end
+    for _, page in ipairs({ "frame_defaults", "opt_bars" }) do
+        for _, switch in ipairs({ true, false }) do
+            Import(switch)
+            Rows.Show(mw, "all frames", "bars.barOutlineThickness")
+            assert(M.ResetPageToDefaults(page))
+            CheckHistory(1, switch)
+        end
+    end
+    Import(false)
+    assert(M.ResetPageToDefaults("opt_fonts"))
+    Check(0, false)
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
