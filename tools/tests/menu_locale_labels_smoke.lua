@@ -14,6 +14,61 @@ local function InstallTimerInputs(world)
     env.IsShiftKeyDown = function() return shift end
     env.GetCursorPosition = function() return 360, 240 end
 end
+-- Search before the group editor exists. The English query must still find the German caption.
+do
+    local mw = World.Open(root, client, { page = "home", locale = "deDE" })
+    assert(mw.core.FinalizeLocale() == "deDE", "menu language did not load")
+    local M = mw.M
+    local id = "menu2.gf_layout.group.field.deadskull"
+    local function Target(rec)
+        return rec and rec.key == "gf_layout" and M.Search.StaticIndex.TargetField(rec, "controlId") == id
+    end
+    local function Plain(label)
+        return (label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+    end
+    local function Drain()
+        for i = 1, 1000 do
+            if #mw.world.widgets.timers == 0 then return end
+            mw:RunTimers(1000)
+        end
+        error("search did not finish")
+    end
+    local box = M.nav.searchBox
+    local palette = box._msuf2SearchPalette
+    box:SetFocus()
+    World.FireScript(box, "OnEditFocusGained")
+    box:SetText("skull instead of dead")
+    World.FireScript(box, "OnTextChanged", true)
+    Drain()
+    local suggestion
+    for _, button in ipairs(palette.rows) do
+        if button:IsVisible() and Target(button._msuf2PaletteResult) then
+            suggestion = Plain(button._msuf2PaletteLabel)
+        end
+    end
+    assert(suggestion == "Totenkopf statt „Tot“", "cold skull suggestion: " .. tostring(suggestion))
+    assert(palette.moreResults:IsVisible())
+    World.FireScript(palette.moreResults, "OnClick", "LeftButton")
+    Drain()
+    assert(not M.cache.gf_editor and not M.cache.gf_layout, "group layout was already open")
+    local result
+    for _, row in ipairs(M.cache.search._msuf2SearchView.rows) do
+        if row.button:IsVisible() and Target(row.rec) then result = row.button end
+    end
+    assert(result and Plain(result._msuf2Label) == suggestion, "wrong skull result caption")
+    World.FireScript(result, "OnClick", "LeftButton")
+    Drain()
+    local ui = M.cache.gf_editor.editorUI
+    assert(ui.scope == "party" and ui.inspectedSetting.control == id, "wrong skull search destination")
+
+    -- Compact switches have their own caption. The history entry keeps its complete description.
+    local toggle = Rows.Show(mw, "party", "gf_party.deadSkull")
+    local history = toggle._msuf2EditorHistoryWidget
+    assert(toggle._msuf2Label:GetText() == "Totenkopf statt „Tot“", "untranslated compact skull label")
+    assert(history._msuf2Label:GetText() == M.Tr("Show skull instead of Dead"), "history lost the full label")
+    assert(not toggle:GetChecked(), "search changed the skull toggle")
+end
+
 local mw = World.Open(root, client, {
     locale = "deDE", page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
