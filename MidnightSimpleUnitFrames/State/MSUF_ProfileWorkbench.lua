@@ -608,7 +608,10 @@ end
 -- portrait, the side and distance of blocks at their frame, and the minimap button. portraitPlacement and
 -- portraitOverlayAlign are not among them, they also choose the look (a portrait that fills the bar).
 local PLACES = { point = true, relativePoint = true, portraitDetachedPoint = true, portraitDetachedTo = true,
-    targetsAttachPoint = true, attachGap = true, playerHPBarGap = true, minimapPos = true }
+    targetsAttachPoint = true, attachGap = true, playerHPBarGap = true, minimapPos = true,
+    castbarPlayerDetached = true, castbarTargetDetached = true, castbarFocusDetached = true,
+    bossCastbarDetached = true, arenaCastbarDetached = true }
+-- A castbar's "Detach castbar from unit frame" is one too: it names what the castbar's X and Y count from.
 -- Suite's CDM.SLOTS place a bar with <slot>_x, <slot>_y, <slot>_side and <slot>_gap directly in the module settings.
 local CDM_SLOTS = { ess = true, uti = true, def = true, ext = true, buf = true, bar = true,
     c1 = true, c2 = true, c3 = true, c4 = true, c5 = true, c6 = true }
