@@ -318,6 +318,55 @@ local nativeTooltip, lines = mw.env.GameTooltip, {}
 local function Keep(_, text) lines[#lines + 1] = tostring(text) end
 local function Nothing() end
 mw.env.GameTooltip = { SetText = Keep, AddLine = Keep, SetOwner = Nothing, Show = Nothing, Hide = Nothing }
+-- The German Reset tooltip names the same warning whether Breath is folded or open.
+do
+    local breath, warning = Rows.Find(ui, "general.castbarTimers.breath.lowWarning")
+    local adapter = ui.mod.adapter
+    assert(breath and not ui.frameOff and not adapter.Presence(breath, "player"))
+    assert(adapter.SetPresence(breath, "player", true))
+    ui:RefreshSelection()
+    assert(ui:Reveal("player", breath.key, warning))
+    mw:RunTimers()
+    local function Click(button)
+        assert(button:IsVisible() and button:IsEnabled())
+        button:Click("LeftButton")
+        mw:RunTimers()
+    end
+    Click(ui.unitEditorWidgets[warning.key])
+    local id = "Castbar//Breath"
+    for i, entry in ipairs(ui.entries) do
+        if entry.heading == id then
+            local panel, offset = ui.inspectorPanel, ui.entryTops[i + 1]
+            offset = math.min(offset, ui.inspectorChild:GetHeight() - panel:GetHeight())
+            panel:SetVerticalScroll(offset)
+            World.FireScript(panel, "OnVerticalScroll", offset)
+            mw:RunTimers()
+            break
+        end
+    end
+    local function Marked(frame)
+        return frame and frame._msufResetHoverFill and frame._msufResetHoverFill:IsShown() or false
+    end
+    for _, expanded in ipairs({ false, true }) do
+        Click(ui.currentRows.disclosures[id])
+        local cache, reset = ui.currentRows, ui.resetPart
+        local header, row = cache.disclosures[id], cache.widgets[warning.key]
+        assert(header.entry.expanded == expanded and header:IsVisible() and cache.visible[header])
+        assert((row and cache.visible[row] and row:IsVisible() or false) == expanded)
+        assert(ui.inspectedKey == breath.key and reset:IsVisible() and reset:IsEnabled() and reset.count == 1)
+        lines = {}
+        World.FireScript(reset, "OnEnter")
+        assert(table.concat(lines, "\n"):find("Restzeitwarnung", 1, true))
+        assert(Marked(header) == not expanded, "Reset missed folded Breath or marked its open heading")
+        assert(Marked(row) == expanded, "Reset marked the wrong warning row state")
+        World.FireScript(reset, "OnLeave")
+        assert(not Marked(header) and not Marked(row))
+    end
+    Click(ui.unitEditorWidgets[warning.key])
+    assert(adapter.SetPresence(breath, "player", false))
+    ui:RefreshSelection()
+    mw:RunTimers()
+end
 for unit, expected in pairs({ player = false, pet = true }) do
     local switch = assert(Slider(unit, function(setting) return setting.label == "Force Blizzard frame on" end), "no Blizzard frame switch on " .. unit)
     lines = {}

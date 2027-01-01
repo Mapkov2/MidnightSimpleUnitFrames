@@ -2888,6 +2888,10 @@ local function MarkResetHover(ui, frame, isHeader)
 end
 local function SettingSectionHeading(ui, part, item)
     local s = item.setting
+    if ui.homes and s then
+        local section = M.UnitEditorHomes.SectionOf(ui.homes, part, s)
+        if section then return section.id end
+    end
     local block = s and part and part.blockOf and part.blockOf[s]
     if block and block.title then return block.title end
     if ui.basicButton:IsShown() and not part.keepHeadings and s and s.basicRank then return nil end
