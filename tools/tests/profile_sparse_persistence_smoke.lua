@@ -149,7 +149,8 @@ end
 -- login on such a profile and the change to it raise nothing and show the profile without them.
 for _, active in ipairs({ "Raid", "Default" }) do
     local stored = Serial(factoryTemplate)
-    stored.bars.resourceMarks = { { color = {} }, { target = "PLAYER", value = 40, color = { 1, 1, 1 } }, { color = {} } }
+    stored.bars.resourceMarks = { { color = {} }, { target = "PLAYER", value = 40, color = { 1, 1, 1 } }, { color = {} },
+        { target = "PLAYER", value = 60, color = { 0.5 } } } -- a mark linked while a variant owned two channels
     stored.classColors, stored.npcColors = { MAGE = {}, ROGUE = { r = 0.1, g = 0.2, b = 0.3 } }, { enemy = {} }
     stored.bars.manaUpcomingCost, stored.bars.manaCostColor, stored.bars.ignorePainColor = true, {}, { 0.1, 0.2, 0.3 }
     stored.general.dispelTypeColorOverrides = { Magic = {}, Curse = { 0.1, 0.2, 0.3 } }
@@ -172,8 +173,10 @@ for _, active in ipairs({ "Raid", "Default" }) do
     linked.widgets:RunTimers(2000)
     local errors, db, colors = C.Errors(linked), linked.env.MSUF_DB, linked.core._colorsAPI
     assert(#errors == 0, "an emptied entry of a linked profile raised: " .. tostring(errors[1] and errors[1].message))
-    assert(linked.env.MSUF_ActiveProfile == "Raid" and #db.bars.resourceMarks == 1 and db.bars.resourceMarks[1].value == 40,
+    assert(linked.env.MSUF_ActiveProfile == "Raid" and #db.bars.resourceMarks == 2 and db.bars.resourceMarks[1].value == 40,
         "the linked profile still lists an emptied resource mark")
+    local partial = db.bars.resourceMarks[2].color
+    assert(partial[1] == 0.5 and partial[2] == 1 and partial[3] == 1, "a mark color still lacks channels")
     local mage = linked.env.RAID_CLASS_COLORS.MAGE
     local r, g, b = colors.GetClassColor("MAGE")
     assert(r == mage.r and g == mage.g and b == mage.b and colors.GetClassColor("ROGUE") == 0.1,

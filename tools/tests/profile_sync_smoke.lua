@@ -1138,7 +1138,7 @@ do
         local base, raid = Marks({ 10, 31 }), Marks({ 10, 31 })
         raid[3] = { width = 7 }
         if full then raid[4] = { width = 8 }
-        elseif mode ~= "single" then base[2].width, raid[2].width = nil, 8 end
+        elseif mode ~= "single" then raid[2].width = 8 end
         if mode == "tail" then raid[4] = { width = 9 } end
         a.bars.resourceMarks[3].value = 31
         for pass = 1, 3 do
@@ -2580,7 +2580,6 @@ do
             assert(sync.Flush())
             local expected = Marks(dense and { 10, 21, 30 } or { 10, 30 })
             expected[1].width = 6
-            if dense then expected[2].width = nil end
             assert(fields.Equal(b.bars.resourceMarks, expected) and b.bars.resourceMarks[#expected] == tail,
                 "private width hid the existing 30")
             local slot = dense and 2 or 3
@@ -2800,6 +2799,54 @@ do
     assert(#patch == 0, "an unidentifiable removed duplicate kept a stale variant path")
     V.Resolve(second, {})
     assert(#second.bars.resourceMarks == 2, "variant resolution recreated a removed duplicate mark")
+end
+
+-- A mark the linked profile does not have yet arrives with every base value, also with those a variant edits.
+do
+    local function Row(value, extra)
+        local row = { target = "PLAYER", resource = "MANA", mode = "PERCENT", value = value, width = 2, enabled = false, color = { 1, .5, .25 } }
+        for key, item in pairs(extra or {}) do row[key] = item end
+        return row
+    end
+    local function Edit(value, ...) return { path = { "bars", "resourceMarks", 2, ... }, value = value } end
+    local edits = {
+        { Edit(.1, "color", 2), Edit(.2, "color", 3) },
+        { Edit(.1, "color", 1), Edit(.1, "color", 2), Edit(.2, "color", 3) },
+        { Edit("ABSOLUTE", "mode"), Edit(50000, "value") },
+        { Edit(true, "enabled"), Edit(7, "width") },
+    }
+    for number, edit in ipairs(edits) do
+        for _, owner in ipairs({ "source", "member" }) do
+            for _, action in ipairs({ "copy", "edit", "exclude" }) do
+                local label = "missing mark " .. number .. " " .. owner .. " " .. action
+                local first = { bars = { resourceMarks = { Row(10), Row(40) } } }
+                local second = { bars = { resourceMarks = { Row(10) } } }
+                local db = owner == "source" and first or second
+                db.profileVariants = assert(V.Validate({ version = 1, entries = { { name = "Raid", patch = edit } } }))
+                local saved = NS.ProfileFields.CopySnapshot(db.profileVariants)
+                MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+                MSUF_ActiveProfile, MSUF_DB = "First", first
+                local key = action == "exclude" and edit[1].path[4]
+                assert(S.Replace({ { name = "Marks", members = { First = true, Second = true }, modules = { resources = true },
+                    exclude = key and { { "bars", "resourceMarks", 2, key } } or {} } }))
+                -- resource stays free of every edit, so the row itself is shared.
+                if action == "edit" then first.bars.resourceMarks[2].resource = "RAGE" end
+                assert(S.Flush(action ~= "edit"))
+                local expected = NS.ProfileFields.CopySnapshot(first.bars.resourceMarks)
+                if key then expected[2][key] = nil end
+                assert(NS.ProfileFields.Equal(second.bars.resourceMarks, expected), label)
+                -- A full copy moves edits of a mark the member never had behind the copied ones.
+                if owner == "source" or action == "edit" then
+                    assert(NS.ProfileFields.Equal(db.profileVariants, saved), label .. " variant")
+                end
+                -- From now on the member's own value stays private again.
+                first.bars.resourceMarks[2].enabled = nil
+                if number == 4 and (owner == "source" or action == "edit") then
+                    assert(S.Flush() and second.bars.resourceMarks[2].enabled == expected[2].enabled, label .. " later edit")
+                end
+            end
+        end
+    end
 end
 
 -- A base mark removed under a variant's own mark takes only itself along, in the edited and in the linked profile.
