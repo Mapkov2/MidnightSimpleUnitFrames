@@ -1017,7 +1017,13 @@ local function PrepareUnitDrag(drag, start)
     local anchorScale = drag.anchor.GetEffectiveScale and drag.anchor:GetEffectiveScale() or 1
     x = x - ax * anchorScale / scale - drag.unitBaseX
     y = y - ay * anchorScale / scale - drag.unitBaseY
-    if not start then
+    if drag.anchorMissing then
+        -- The frame stands on the screen cache while its anchor is away, so its place says nothing about the saved offset.
+        -- The gap goes into the base: the frame stays under the pointer and the offset takes only the way it was dragged.
+        drag.missingShiftX, drag.missingShiftY = x - drag.unitStartX, y - drag.unitStartY
+        drag.unitBaseX, drag.unitBaseY = drag.unitBaseX + drag.missingShiftX, drag.unitBaseY + drag.missingShiftY
+        x, y = drag.unitStartX, drag.unitStartY
+    elseif not start then
         if abs(x - drag.unitStartX) * scale > 1 then drag.unitStartX = x end
         if abs(y - drag.unitStartY) * scale > 1 then drag.unitStartY = y end
     end
@@ -1076,7 +1082,7 @@ local function BuildDrag(mover, key, cfg, start)
         or (key == "gf_priority" and "priority")
         or (bar and bar._msufGFKind)
     local groupOwner = isGroupFrame and bar and (bar._msufGFLiveAnchor or bar._msufGFLogicalAnchor or bar) or nil
-    local anchor, point, relativePoint, unitBaseX, unitBaseY, unitStartX, unitStartY =
+    local anchor, point, relativePoint, unitBaseX, unitBaseY, unitStartX, unitStartY, anchorMissing =
         ResolveDragLayout(bar, key, conf, isCastbar, isGroupFrame, groupOwner, isSubframe)
 
     local barCenterDX, barCenterDY = 0, 0
@@ -1124,6 +1130,7 @@ local function BuildDrag(mover, key, cfg, start)
         anchor       = anchor,
         unitBaseX    = unitBaseX,
         unitBaseY    = unitBaseY,
+        anchorMissing = anchorMissing,
         popupSyncAcc = 0.05,
         isGroupFrame = isGroupFrame,
         isBossLayout = isBossLayout,
@@ -1164,7 +1171,10 @@ local function CommitUnitDragPosition(d, cx, cy, uiScale)
     local anchor, point, relativePoint, baseX, baseY, _, _, missing = ResolveDragLayout(d.bar, d.key, d.conf)
     -- A missing provider is temporary. Retain its known coordinate space so
     -- the screen-cache fallback does not turn into a second offset on return.
-    if missing then anchor = d.anchor end
+    if missing then
+        anchor = d.anchor
+        baseX, baseY = baseX + (d.missingShiftX or 0), baseY + (d.missingShiftY or 0)
+    end
     if d.anchor ~= anchor or d.point ~= point or d.relativePoint ~= relativePoint
         or d.unitBaseX ~= baseX or d.unitBaseY ~= baseY then
         d.lastUnitX, d.lastUnitY = nil, nil
