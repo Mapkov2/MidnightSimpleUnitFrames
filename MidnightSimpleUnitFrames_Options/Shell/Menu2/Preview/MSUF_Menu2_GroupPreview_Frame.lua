@@ -349,7 +349,9 @@ end
 local CELL_SAMPLE = { hpMax = 1000000, powerMax = 100, absorb = 125000, healAbsorbPct = 0.07, tempMaxPct = 0.20,
     powerColor = { 0.13, 0.27, 0.67 } }
 local function PrepareCellSample(frame, cell)
-    local scene = cell.sampleInputs
+    local scene, sample = cell.sampleInputs, cell.sample
+    -- By class the scene colours the bar from the sample's class: this frame has no unit the Power painter could ask.
+    sample.powerColor = frame.MSUFSpec.power.mode ~= "class" and sample.capturedPowerColor or nil
     scene.engineConfig = M.PreviewHelpers.PrepareGroupSceneSamples(frame, cell, scene)
 end
 function Stage.RenderCell(st, env)
@@ -375,7 +377,7 @@ function Stage.RenderCell(st, env)
         if not sample then
             sample = {}
             for key, value in pairs(CELL_SAMPLE) do sample[key] = value end
-            sample.powerColor = { CELL_SAMPLE.powerColor[1], CELL_SAMPLE.powerColor[2], CELL_SAMPLE.powerColor[3] }
+            sample.capturedPowerColor = { CELL_SAMPLE.powerColor[1], CELL_SAMPLE.powerColor[2], CELL_SAMPLE.powerColor[3] }
             sample.portrait, sample.statusRegions, sample.auraTextAlpha = {}, {}, {}
             self._msufGFCellSample = sample
         end
@@ -419,14 +421,13 @@ function Stage.RenderCell(st, env)
         if frame then
             -- Capture the live Power painter's configured colour once per settings refresh.
             -- The scene then reuses it on animation ticks without another query or call.
-            local power = MSUF.UF.elements.Power
-            if frame.targetPowerBar then
+            local power, color = MSUF.UF.elements.Power, sample.powerColor
+            if frame.targetPowerBar and color then
                 power.PaintSample(frame, "player", self._animationEnabled == true and frame.targetPowerBar:GetValue()
                     or floor(scene.powerPct * sample.powerMax + 0.5), sample.powerMax,
                     live and live.powerType or 0, live and live.powerToken or "MANA")
                 local r, g, b, a = frame.targetPowerBar:GetStatusBarColor()
                 if not issecretvalue(r) and not issecretvalue(g) and not issecretvalue(b) and not issecretvalue(a) then
-                    local color = sample.powerColor
                     color[1], color[2], color[3], color[4] = r, g, b, a
                 end
             end

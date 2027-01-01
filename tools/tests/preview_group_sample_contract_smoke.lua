@@ -605,6 +605,34 @@ if mode == nil then
             assert(cell.MSUFSpec.health.backgroundFillMode == fill and math.abs(alpha - 0.4) < 1e-6)
             assert(not behind or behind[4] == 0, kind .. " preview paints a second background behind its " .. fill .. " cell")
         end
+        general.powerBarColorR, general.powerBarColorG, general.powerBarColorB = .7, .2, .3
+        local function CheckPower(powerMode, r, g, b)
+            general.powerColorMode = powerMode
+            local bar = Draw().targetPowerBar
+            local function Check(step)
+                local x, y, z, a = bar:GetStatusBarColor()
+                assert(bar:IsShown() and Same(x, y, z, r, g, b), ("%s %s power colour %s: %s %s %s"):format(kind, powerMode, step, x, y, z))
+                assert(a == (preview._mock._cell.MSUFSpec.power.alpha or 1), kind .. " " .. powerMode .. " power alpha " .. step)
+            end
+            Check("at rest")
+            preview._animationEnabled, preview._animationElapsed = true, 0.5
+            preview:Refresh("SETTINGS")
+            Check("when animation starts")
+            preview._animationElapsed = 1.7
+            assert(preview:RefreshAnimation())
+            Check("after a tick")
+            preview._animationEnabled = nil
+            preview:Refresh("SETTINGS")
+            Check("after animation")
+        end
+        local r, g, b = config.ClassColor("ROGUE")
+        CheckPower("static", .7, .2, .3)
+        CheckPower("class", r, g, b)
+        group.showPlayer = false
+        CheckPower("class", config.ClassColor("MAGE"))
+        group.showPlayer = true
+        CheckPower("class", r, g, b)
+        CheckPower("static", .7, .2, .3)
         preview:Hide()
     end
 end
