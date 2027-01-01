@@ -205,10 +205,25 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
     return nextX, nextY, nextX ~= savedX or nextY ~= savedY
 end
 
+--- An apply runs the live elements, and they write "no unit" over an open sample. Every direct apply ends here and
+--- paints only the samples it touched again. key nil means all frames.
+local function RepaintEditSamples(key)
+    local UF = MSUF.UF
+    local family = key and UF.ConfigKeyForUnit(key)
+    if family ~= "boss" and family ~= "arena" and family ~= "player" then
+        MSUF.PreviewAnimation.RepaintUnitSamples(family)
+    end
+    if family == nil or family == "boss" then UF.SyncEditBossSamples() end
+    if family == nil or family == "arena" then UF.SyncEditArenaSamples() end
+end
+
+Util.RepaintEditSamples = RepaintEditSamples
+
 function Util.ApplyAllSettingsSafe()
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         UF.Apply(nil)
+        RepaintEditSamples()
         return true
     end
     return false
@@ -307,7 +322,7 @@ local function RefreshUnitConfigSpec(UF, key)
     return true
 end
 
-function Util.ApplySettingsForKeySafe(key)
+function Util.ApplySettingsForKeySafe(key, powerLayoutFollows)
     local groupKind = EditGroupKindForKey(key)
     if groupKind then return ApplyGroupSettingsForKeySafe(groupKind) end
 
@@ -318,7 +333,9 @@ function Util.ApplySettingsForKeySafe(key)
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         RefreshUnitConfigSpec(UF, key)
-        return UF.Apply(key) == true
+        local applied = UF.Apply(key) == true
+        if not powerLayoutFollows then RepaintEditSamples(key) end
+        return applied
     end
     return false
 end

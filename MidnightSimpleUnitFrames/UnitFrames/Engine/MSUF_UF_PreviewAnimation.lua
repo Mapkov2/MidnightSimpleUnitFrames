@@ -918,12 +918,12 @@ end
 
 -- A static Edit Mode preview uses the same slot writers, resource gate and
 -- handoff as animation. Only a definitely absent unit gets a stand-in.
-local function SyncUnitSamples()
+local function SyncUnitSamples(key)
   if not previewState.all or not EditModePreviewActive() or InCombat() then return end
   local scene = MSUF.UF.UnitScene
   for i = 1, #PREVIEW_UNITS do
     local unit = PREVIEW_UNITS[i]
-    local frame = CoreFrame(unit)
+    local frame = (not key or key == unit) and CoreFrame(unit)
     if frame then
       local restore = frame._msufPreviewAnimUnitRestore
       if not IsVisible(frame) or frame.MSUFSpec.enabled == false or MSUF.Secrets.UnitExistsPlain(unit) then
@@ -947,6 +947,8 @@ local function SyncUnitSamples()
     end
   end
 end
+
+PA.RepaintUnitSamples = SyncUnitSamples
 
 -- Target changes also refresh their dependent frames next turn. Coalesce
 -- their notifications and release all subscriptions when the preview ends.

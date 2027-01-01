@@ -19,10 +19,10 @@ if not EM2 then return end
 
 local U = EM2.Util or {}
 local ApplyAllSettingsSafe = U.ApplyAllSettingsSafe
-local function ApplySettingsForKeySafe(key)
+local function ApplySettingsForKeySafe(key, powerLayoutFollows)
     local util = EM2 and EM2.Util or U
     local fn = util and util.ApplySettingsForKeySafe
-    if type(fn) == "function" then return fn(key) end
+    if type(fn) == "function" then return fn(key, powerLayoutFollows) end
     return false
 end
 local Menu2Style = MSUF.Optional("MSUF_EM2_Menu2Style") or {}
@@ -359,10 +359,14 @@ end
 
 local function ApplyPowerLayoutForUnitKey(key, detached)
     local ApplyService = MSUF.ApplyService
+    local applied
     if ApplyService and type(ApplyService.ApplyPowerLayout) == "function" then
-        return ApplyService.ApplyPowerLayout(key, detached == true, true)
+        applied = ApplyService.ApplyPowerLayout(key, detached == true, true)
+    else
+        applied = MSUF.Require("MSUF_ApplyPowerBarEmbedLayout_ForUnitKey", CALLER)(key, true)
     end
-    return MSUF.Require("MSUF_ApplyPowerBarEmbedLayout_ForUnitKey", CALLER)(key, true)
+    U.RepaintEditSamples(key)
+    return applied
 end
 
 --- Arena frames: the PvP trinket icon's switch, size, layer and offset, the
@@ -569,7 +573,7 @@ local function Apply()
     if editedX or pf._placedX == currentX then pf._placedX = conf.offsetX end
     if frame and frame.ForceUpdate then frame:ForceUpdate("EM2_UNIT_POPUP") end
     --- Full layout re-apply (power bar embed, text anchors, borders, etc.)
-    if not ApplySettingsForKeySafe(key) then
+    if not ApplySettingsForKeySafe(key, true) then
         ApplyAllSettingsSafe()
     end
     MSUF.Require("MSUF_ForceTextLayoutForUnitKey", CALLER)(key)
@@ -780,7 +784,7 @@ local function ApplyDetachPower(checked)
         conf.detachedPowerBarFrameLevelOffset = tonumber(conf.detachedPowerBarFrameLevelOffset) or 6
         if key == "player" and conf.detachedPowerBarSyncClassPower == nil then conf.detachedPowerBarSyncClassPower = true end
     end
-    if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
+    if not ApplySettingsForKeySafe(key, true) then ApplyAllSettingsSafe() end
     ApplyPowerLayoutForUnitKey(key, conf.powerBarDetached == true)
     if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_DETACH") end
     SyncMovers()
@@ -831,7 +835,7 @@ local function CopySizeTo(targetKey, skipHistory)
     end
     if src.width ~= nil then dst.width = floor(max(SizeBounds.minW, min(SizeBounds.maxW, tonumber(src.width) or 250)) + 0.5) end
     if src.height ~= nil then dst.height = floor(max(SizeBounds.minH, min(SizeBounds.maxH, tonumber(src.height) or 40)) + 0.5) end
-    local applied = ApplySettingsForKeySafe(targetKey)
+    local applied = ApplySettingsForKeySafe(targetKey, true)
     ApplyPowerLayoutForUnitKey(targetKey, dst.powerBarDetached == true and CanDetachPower(targetKey))
     if not applied then ApplyAllSettingsSafe() end
     SyncMovers()
@@ -1200,7 +1204,7 @@ local function ApplyResource(_, resetX, resetY, resetTop)
         if type(refresh) == "function" then refresh() end
         ApplyPowerLayoutForUnitKey("player", true)
     else
-        if not ApplySettingsForKeySafe(cfg.resourceUnit) then ApplyAllSettingsSafe() end
+        if not ApplySettingsForKeySafe(cfg.resourceUnit, true) then ApplyAllSettingsSafe() end
         ApplyPowerLayoutForUnitKey(cfg.resourceUnit, true)
     end
     ResourcePopup.Sync(committed)
