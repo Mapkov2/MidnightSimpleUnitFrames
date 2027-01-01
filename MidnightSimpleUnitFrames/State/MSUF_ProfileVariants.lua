@@ -293,13 +293,19 @@ local function MarkOverlay(index)
     return affected, creator
 end
 
+-- A whole row is a mark the variant adds itself. Edits of a base mark are single fields, a hidden one is a reset.
+function Variants.IsOwnMark(field)
+    return #field.path == 3 and MarkSlot(field.path) ~= nil and type(field.value) == "table"
+end
+
+-- Without an owner the base mark itself goes: a variant's own mark on its slot stays.
 local function RemoveMarkPaths(entries, index, owner)
     for _, entry in ipairs(entries) do
         if not owner or entry.name == owner then
             local patch, count = entry.patch or NO_ENTRIES, 0
             for i, field in ipairs(patch) do
                 local slot = MarkSlot(field.path)
-                if slot ~= index then
+                if slot ~= index or (not owner and Variants.IsOwnMark(field)) then
                     if not owner and slot and slot > index then field.path[3] = slot - 1 end
                     count = count + 1
                     if count ~= i then patch[count] = field end
@@ -327,6 +333,36 @@ end
 
 local function PatchFieldBefore(a, b)
     return Fields.ID(a.path) < Fields.ID(b.path)
+end
+
+-- A variant's own mark stands behind the base marks. Its later whole rows make room. A slot with single
+-- fields of any variant is no place for it: a whole row there would get the variant list rejected.
+local function MoveMarkBehind(rows, entries, entry, field)
+    local slot = 0
+    for index in pairs(rows) do
+        if type(index) == "number" and index > slot then slot = index end
+    end
+    while field do
+        slot = slot + 1
+        local free, displaced = true
+        for _, other in ipairs(entries) do
+            for _, candidate in ipairs(other.patch or NO_ENTRIES) do
+                if MarkSlot(candidate.path) == slot then
+                    if #candidate.path > 3 then free = false
+                    elseif other == entry and candidate ~= field then displaced = candidate end
+                end
+            end
+        end
+        if free then field.path[3], field = slot, displaced end
+    end
+    table.sort(entry.patch, PatchFieldBefore)
+end
+
+-- Marks of one variant come with the later slot first, so they keep their order.
+function Variants.MoveMarksBehind(rows, entries, marks)
+    -- In a sync the other rows have moved already. A mark still waiting must not hold one of their slots.
+    for _, mark in ipairs(marks) do mark.field.path[3] = 0 end
+    for _, mark in ipairs(marks) do MoveMarkBehind(rows, entries, mark.entry, mark.field) end
 end
 
 local function ShiftAddedMarkTail(entries, index, last, wholeRowOwner, active)
@@ -504,7 +540,17 @@ local function RemoveBaseMark(rows, entries, index)
     end
     rows[index] = nil
     for slot, row in pairs(tail) do rows[slot] = row end
+    local covering = {}
+    for _, entry in ipairs(entries) do
+        for _, field in ipairs(entry.patch or NO_ENTRIES) do
+            if MarkSlot(field.path) == index and Variants.IsOwnMark(field) then
+                covering[#covering + 1] = { entry = entry, field = field }
+            end
+        end
+    end
     RemoveMarkPaths(entries, index)
+    -- While a variant is active, its own marks stand between the rows. They are no slots to get behind.
+    Variants.MoveMarksBehind(Variants.BaseMarkRows(MSUF_DB, rows), entries, covering)
 end
 
 -- One row may combine owners or conceal an earlier write to the same path.

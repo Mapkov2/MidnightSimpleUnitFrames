@@ -12,7 +12,7 @@ local NS = { DefaultsSchema = C.NewWorld(root, "Mainline", "Tester-Realm").core.
 assert(NS.DefaultsSchema.IsQuarantinedProfile and NS.DefaultsSchema.QuarantineProfile)
 function InCombatLockdown() return false end
 function CreateFrame() return {SetScript=function() end,RegisterEvent=function() end,UnregisterAllEvents=function() end} end
-for _,name in ipairs({"ProfileFields","ProfileVariants","ProfileSync"}) do
+for _,name in ipairs({"ProfileFields","ProfileVariants","ProfileSync","ProfileVariantEditor"}) do
     assert(loadfile(root.."/MidnightSimpleUnitFrames/State/MSUF_"..name..".lua"))("MSUF",NS)
 end
 local S,V=NS.ProfileSync,NS.ProfileVariants
@@ -2800,6 +2800,89 @@ do
     assert(#patch == 0, "an unidentifiable removed duplicate kept a stale variant path")
     V.Resolve(second, {})
     assert(#second.bars.resourceMarks == 2, "variant resolution recreated a removed duplicate mark")
+end
+
+-- A base mark removed under a variant's own mark takes only itself along, in the edited and in the linked profile.
+do
+    local function Row(value) return { target = "PLAYER", resource = "MANA", mode = "PERCENT", value = value, color = { 1, 1, 1 } } end
+    local function Rows(values)
+        local rows = {}
+        for slot, value in ipairs(values) do rows[slot] = Row(value) end
+        return rows
+    end
+    local function Own(slot, value) return { path = { "bars", "resourceMarks", slot }, value = Row(value) } end
+    local function Edit(slot, value) return { path = { "bars", "resourceMarks", slot, "value" }, value = value } end
+    local function Hide(slot) return { path = { "bars", "resourceMarks", slot }, remove = true } end
+    local function Profile(base, raid, arena)
+        local db = { bars = { resourceMarks = Rows(base) } }
+        db.profileVariants = assert(V.ValidateForProfile(db, { version = 1, entries = {
+            { name = "Raid", conditions = { context = "raid" }, patch = raid },
+            { name = "Arena", conditions = { context = "arena" }, patch = arena or {} } } }))
+        return db
+    end
+    local function Values(rows)
+        local values = {}
+        for slot, row in ipairs(rows) do values[slot] = tostring(row.value) end
+        return table.concat(values, ",")
+    end
+    -- base, own marks and edits, removed slots, then what stands outside, in the raid and in the arena.
+    local cases = {
+        { { 10, 30 }, { Own(2, 20) }, nil, 2, "10", "10,20", "10" },
+        { { 10, 30 }, { Own(2, 20), Own(3, 25) }, nil, 2, "10", "10,20,25", "10" },
+        { { 10, 30, 50 }, { Own(2, 20) }, nil, 2, "10,50", "10,50,20", "10,50" },
+        { { 10, 30, 50 }, { Own(2, 20), Own(4, 25) }, nil, 2, "10,50", "10,50,20,25", "10,50" },
+        { { 10, 30, 50 }, { Own(2, 20) }, { Edit(3, 55) }, 2, "10,50", "10,50,20", "10,55" },
+        { { 10, 30 }, { Own(2, 20) }, { Own(2, 21), Own(3, 22) }, 2, "10", "10,20", "10,21,22" },
+        { { 10, 30, 50 }, { Hide(2) }, { Edit(1, 15) }, 2, "10,50", "10,50", "15,50" },
+        { { 10 }, { Own(1, 20) }, nil, 1, "", "20", "" },
+        -- Several removals reach the linked profile in one flush.
+        { { 10, 30, 50 }, { Own(2, 20), Own(3, 25) }, nil, { 3, 2 }, "10", "10,20,25", "10" },
+        { { 10, 30, 50, 70 }, { Own(2, 20), Own(3, 21), Own(4, 22), Own(5, 23), Own(6, 24) }, { Own(2, 40), Own(3, 41) },
+            { 4, 3, 2, 1 }, "", "20,21,22,23,24", "40,41" },
+    }
+    for number, case in ipairs(cases) do
+        local base, raid, arena = case[1], case[2], case[3]
+        local removed = type(case[4]) == "table" and case[4] or { case[4] }
+        for _, linked in ipairs({ false, true }) do
+            local label = "removed base mark, case " .. number .. (linked and " linked" or "")
+            local active, member = Profile(base, raid, arena), Profile(base, raid, arena)
+            if linked then active.profileVariants = nil end
+            MSUF_GlobalDB = { profiles = { Active = active, Member = member }, global = {} }
+            MSUF_ActiveProfile, MSUF_DB = "Active", active
+            assert(S.Replace(linked and { { name = "Marks", members = { Active = true, Member = true }, modules = { resources = true } } } or {}))
+            for _, slot in ipairs(removed) do V.RemoveResourceMark(active.bars.resourceMarks, slot) end
+            assert(S.Flush())
+            local db = linked and member or active
+            assert(V.ValidateForProfile(db, db.profileVariants), label .. " rejected the variants")
+            assert(Values(db.bars.resourceMarks) == case[5], label .. " base " .. Values(db.bars.resourceMarks))
+            for index, place in ipairs({ "raid", "arena" }) do
+                V.Resolve(db, { location = place })
+                local got = Values(db.bars.resourceMarks)
+                V.Restore()
+                assert(got == case[5 + index], label .. " " .. place .. " " .. got)
+            end
+        end
+    end
+    -- Removed while another variant is active: its own mark is no profile mark to get behind, a mark it hides is one.
+    for _, case in ipairs({
+        { { 10, 30 }, { Own(3, 20) }, { Own(2, 40) }, 2, "10", "10,20", "10,40" },
+        { { 10, 30, 50 }, { Hide(3) }, { Own(2, 40) }, 2, "10,50", "10", "10,50,40" },
+    }) do
+        local db = Profile(case[1], case[2], case[3])
+        MSUF_GlobalDB = { profiles = { Active = db }, global = {} }
+        MSUF_ActiveProfile, MSUF_DB = "Active", db
+        assert(S.Replace({}))
+        V.Resolve(db, { location = "raid" })
+        V.RemoveResourceMark(db.bars.resourceMarks, case[4])
+        V.Restore()
+        assert(Values(db.bars.resourceMarks) == case[5], "removed in the raid, base " .. Values(db.bars.resourceMarks))
+        for index, place in ipairs({ "raid", "arena" }) do
+            V.Resolve(db, { location = place })
+            local got = Values(db.bars.resourceMarks)
+            V.Restore()
+            assert(got == case[5 + index], "removed in the raid, " .. place .. " " .. got)
+        end
+    end
 end
 
 do
