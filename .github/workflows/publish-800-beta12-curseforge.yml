@@ -1,0 +1,86 @@
+name: Publish MSUF 8.0.0 Beta 12 and Suite 0.97 Beta to CurseForge
+run-name: Publish MSUF 8.0.0 Beta 12 and Suite 0.97 Beta to CurseForge
+on:
+  push:
+    branches: ['8.0']
+    paths: ['.github/workflows/publish-800-beta12-curseforge.yml']
+permissions:
+  contents: read
+concurrency: msuf-800-beta12-store-publication
+jobs:
+  publish:
+    if: github.repository == 'Mapkov2/MidnightSimpleUnitFrames' && github.ref == 'refs/heads/8.0' && github.run_attempt == 1 && github.event.before == 'c17333baba833aa5120008b76cac6e5abe99c41c'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { addon: Core, store: CurseForge }
+          - { addon: Suite, store: CurseForge }
+    name: Publish ${{ matrix.addon }} to ${{ matrix.store }}
+    steps:
+      - name: Read the exact released client matrix and resolver
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: c17333baba833aa5120008b76cac6e5abe99c41c
+          persist-credentials: false
+      # Both archives are pinned to their published Beta digests.
+      - name: Verify existing Beta and publish identical archive
+        shell: pwsh
+        env:
+          ADDON: ${{ matrix.addon }}
+          GH_TOKEN: ${{ github.token }}
+          CF_API_KEY: ${{ matrix.store == 'CurseForge' && (secrets.CF_API_KEY || secrets.CURSEFORGE) || '' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'Mapkov2/MidnightSimpleUnitFrames'
+          $tag = 'v8.0.0-beta12'
+          $title = 'MSUF 8.0.0 Beta 12'
+          $archive = 'MSUF-8.0.0-beta12-Mainline-Vanilla-Mists-TBC.zip'
+          $expected = 'C4AC57F28BDAF38299083D27515D2DEC660AFF5BE8B9F1E82C07A6222BF4D04B'
+          $suite = $env:ADDON -ceq 'Suite'
+          if ($suite) {
+            $repo = 'Mapkov2/MSUF-Suite'
+            $tag = 'v0.97-beta'
+            $title = 'MSUF Suite 0.97 Beta'
+            $archive = 'MSUF-Suite-0.97-beta.zip'
+            $expected = 'B506401CE9D377F1FFEF0A00D08DFE0C7DCE1F0577F6B6CD06A62A70EC4DDA28'
+          }
+          $source = if ($suite) { 'f1460d1bc5ae6acacc50bccfe9582fcd222dcb39' } else { 'c17333baba833aa5120008b76cac6e5abe99c41c' }
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers
+          if ($release.draft -or !$release.prerelease -or $release.name -cne $title) { throw 'Unexpected GitHub Beta release.' }
+          if ((git rev-parse HEAD).Trim() -cne 'c17333baba833aa5120008b76cac6e5abe99c41c') { throw 'Wrong release source.' }
+          $tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/git/ref/tags/$tag" -Headers $headers
+          if ($tagRef.object.type -cne 'commit' -or $tagRef.object.sha -cne $source) { throw 'Unexpected release tag commit.' }
+          $coreHead = Invoke-RestMethod -Uri "https://api.github.com/repos/Mapkov2/MidnightSimpleUnitFrames/git/ref/heads/8.0" -Headers $headers
+          $suiteHead = Invoke-RestMethod -Uri "https://api.github.com/repos/Mapkov2/MSUF-Suite/git/ref/heads/main" -Headers $headers
+          if ($coreHead.object.sha -cne $env:GITHUB_SHA -or $suiteHead.object.sha -cne 'f1460d1bc5ae6acacc50bccfe9582fcd222dcb39') { throw 'Release branch moved.' }
+          $asset = @($release.assets | Where-Object { $_.name -ceq $archive })
+          if ($asset.Count -ne 1 -or $asset[0].digest -cne ('sha256:' + $expected.ToLowerInvariant())) { throw 'Expected exactly one release archive.' }
+          Invoke-WebRequest -Uri $asset[0].browser_download_url -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -cne $expected) { throw 'Beta archive hash mismatch.' }
+          $notes = ([string]$release.body -split '(?m)^## Beta validation results')[0].Trim()
+          if ([string]::IsNullOrWhiteSpace($notes)) { throw 'Empty release notes.' }
+          if ([string]::IsNullOrWhiteSpace($env:CF_API_KEY)) { throw 'Missing CurseForge publishing secret.' }
+          $available = Invoke-RestMethod -Uri 'https://wow.curseforge.com/api/game/versions' -Headers @{ 'X-Api-Token' = $env:CF_API_KEY; Accept = 'application/json' }
+          $names = @(foreach ($entry in $available) { [string]$entry.name })
+          if ($suite) {
+            $versions = @('12.1.5','12.1.7','12.2.0','1.60.1')
+            if (@($versions | Where-Object { $names -cnotcontains $_ }).Count) { throw 'Missing Suite client version.' }
+          } else {
+            $versions = @(& './.github/scripts/resolve_release_game_versions.ps1' -ClientMatrixPath 'tools/classic-client-matrix.tsv' -AvailableNames $names)
+          }
+          if (!$suite -and $versions.Count -ne 7) { throw 'Missing supported client versions.' }
+          $metadata = [ordered]@{ changelog = $notes; changelogType = 'markdown'; displayName = $title; gameVersionNames = [string[]]$versions; releaseType = 'beta' }
+          $project = 1384660
+          $slug = 'midnightsimpleunitframes'
+          if ($suite) {
+            $project = 1743628
+            $slug = 'msuf-suite'
+            $metadata.relations = @{ projects = @(@{ slug = 'midnightsimpleunitframes'; projectID = 1384660; type = 'requiredDependency' }) }
+          }
+          $result = Invoke-RestMethod -Method Post -Uri "https://wow.curseforge.com/api/projects/$project/upload-file" -Headers @{ 'X-Api-Token' = $env:CF_API_KEY; Accept = 'application/json' } -Form @{ metadata = ($metadata | ConvertTo-Json -Depth 6 -Compress); file = Get-Item -LiteralPath $archive }
+          if (!$result.id) { throw 'CurseForge returned no file ID.' }
+          Write-Host "CurseForge accepted Beta file $($result.id), versions [$($versions -join ', ')], SHA256 $expected."
+          "https://www.curseforge.com/wow/addons/$slug/files/$($result.id)" >> $env:GITHUB_STEP_SUMMARY
