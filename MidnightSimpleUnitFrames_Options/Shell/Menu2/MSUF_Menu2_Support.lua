@@ -1088,7 +1088,9 @@ function M.BindSliderLiveLabel(ctx, widget, readValue, labelFn, percentInput)
         if widget and widget._msuf2Title then M.Theme.SetTranslatedText(widget._msuf2Title, labelFn(value)) end
     end
     widget:HookScript("OnValueChanged", function(_, value) SetLabel(value) end)
-    local function RefreshLabel() SetLabel(readValue()) end
+    local function RefreshLabel()
+        SetLabel(M.pendingSlider == widget and widget:GetValue() or readValue())
+    end
     M.TrackRefresh(ctx, RefreshLabel)
     return widget
 end

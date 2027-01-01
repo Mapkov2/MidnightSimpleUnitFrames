@@ -1374,7 +1374,7 @@ local function WireSliderPointerInput(slider, minus, plus)
         end
     end
     local function StopSliderInteraction()
-        if M.stopSliderDrag == StopSliderInteraction then M.stopSliderDrag = nil end
+        if M.stopSliderDrag == StopSliderInteraction then M.stopSliderDrag, M.cursorSlider = nil, nil end
         slider:SetScript("OnUpdate", nil)
         slider._msuf2SliderActive = nil
         if type(slider._msuf2CommitSliderHistory) == "function" then slider:_msuf2CommitSliderHistory() end
@@ -1389,6 +1389,9 @@ local function WireSliderPointerInput(slider, minus, plus)
             return
         end
         SetValueFromCursor()
+        -- This drag already has one frame callback. Apply its latest sample
+        -- here without an extra timer or a frame of cursor lag.
+        if M.pendingSlider == slider then M.FlushSlider() end
     end
     slider:SetScript("OnMouseDown", function(_, button)
         if button and button ~= "LeftButton" then return end
@@ -1397,7 +1400,7 @@ local function WireSliderPointerInput(slider, minus, plus)
         T.CommitFocusedInput()
         if type(slider._msuf2BeginSliderHistory) == "function" then slider:_msuf2BeginSliderHistory() end
         slider._msuf2SliderActive = true
-        M.stopSliderDrag = StopSliderInteraction
+        M.stopSliderDrag, M.cursorSlider = StopSliderInteraction, slider
         SetValueFromCursor()
         slider:SetScript("OnUpdate", FollowCursorWhileHeld)
     end)

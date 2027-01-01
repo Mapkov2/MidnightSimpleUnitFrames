@@ -1281,6 +1281,7 @@ local function InstallWindowLifecycle(state)
         M.UpdateMenuCombatListener()
     end)
     f:SetScript("OnHide", function()
+        M.FlushSlider()
         if M.CancelEditorReset then M.CancelEditorReset() end
         SetEditorMenuVisible(false)
         RestoreWindowKeyboardPropagation(f)

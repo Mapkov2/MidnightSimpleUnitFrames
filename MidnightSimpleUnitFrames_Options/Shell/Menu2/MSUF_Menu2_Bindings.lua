@@ -168,6 +168,7 @@ local ShowConfigCombatLockMessage = M.ShowConfigCombatLockMessage
 --- refusal then holds on the PLAYER_REGEN_DISABLED frame as well.
 function M.BlockCombatAction(event)
     if not IsConfigCombatLocked(event) then return false end
+    if event == "PLAYER_REGEN_DISABLED" then M.FlushSlider(true) end
     ShowConfigCombatLockMessage()
     return true
 end
@@ -424,8 +425,25 @@ local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
     MarkCommandSearchDirty()
 end
 local function AddRefreshCall(ctx, fn, a, b) if type(fn) == "function" then return M.AddRefresher(ctx, function() return fn(a, b) end) end end
+-- A single pointer owns the drag. The scheduler deduplicates this stable
+-- callback. Release and hide can drain it before the next frame.
+local RunNextFrame = MSUF.Require("MSUF_RunNextFrame", FILE)
+local pendingValue, pendingBefore, pendingPage
+local function FlushSlider(discard)
+    local slider, value, before, page = M.pendingSlider, pendingValue, pendingBefore, pendingPage
+    M.pendingSlider, pendingValue, pendingBefore, pendingPage = nil, nil, nil, nil
+    if not slider or discard or IsConfigCombatLocked() or page ~= M.activeKey then return end
+    if not M.IsHistoryTransactionActive(slider._msuf2HistoryToken) then return end
+    slider:_msuf2ApplySliderValue(value, before, true)
+end
+M.FlushSlider = FlushSlider
+
 local function RefreshSlider(slider, getValue)
     local value = tonumber(getValue()) or 0
+    if M.pendingSlider == slider then
+        if pendingBefore == value and pendingPage == M.activeKey then return end
+        FlushSlider(true)
+    end
     -- A saved base placement must survive refresh. Let + move from it
     -- to 1, then retire this extra detent once the user has left it.
     if slider._msuf2ManualLayer and (value == 0) ~= (slider._msuf2BaseLayer == true) then
@@ -523,11 +541,12 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         local stepLabel, label = WidgetStepLabel(ctx, self, nil, function()
             return SliderText(self, self._msuf2HistoryValue or tonumber(getValue()) or self:GetValue())
         end, SliderText(self, tonumber(getValue()) or self:GetValue()))
-        -- Every tick writes through CaptureWidgetChange: the transaction is announced.
+        -- The queued value writes through CaptureWidgetChange, so this transaction is announced.
         local started, token = M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true)
         if started then self._msuf2HistoryTransaction, self._msuf2HistoryToken = true, token end
     end
     local function CommitSliderHistory(self)
+        if M.pendingSlider == self then FlushSlider() end
         local token = self._msuf2HistoryToken
         if not token then return end
         self._msuf2HistoryTransaction, self._msuf2HistoryToken = nil, nil
@@ -544,27 +563,42 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
     slider:HookScript("OnMouseDown", BeginSliderHistory)
     slider:HookScript("OnMouseUp", CommitSliderHistory)
     slider:HookScript("OnHide", CommitSliderHistory)
-    slider:HookScript("OnValueChanged", function(self, value)
-        if self._msuf2Refreshing then return end
-        if BlockCombatAndRefresh(ctx) then return end
-        if self._msuf2Step and self._msuf2Step >= 1 then value = math.floor(value + 0.5) end
-        local current = tonumber(getValue()) or 0
-        if math.abs(current - value) < 0.0001 then return end
+    local writing
+    local function Write() setValue(writing) end
+    local function ApplyValue(self, value, current, queued)
+        if queued and current ~= (tonumber(getValue()) or 0) then
+            RefreshSlider(self, getValue)
+            return
+        end
         if self._msuf2BaseLayer and value >= 1 then
             self._msuf2BaseLayer = nil
             self:SetMinMaxValues(1, 30)
         end
-        -- Blizzard may emit the first value tick before our OnMouseDown hook.
-        -- Begin lazily while the pointer is actively dragging this Slider so
-        -- even that first tick belongs to the release-time transaction.
-        if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then
-            BeginSliderHistory(self)
-        end
         local single = not M.IsHistoryCapturing()
-        CaptureWidgetChange(ctx, self, single and SliderText(self, value) or nil, function()
-            setValue(value)
-        end, single and SliderText(self, current) or nil)
+        writing = value
+        CaptureWidgetChange(ctx, self, single and SliderText(self, value) or nil, Write,
+            single and SliderText(self, current) or nil)
         if self._msuf2HistoryTransaction then self._msuf2HistoryValue = value end
+    end
+    slider._msuf2ApplySliderValue = ApplyValue
+    slider:HookScript("OnValueChanged", function(self, value)
+        if self._msuf2Refreshing then return end
+        if BlockCombatAndRefresh(ctx) then return end
+        if self._msuf2Step and self._msuf2Step >= 1 then value = math.floor(value + 0.5) end
+        local current = M.pendingSlider == self and pendingBefore or tonumber(getValue()) or 0
+        if math.abs(current - value) < 0.0001 then
+            if M.pendingSlider == self then FlushSlider(true) end
+            return
+        end
+        -- The first native tick can precede OnMouseDown. Non-drag changes
+        -- (edit box, wheel and step buttons) still write synchronously.
+        if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then BeginSliderHistory(self) end
+        if not self._msuf2HistoryTransaction then return ApplyValue(self, value, current) end
+        if M.pendingSlider ~= self then
+            if M.pendingSlider then FlushSlider() end
+            if M.cursorSlider ~= self then RunNextFrame(FlushSlider) end
+        end
+        M.pendingSlider, pendingValue, pendingBefore, pendingPage = self, value, current, M.activeKey
     end)
     -- Keep the bound model refresh reachable for narrow external sync paths
     -- (for example Edit Mode position drags) without refreshing the whole page.

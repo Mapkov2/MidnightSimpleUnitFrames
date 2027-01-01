@@ -170,6 +170,7 @@ function handlers.NotifyHistoryChanged()
     if M.frame and M.frame.RefreshStatus then M.frame.RefreshStatus(M.frame) end
 end
 function handlers.ProfileChange()
+    M.FlushSlider(true)
     if M.historyControls then M.historyControls.resetNote = nil end
     if M.stopSliderDrag then M.stopSliderDrag(true) end
     M.CloseOutlineOverview()

@@ -143,4 +143,104 @@ assert(placement == 10 and row.presence:GetChecked())
 World.FireScript(row.presence, "OnClick", "LeftButton")
 assert(placement == 0 and not row.presence:GetChecked())
 M.HideLayerOverview()
+
+-- A drag writes only the final value of each frame. End-of-drag and hide
+-- must settle the last input before the single Undo transaction closes.
+do
+    local slider = M.Widgets.Slider(mw.win, "Width", 10, 500, 1, 270)
+    local calls = 0
+    local function Read() return db.player.width end
+    local function Write(v) calls = calls + 1; db.player.width = v end
+    db.player.width = 150
+    M.SyncExternalHistoryState()
+    local ctx = { key = "home", refreshers = {} }
+    local function Label(v) return "Width " .. v end
+    M.BindSliderLiveLabel(ctx, slider, Read, Label)
+    M.BindSlider(ctx, slider, Read, Write)
+    local function Begin()
+        slider._msuf2SliderActive = true
+        slider:_msuf2BeginSliderHistory()
+    end
+    local function Change(value)
+        slider._msuf2Refreshing = true
+        slider:SetValue(value)
+        slider._msuf2Refreshing = nil
+        World.FireScript(slider, "OnValueChanged", value)
+    end
+    local function Frame()
+        local driver = core.Scheduler.frame
+        if driver:GetScript("OnUpdate") then World.FireScript(driver, "OnUpdate", 0.016) end
+    end
+    local oldCursor, oldDown = mw.env.GetCursorPosition, mw.env.IsMouseButtonDown
+    mw.env.GetCursorPosition = nil
+    mw.env.IsMouseButtonDown = function() return true end
+    World.FireScript(slider, "OnMouseDown", "LeftButton")
+    Change(151); Change(152); Change(153)
+    World.FireScript(slider, "OnUpdate", 0.016)
+    assert(calls == 1 and Read() == 153, "drag wrote intermediate values")
+    Change(155); Change(153)
+    World.FireScript(slider, "OnUpdate", 0.016)
+    assert(calls == 1, "drag back to the model wrote a stale value")
+    Change(156)
+    World.FireScript(slider, "OnMouseUp", "LeftButton")
+    mw.env.GetCursorPosition, mw.env.IsMouseButtonDown = oldCursor, oldDown
+    assert(calls == 2 and Read() == 156, "release lost the last value")
+    Frame()
+    mw:RunTimers()
+    assert(calls == 2 and M.Undo() and Read() == 150, "drag must undo in one step")
+    assert(M.Redo() and Read() == 156, "redo lost the final value")
+    Begin()
+    Change(157); Change(158)
+    World.FireScript(slider, "OnHide")
+    assert(calls == 3 and Read() == 158, "hide lost the last value")
+    Frame()
+    mw:RunTimers()
+    Change(159)
+    assert(calls == 4 and Read() == 159, "non-drag input should stay synchronous")
+    Begin()
+    Change(160)
+    for _, refresh in ipairs(ctx.refreshers) do refresh() end
+    assert(slider._msuf2Title:GetText() == Label(160), "refresh overwrote the current drag label")
+    assert(slider:GetValue() == 160, "refresh snapped the thumb back before the queued write")
+    db.player.width = 161
+    Frame()
+    assert(calls == 4 and Read() == 161, "queued value overwrote a newer model")
+    assert(slider:GetValue() == 161 and tonumber(slider.editBox:GetText()) == 161, "rejected drag left a stale thumb or input")
+    World.FireScript(slider, "OnMouseUp", "LeftButton")
+    mw:RunTimers()
+    Begin()
+    Change(162)
+    M.RebaseHistoryForProfileChange()
+    Frame()
+    assert(calls == 4 and Read() == 161, "drag crossed a profile change")
+    World.FireScript(slider, "OnMouseUp", "LeftButton")
+    mw:RunTimers()
+    -- A native Suite slider may send its last value after MouseUp.
+    local native = mw.env.CreateFrame("Slider", nil, mw.win)
+    native:SetMinMaxValues(10, 500)
+    M.BindSlider({ key = "home", refreshers = {} }, native, Read, Write)
+    M.SyncExternalHistoryState()
+    World.FireScript(native, "OnMouseDown", "LeftButton")
+    World.FireScript(native, "OnValueChanged", 165)
+    World.FireScript(native, "OnValueChanged", 166)
+    Frame()
+    assert(calls == 5 and Read() == 166, "native drag did not coalesce")
+    World.FireScript(native, "OnMouseUp", "LeftButton")
+    World.FireScript(native, "OnValueChanged", 167)
+    mw:RunTimers()
+    assert(calls == 6 and Read() == 167 and M.Undo() and Read() == 161, "late native tick split Undo")
+    Begin()
+    Change(163)
+    mw.world:EnterCombat()
+    Frame()
+    mw.world:LeaveCombat()
+    assert(calls == 6 and Read() == 161, "drag wrote during combat entry")
+    assert(M.Open("home"))
+    mw:RunTimers()
+    World.FireScript(native, "OnMouseDown", "LeftButton")
+    World.FireScript(native, "OnValueChanged", 168)
+    M.HideSlashMenuAndMinibar(mw.win)
+    Frame()
+    assert(calls == 7 and Read() == 168, "window close lost or replayed the last sample")
+end
 print("menu_blizzard_aura_visibility_history_smoke " .. flavor .. ": ok")
