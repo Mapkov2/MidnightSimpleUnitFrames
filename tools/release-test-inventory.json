@@ -1534,6 +1534,35 @@
       ]
     },
     {
+      "test": "tools/tests/editmode_missing_anchor_drag_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_nudge_owner_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/pad_edit_popup_owner_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/preview_owner_globals_smoke.py",
       "phase": "namespace",
       "arguments": [
