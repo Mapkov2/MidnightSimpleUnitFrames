@@ -223,10 +223,13 @@ TextureLayer.ApplyColorTreatment = ApplyColorTreatment
 local function ResolveAnchorTarget(frame, mode)
   if mode == "HEALTH" or mode == "HEALTH_FIT" then
     return frame.hpBar or frame.Health or frame
-  elseif mode == "POWER" then
-    return frame.powerBar or frame.power or frame
+  end
+  -- A switched-off element keeps its hidden region until a reload, so ask the setting, not the region.
+  local spec = frame.MSUFSpec
+  if mode == "POWER" then
+    return spec and spec.power and spec.power.enabled == true and frame.powerBar or frame
   elseif mode == "PORTRAIT" then
-    return frame.MSUFPortraitHolder or frame.portrait or frame
+    return spec and spec.portrait and spec.portrait.enabled == true and frame.MSUFPortraitHolder or frame
   end
   return frame
 end

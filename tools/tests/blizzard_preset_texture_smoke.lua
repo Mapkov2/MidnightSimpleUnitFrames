@@ -279,4 +279,34 @@ PaintBanner("local default", nil, false)
 unit.fontStyle.nameColorMode, unit.fontStyle.nameClassColor, unit.nameClassColor = false, true, true
 PaintBanner("local class", nil, false)
 
+-- A layer on a switched-off power bar or portrait covers the frame at once, as after a reload, and returns with it.
+local ANCHORS = { "POWER", "PORTRAIT", "HEALTH" }
+for slot, layer in ipairs({ "texLayer", "texLayer2", "texLayer3" }) do
+    player[layer .. "AnchorTarget"], player[layer .. "Visibility"] = ANCHORS[slot], "ALWAYS"
+    player[layer .. "SizeMode"], player[layer .. "Width"], player[layer .. "Height"] = "MANUAL", 0, 0
+end
+local function ExpectAnchors(label, power, portrait)
+    player.showPowerBar, player.portraitMode = power, portrait and "LEFT" or "OFF"
+    UF.Config.Refresh()
+    Check(UF.Apply("player"), label .. ": apply failed")
+    TextureLayer.RefreshPublic("player")
+    Check(frame.powerBar and frame.MSUFPortraitHolder, label .. ": the fixture never built both regions")
+    for slot, region in ipairs({ power and frame.powerBar or frame, portrait and frame.MSUFPortraitHolder or frame, frame.hpBar }) do
+        local holder = frame._msufTexLayers[slot]
+        local _, anchor = holder:GetPoint(1)
+        Check(anchor == region, label .. ": the " .. ANCHORS[slot] .. " layer hangs on the wrong region")
+        Check(region ~= frame or holder:GetWidth() == frame:GetWidth() and holder:GetHeight() == frame:GetHeight(),
+            label .. ": the " .. ANCHORS[slot] .. " layer does not cover the frame")
+    end
+end
+ExpectAnchors("both on", true, true)
+ExpectAnchors("power bar off", false, true)
+ExpectAnchors("portrait off", true, false)
+ExpectAnchors("both off", false, false)
+ExpectAnchors("both on again", true, true)
+-- A power bar hidden for a unit without a resource is still switched on: its layer stays.
+frame.powerBar:Hide()
+TextureLayer.RefreshPublic("player")
+Check(select(2, frame._msufTexLayers[1]:GetPoint(1)) == frame.powerBar, "a missing resource moved the POWER layer")
+
 print("blizzard_preset_texture_smoke: " .. checks .. " checks passed (" .. flavor .. ")")
