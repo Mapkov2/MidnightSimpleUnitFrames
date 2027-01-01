@@ -916,6 +916,29 @@ do
             Switch(part, name, ui.mod.adapter.Presence(part, ui.scope))
         end
     end
+    -- Short numbers needs a numeric value. A disabled command must preserve the saved choice.
+    local conf = mw.core.GF.GetConf("party")
+    conf.enabled, conf.showHPText = true, true
+    mw.core.GF.SetPowerTextEnabled("party", true)
+    local function Short(part, id, key, prefix, modes, number)
+        local function Check(mode, enabled)
+            local _, toggle = Row(ui, part, "menu2.gf_layout.group." .. id)
+            assert(toggle._msuf2AppliedEnabled == enabled, part .. " Short numbers gate for " .. mode)
+            toggle._msuf2CommandAction.set(true)
+            assert(conf[key] == enabled, part .. " Short numbers write for " .. mode)
+        end
+        conf[prefix .. "Left"], conf[prefix .. "Right"], conf[key] = "NONE", "NONE", false
+        for _, mode in ipairs(modes) do
+            conf[prefix .. "Center"] = mode
+            Check(mode, false)
+        end
+        conf[prefix .. "Right"] = number
+        Check(number, true)
+    end
+    Short("Health text", "field.hpfullvalueshort", "hpFullValueShort", "text",
+        { "NONE", "PERCENT", "HEALTHLABEL", "CUSTOMTEXT" }, "PERCENTABSORB")
+    Short("Power text", "text.power.full_value_short", "powerFullValueShort", "powerText",
+        { "NONE", "PERCENT", "POWERLABEL", "SHORTLABEL", "CUSTOMTEXT" }, "CURRENT")
 end
 -- Party > My spells: the list defines membership, while the key owns the saved icon.
 do

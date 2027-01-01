@@ -224,7 +224,7 @@ local function HasValue(info, percent)
             local mode = Page().Val(scope:sub(4), slot.key, slot.default)
             if percent then
                 if M.GroupBarsParts.TextModeHasPercent(mode) then return true end
-            elseif mode ~= "NONE" and mode ~= "PERCENT" then return true end
+            elseif mode ~= "NONE" and mode ~= "PERCENT" and not MSUF.UFText.IsLabel(mode) then return true end
         end
         return false
     end
