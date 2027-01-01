@@ -377,7 +377,10 @@ local function NudgeTarget(dx, dy, exactDelta)
         return NudgeResource(selectedCfg, ndx, ndy)
     end
 
-    if EM2.CastPopup and EM2.CastPopup.IsOpen() then
+    -- A drag or the gamepad selects another element while a castbar's popup stays open: the selection moves then.
+    -- Opening a popup from a castbar's preview selects it in Focus only, so that is the side to compare.
+    local popupKey = EM2.Focus and EM2.Focus.GetPopupKey()
+    if EM2.CastPopup and EM2.CastPopup.IsOpen() and (not popupKey or EM2.Focus.GetSelection() == popupKey) then
         local castPF = MSUF.Optional("MSUF_EM2_CastPopup")
         local unit = (EM2.CastPopup.GetUnit and EM2.CastPopup.GetUnit()) or (castPF and castPF.unit)
         return NudgeCastbar(unit, ndx, ndy)
