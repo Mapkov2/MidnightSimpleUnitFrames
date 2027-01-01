@@ -1239,6 +1239,7 @@ local function QueueBossLifecycleRange()
   ScheduleOnce("MSUF_RANGE_BOSS_LIFECYCLE", FlushBossLifecycleRange)
 end
 
+-- The set can still name a unit whose frame hid since the last rebuild; it follows at the end.
 PollNow = function(now)
   now = now or PollClock()
   local fallbackDue = pollFallbackNextAt and now >= pollFallbackNextAt
@@ -1249,14 +1250,14 @@ PollNow = function(now)
     moving = RangeCanChange()
     -- A blind unit can cross the range and stop between two samples: standing still proves nothing.
     for i = 1, (moving or pollSettlePending) and pollCount or pollBlindCount do
-      EvaluateUnit(pollUnits[i])
+      EvaluateIfActive(pollUnits[i])
     end
     pollSettlePending = moving
   end
   if bossDue then
     pollBossNextAt = nil
     for i = 1, pollBossCount do
-      EvaluateUnit(pollBossUnits[i])
+      EvaluateIfActive(pollBossUnits[i])
     end
   end
   if pollSetDirty then

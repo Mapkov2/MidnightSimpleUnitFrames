@@ -186,6 +186,28 @@ end
 h:LeaveCombat()
 NextFrame()
 
+-- A range poll that falls due in the frame of the hide, before the driver has dropped the unit, leaves the castbar alone.
+h:EnterCombat()
+for _, unit in ipairs(flavor == "Vanilla" and { "target" } or { "target", "focus" }) do
+    local frame, bar = UF.frames[unit], h.core.Castbars.Frames.Get(unit)
+    Walk(true, true)
+    assert(h.core.Scheduler.IsScheduled("MSUF_UF_RangeFade_Poll") and bar:GetAlpha() == OUT, "no poll samples the far " .. unit)
+    h.widgets:AdvanceTime(0.745)
+    h.RunSecure(frame.Hide, frame)
+    frame:GetScript("OnHide")(frame)
+    h.widgets:AdvanceTime(0.01)
+    h.widgets:RunTimers(#h.widgets.timers)
+    assert(bar:GetAlpha() == 1, "a late poll faded the castbar of the hidden " .. unit .. " frame")
+    NextFrame()
+    h.RunSecure(frame.Show, frame)
+    frame:GetScript("OnShow")(frame)
+    NextFrame()
+    assert(bar:GetAlpha() == OUT, "the " .. unit .. " castbar came back without its fade")
+end
+Walk()
+h:LeaveCombat()
+NextFrame()
+
 db.general.useClassColors, db.general.darkMode = true, false
 local function Recolour(moment, unit, fill, change)
     local before = colours
