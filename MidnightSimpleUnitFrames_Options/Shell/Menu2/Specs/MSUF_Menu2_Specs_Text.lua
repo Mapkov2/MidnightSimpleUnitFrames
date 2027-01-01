@@ -337,7 +337,7 @@ for kind, cfg in pairs(KINDS) do
                 if not ShowOn(unit, cfg) then return false end
                 for _, slot in pairs(Slots(kind)) do
                     local mode = ReadSlot(unit, cfg, slot)
-                    if mode ~= "NONE" and mode ~= "PERCENT" then return true end
+                    if mode ~= "NONE" and mode ~= "PERCENT" and not MSUF.UFText.IsLabel(mode) then return true end
                 end
                 return false
             end,

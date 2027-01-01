@@ -641,6 +641,43 @@ do
     assert(conf.targetsAttach == false and conf.targetsAttachPoint == "BOTTOM")
     assert(conf.targetsX == 13 and conf.targetsY == 73 and conf.targetsWidth == 145 and conf.targetsHeight == 53)
 end
+-- Short numbers uses the numeric slots on the whole part, regardless of which slot is selected.
+do
+    local ui = Editor("player")
+    local conf = M.UnitPage.GetConf("player")
+    for _, kind in ipairs({ "hp", "power" }) do
+        local hp = kind == "hp"
+        local part = hp and "HP Text" or "Power Text"
+        local show = hp and "showHP" or "showPowerText"
+        local short = kind .. "FullValueShort"
+        local slots = M.UnitPage.VALUE_TEXT_SLOTS[kind]
+        local left, center, right = slots.left.key, slots.center.key, slots.right.key
+        local custom = right .. "Custom"
+        local saved = {}
+        local keys = { show, short, left, center, right, custom }
+        for _, key in ipairs(keys) do saved[key] = rawget(conf, key) end
+        conf[show], conf[short], conf[center], conf[custom] = true, false, "NONE", "Test 123456"
+        local function Check(mode, other, enabled)
+            conf[right], conf[left] = mode, other
+            local _, toggle = Row(ui, part, "menu2.uf_player.unit.text." .. kind .. ".full_value_short")
+            assert(toggle:IsEnabled() == enabled, part .. " Short numbers gate for " .. mode .. " / " .. other)
+            if not enabled then Click(assert(toggle._msuf2LabelHit)) end
+            assert(conf[short] == false, part .. " lost the saved Short numbers override")
+        end
+        local label = hp and "HEALTHLABEL" or "POWERLABEL"
+        Check(label, "NONE", false)
+        if not hp then Check("SHORTLABEL", "NONE", false) end
+        Check("CUSTOMTEXT", "NONE", false)
+        Check("PERCENT", "NONE", false)
+        Check("NONE", "NONE", false)
+        Check("CURRENT", "NONE", true)
+        Check(label, "CURRENT", true)
+        Check(label, "PERCENT", false)
+        if hp then Check("PERCENTABSORB", "NONE", true) end
+        for _, key in ipairs(keys) do conf[key] = saved[key] end
+        ui:RefreshSelection()
+    end
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")
