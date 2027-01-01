@@ -126,19 +126,27 @@ end
 
 -- Saved order is cold configuration. Runtime comparisons read these maps only.
 local function PriorityComparator(value, allowed)
-    local ranks, names, count = {}, {}, 0
-    local function Add(raw)
+    local ranks, names, listed, count = {}, {}, {}, 0
+    local function Add(raw, rank)
         local id = tonumber(raw)
         if not id or not allowed[id] or ranks[id] then return end
-        count = count + 1
-        ranks[id] = count
+        if not rank then
+            count = count + 1
+            rank, listed[count] = count, id
+        end
+        ranks[id] = rank
         local name = SpellName(id)
-        if name and not names[name] then names[name] = count end
+        if name and not names[name] then names[name] = rank end
     end
     if type(value) == "string" then
         for id in value:gmatch("%d+") do Add(id) end
     elseif type(value) == "table" then
         for i = 1, #value do Add(value[i]) end
+    end
+    -- An alias stands in the place of its spell, unless the list gives it its own.
+    for rank = 1, count do
+        local aliases = A3.AuraSpellIDAliases[listed[rank]]
+        for i = 1, aliases and #aliases or 0 do Add(aliases[i], rank) end
     end
     local missing = {}
     for id in pairs(allowed) do if not ranks[id] then missing[#missing + 1] = id end end

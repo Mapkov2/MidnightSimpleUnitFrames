@@ -1430,6 +1430,41 @@ Case("auras-on-the-portrait", function()
     Portrait("portraitMode", "OFF")
     model.ResetCustomContainer("target", 4)
 end)
+if ns.Client.IsClassic and ns.MSUF_Auras3.AuraSpellIDAliases[2818] then
+    Case("dot-priority-ranks", function()
+        -- Each rank of Deadly Poison has its own name and ID: it takes its spell's place, unless it is listed itself.
+        local model = ns.MSUF_Auras3.MenuModel
+        local target, dots = assert(ns.UF.GetFrame("target")), model.ResetCustomContainer("target", 4)
+        dots.enabled = true
+        for _, id in ipairs({ "1943", "2818", "703" }) do assert(model.AddCustomContainerSpell("target", 4, id)) end
+        assert(model.EnableCustomContainerSpellPriority("target", 4))
+        local function Check(priority, expected)
+            dots.prioritySpellIDs = priority
+            M.RequestUnitDomains("target", "TEST", { auras = true })
+            Settle()
+            local lane, shown, ids = assert(target._msufA3State.config.lanes.custom4), {}, {}
+            for i = #expected, 1, -1 do
+                assert(lane.includeSpellIDs[expected[i]], "untracked rank " .. expected[i])
+                shown[#shown + 1] = { spellId = expected[i], auraInstanceID = #shown + 1 }
+            end
+            table.sort(shown, lane.sortComparator)
+            for i, aura in ipairs(shown) do ids[i] = aura.spellId end
+            local want, got = table.concat(expected, " "), table.concat(ids, " ")
+            assert(got == want, "listed " .. table.concat(priority, " ") .. ": expected " .. want .. ", got " .. got)
+        end
+        Check({ 2818, 1943, 703 }, { 2818, 1943, 703 })
+        for _, rank in ipairs(ns.MSUF_Auras3.AuraSpellIDAliases[2818]) do
+            Check({ 2818, 1943, 703 }, { rank, 1943, 703 })
+            Check({ 1943, 2818, 703 }, { 1943, rank, 703 })
+        end
+        assert(model.AddCustomContainerSpell("target", 4, "25349", true))
+        Check({ 2818, 1943, 25349, 703 }, { 2819, 1943, 25349, 703 })
+        Check({ 25349, 1943, 2818, 703 }, { 25349, 1943, 2819, 703 })
+        model.ResetCustomContainer("target", 4)
+        M.RequestUnitDomains("target", "TEST", { auras = true })
+        Settle()
+    end)
+end
 Case("dispel-border-copy", function()
     -- Copy to… with two frames ticked: both live frames take the value of the copied row, a frame that was not ticked keeps its own.
     local id = "menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"
