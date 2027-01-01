@@ -1597,6 +1597,14 @@
       ]
     },
     {
+      "test": "tools/tests/aura_custom_alias_scope_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_name_old_shorten_smoke.lua",
       "phase": "runtime",
       "clients": [
