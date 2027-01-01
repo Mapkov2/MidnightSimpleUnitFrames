@@ -481,6 +481,8 @@ local LIVE_GENERAL_KEYS = {
     flashFullX = true, flashFullY = true, flashFullXpx = true, flashFullYpx = true,
     editModeSnapEnabled = true, editModeGridEnabled = true, editModeGridStep = true, editModeBgAlpha = true,
     editModePopupPos = true, editModePopupScale = true,
+    -- The row the Fonts page has open.
+    _fontScopeKey = true,
 }
 -- The place of the minimap button (general.minimapIconDB): dragged on the minimap, never set in the menu.
 local LIVE_MINIMAP_KEYS = { minimapPos = true }
