@@ -168,7 +168,6 @@ end
 local function SetShadowAndApply(key, value, reason)
     ClearLegacyShadowStrength()
     FontScopeSet(key, value, reason)
-    ApplyFonts(reason)
 end
 local function SetShadowValueWithoutApply(key, value)
     ClearLegacyShadowStrength()
@@ -428,10 +427,6 @@ local function NameFormatHasLimit(legacyEnabled)
 end
 local function NameFormatLimitReason()
     return M.Tr("Select a name format with a length limit to change this setting.")
-end
-local function SetFontAndApply(key, value, reason, sourceKey)
-    FontScopeSet(key, value, reason, sourceKey)
-    ApplyFonts(reason)
 end
 local function FontRenderingMode()
     if FontScopeGet("fontSlug", false) == true then return "SLUG" end
@@ -707,7 +702,7 @@ local Rows = {
             .. "Outline; Thick Outline and text shadow are unavailable while it is active." },
     shadow = { kind = "segment", path = "text_style.shadow.enabled", label = "Text shadow", width = 260, values = VT("ON", "On", "OFF", "Off"),
         get = function() return FontScopeGet("textBackdrop", true) and "ON" or "OFF" end,
-        set = function(v) SetFontAndApply("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end, reason = FONT_PREVIEW,
+        set = function(v) FontScopeSet("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end, reason = FONT_PREVIEW,
         enabled = function() return CurrentFontScopeCanEdit() and FontRenderingMode() ~= "SLUG" end,
         help = "Adds a black drop shadow below and to the right of the text so it stands out from the bar. "
             .. "Unavailable while Slug rendering is active." },
@@ -722,12 +717,12 @@ local Rows = {
         reason = FONT_PREVIEW, enabled = ShadowEditable },
     opacity = { kind = "segment", path = "text_style.opacity", label = "Text opacity", width = 320,
         values = VT(1, "100%", 0.85, "85%", 0.70, "70%"), get = function() return NormalizeTextAlpha(FontScopeGet("fontTextAlpha", 1)) end,
-        set = function(v) SetFontAndApply("fontTextAlpha", NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
+        set = function(v) FontScopeSet("fontTextAlpha", NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
         reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit },
     baseline = { kind = "slider", path = "text_style.baseline", label = "Baseline", default = 0, range = { -4, 4, 1 }, width = 300,
         metaClass = "setting", metaExact = { step = 1, roundStep = true },
         get = function() return NormalizeBaselineOffset(FontScopeGet("fontBaselineOffset", 0)) end,
-        set = function(v) SetFontAndApply("fontBaselineOffset", NormalizeBaselineOffset(v), "MSUF2_FONT_BASELINE") end,
+        set = function(v) FontScopeSet("fontBaselineOffset", NormalizeBaselineOffset(v), "MSUF2_FONT_BASELINE") end,
         reason = FONT_COMPOSITE, enabled = CurrentFontScopeCanEdit,
         format = function(v)
             v = NormalizeBaselineOffset(v)

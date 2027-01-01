@@ -425,6 +425,37 @@ if arg[3] == "name-strip" then
     assert(#failures == 0, table.concat(failures, "\n"))
     return
 end
+Case("font-style-requests", function()
+    -- Count synchronous requests before the queue can merge duplicates.
+    local rows = M.GlobalFontsParts.Rows
+    assert(M.GlobalPage.CurrentFontScope() == "shared")
+    local request, count = M.RequestGeneralDomains, 0
+    local function Change(row, value, reason)
+        assert(row.enabled() and row.get() ~= value, reason .. " fixture")
+        count = 0
+        M.RequestGeneralDomains = function(why, opts)
+            count = count + 1
+            assert(why == reason and opts.fontScope == "shared" and opts.fonts and opts.preview and opts.applyAll == false, reason)
+            assert(row.get() == value, reason .. " requested before saving")
+            return request(why, opts)
+        end
+        row.set(value)
+        M.RequestGeneralDomains = request
+        assert(count == 1, reason .. " requests: " .. count)
+    end
+    M.ClearHistory()
+    assert(M.BeginHistoryTransaction("Font style", "release", nil))
+    Change(rows.baseline, 1, "MSUF2_FONT_BASELINE")
+    Change(rows.opacity, 0.85, "MSUF2_FONT_TEXT_ALPHA")
+    Change(rows.shadowDistance, 2, "MSUF2_FONT_SHADOW_DISTANCE")
+    Change(rows.shadow, "OFF", "MSUF2_FONT_SHADOW")
+    assert(not rows.shadowDistance.enabled())
+    Change(rows.outline, "NONE", "MSUF2_FONT_OUTLINE")
+    M.CommitHistoryTransaction()
+    Settle()
+    assert(M.Undo(), "font style undo refused")
+    Settle()
+end)
 Case("health", function()
     Edit("uf_player", "menu2.uf_player.unit.transparency.hpbaralpha", 0.37,
         -- Foreground opacity is applied to the native fill texture, independently of its status-bar tint.
