@@ -2433,6 +2433,14 @@ local function SyncScrollRange(ui)
     local scroll = ui.inspectorPanel
     if scroll._msuf2MaxScroll ~= math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight()) then scroll:_msuf2RefreshScrollBar() end
 end
+function Inspector.RestoreStashedRows(ui, cache, stash, last)
+    for frame in pairs(stash) do
+        if frame.sharedFold then RestoreHeading(frame, cache.shared[frame], ui) end
+        frame:Show()
+        cache.visible[frame], stash[frame] = true, nil
+    end
+    ui.inspectorChild:SetHeight(last.child)
+end
 function Inspector.PaintRows(ui, settling)
     local cache = ui.currentRows
     -- ScrollToTop can fire OnVerticalScroll after the scope changes but before its rows replace the old ones.
@@ -2453,12 +2461,7 @@ function Inspector.PaintRows(ui, settling)
         and last.frameOff == ui.frameOff and last.actions == ui.actionsHeight then
         ui.paintingRows = true
         if stashed then
-            for frame in pairs(stash) do
-                if frame.sharedFold then RestoreHeading(frame, cache.shared[frame], ui) end
-                frame:Show()
-                cache.visible[frame], stash[frame] = true, nil
-            end
-            ui.inspectorChild:SetHeight(last.child)
+            Inspector.RestoreStashedRows(ui, cache, stash, last)
         end
         if scroll:GetVerticalScroll() ~= last.offset then scroll:SetVerticalScroll(last.offset) end
         ui.entryTops, ui.homeActionButtons, ui.revealSetting = last.tops, last.buttons, nil
