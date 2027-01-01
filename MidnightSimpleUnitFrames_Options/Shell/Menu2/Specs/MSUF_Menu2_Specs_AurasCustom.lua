@@ -209,10 +209,8 @@ Custom("setup", "reminder.color", CUSTOMS, function(ctx, _, item, _, Apply)
         meta = CMeta(ctx, "reminder.color") }
 end)
 PlacedSwitch("reminder.click-cast", "Click the icon to cast the spell", "reminderClickCast", true, "AURAS3_CUSTOM_REMINDER_CLICK_CAST",
-    { "Click the icon to cast the spell", "Turns every reminder slot into a cast button: clicking it casts that slot's spell at this frame's unit, " ..
-            "whether the aura is missing or already running, so re-applying a poison or flask works. The binding is written once outside combat and " ..
-            "never changes afterwards, so this costs no timer, no event and no aura read. Only spells work; food, flasks and other items cannot be " ..
-            "triggered this way." })
+    { "Click the icon to cast the spell", "Click an aura reminder to use its linked item. Without an item, you cast the tracked spell on the frame's unit. " ..
+            "You can also click while the aura is active. Weapon reminders are only clickable with a linked item, such as an oil or stone." })
 PlacedSwitch("reminder.only-castable", "Only show what I can apply myself", "reminderOnlyCastable", false, "AURAS3_CUSTOM_REMINDER_SELF_ONLY",
     { "Only show what I can apply myself", "Hides every whitelisted spell this character cannot cast, without leaving a gap. One whitelist can then " ..
             "serve all your characters: the Mage keeps Arcane Intellect, the Rogue keeps the poisons. Nothing reports which class owns a Spell ID, so " ..

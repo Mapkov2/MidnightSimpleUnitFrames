@@ -543,6 +543,28 @@ do
     assert(resetWorld.M.activeKey == group.ctx.key and group.ctx.key ~= ui.ctx.key)
     revisit = trace
 end
+if client == "Mainline" then
+    local item = M.UnitEditorAuraRows.Item("player", 1)
+    local enabled, fixed = item.enabled, item.placed.reminderEnabled
+    item.enabled, item.placed.reminderEnabled = true, true
+    M.UnitEditorAuraRows.Invalidate()
+    local toggle = assert(Slider("player", function(setting)
+        return setting.control == "menu2.uf_player.auras.custom-container.reminder.click-cast"
+            and setting.prepareValue == "custom1_setup"
+    end), "missing click-cast switch for custom container 1")
+    assert(toggle:IsEnabled(), "fixed slots should enable the click-cast switch")
+    assert(toggle:GetChecked(), "fixed slots should allow clicks by default")
+    local hit = assert(toggle._msuf2LabelHit)
+    lines = {}
+    World.FireScript(hit, "OnEnter")
+    World.FireScript(hit, "OnLeave")
+    local tip = table.concat(lines, " ")
+    assert(tip:find("verknüpften Gegenstand", 1, true) and tip:find("Ohne Gegenstand wirkst du", 1, true)
+        and tip:find("Waffenerinnerungen sind nur mit", 1, true) and not tip:find("nur Zauber", 1, true),
+        "reminder tooltip must explain linked items, spell fallback and the weapon item requirement: " .. tip)
+    item.enabled, item.placed.reminderEnabled = enabled, fixed
+    M.UnitEditorAuraRows.Invalidate()
+end
 local capturedTooltip = mw.env.GameTooltip
 mw.env.GameTooltip = nativeTooltip
 
