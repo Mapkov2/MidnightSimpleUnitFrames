@@ -59,6 +59,32 @@ local function PaintDurationBarColor(A3, Clamp01, bar, lane)
     end
 end
 
+local type = type
+
+-- Container-level layout application on the PTR 7 (12.1) flow layout API
+-- (SetFlowLayout{AnchorPoint,GrowthDirection,MaximumLineSize}; the pre-PTR7
+-- SetAuraLayout* setters no longer exist and their fallback has been removed).
+-- AnchorUtil.FlowDirection values are the same +/-1 signs MSUF already
+-- computes (Right/Up = 1, Left/Down = -1), so growth maps 1:1. Vertical lanes
+-- pass a one-icon maximumLineSize, which is the native way to force a column:
+-- every icon wraps to a new line and lines stack along the vertical growth
+-- direction. Only ever called from the signature-guarded geometry cold path.
+local function SetFlowPadding(container, padding)
+    if type(container.SetFlowLayoutPadding) == "function" then
+        container:SetFlowLayoutPadding(padding, padding, padding, padding)
+    end
+end
+
+local function ApplyContainerFlowLayout(container, anchorPoint, xSign, ySign, lineSize, padding)
+    local flowDir = AnchorUtil and AnchorUtil.FlowDirection
+    container:SetFlowLayoutAnchorPoint(anchorPoint)
+    container:SetFlowLayoutGrowthDirection(
+        flowDir and (xSign >= 0 and flowDir.Right or flowDir.Left) or xSign,
+        flowDir and (ySign >= 0 and flowDir.Up or flowDir.Down) or ySign)
+    container:SetFlowLayoutMaximumLineSize(lineSize)
+    SetFlowPadding(container, padding or 0)
+end
+
 MSUF.Auras3RuntimeFactories.ButtonVisuals = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local ButtonVisuals = Runtime.ButtonVisuals
@@ -67,7 +93,6 @@ local math_floor = math.floor
 local math_max = math.max
 local math_min = math.min
 local tonumber = tonumber
-local type = type
 local ApplyAuraIconZoom = dependencies.ConfigValues.ApplyAuraIconZoom
 local ApplyFont = dependencies.DurationText.ApplyFont
 A3.ApplyAuraBarFont = ApplyFont
@@ -300,30 +325,6 @@ function ButtonVisuals.AuraCooldownAnchorAndLevel(button, lane)
         if UsesPortraitHolderSurface(button, lane) then anchor = holder or button end
     end
     return anchor, level + (FrameLayers.AURA_COOLDOWN_LEVEL_OFFSET or 4)
-end
-
--- Container-level layout application on the PTR 7 (12.1) flow layout API
--- (SetFlowLayout{AnchorPoint,GrowthDirection,MaximumLineSize}; the pre-PTR7
--- SetAuraLayout* setters no longer exist and their fallback has been removed).
--- AnchorUtil.FlowDirection values are the same +/-1 signs MSUF already
--- computes (Right/Up = 1, Left/Down = -1), so growth maps 1:1. Vertical lanes
--- pass a one-icon maximumLineSize, which is the native way to force a column:
--- every icon wraps to a new line and lines stack along the vertical growth
--- direction. Only ever called from the signature-guarded geometry cold path.
-local function SetFlowPadding(container, padding)
-    if type(container.SetFlowLayoutPadding) == "function" then
-        container:SetFlowLayoutPadding(padding, padding, padding, padding)
-    end
-end
-
-local function ApplyContainerFlowLayout(container, anchorPoint, xSign, ySign, lineSize, padding)
-    local flowDir = AnchorUtil and AnchorUtil.FlowDirection
-    container:SetFlowLayoutAnchorPoint(anchorPoint)
-    container:SetFlowLayoutGrowthDirection(
-        flowDir and (xSign >= 0 and flowDir.Right or flowDir.Left) or xSign,
-        flowDir and (ySign >= 0 and flowDir.Up or flowDir.Down) or ySign)
-    container:SetFlowLayoutMaximumLineSize(lineSize)
-    SetFlowPadding(container, padding or 0)
 end
 
 local function FlowPixelMetrics(container, lane)

@@ -648,7 +648,7 @@ local function UpdateAuraSlotEffectiveFilters(container, lane)
     return true
 end
 
-local function UpdateGroupLaneSlot(container, lane)
+function Containers.UpdateGroupLaneSlot(container, lane)
     if not (container and lane) then return false end
     local slotKey = GroupLaneSlotKey(lane)
     local sorts = container._msufA3LaneSlotSortSignatures
@@ -662,7 +662,7 @@ local function UpdateGroupLaneSlot(container, lane)
     return true
 end
 
-local function UpdateGroupFlowLane(container, lane, state)
+function Containers.UpdateGroupFlowLane(container, lane, state)
     state = state or container
     if not (container and lane and state._msufA3ManagedGroupKey) then return false end
     local groupKey = state._msufA3ManagedGroupKey
@@ -1206,8 +1206,6 @@ local exports = {
     UpdateAuraGroupEffectiveFilters = UpdateAuraGroupEffectiveFilters,
     UpdateAuraSlotEffectiveFilters = UpdateAuraSlotEffectiveFilters,
     UpdateDispelSensorRootSlots = UpdateDispelSensorRootSlots,
-    UpdateGroupFlowLane = UpdateGroupFlowLane,
-    UpdateGroupLaneSlot = UpdateGroupLaneSlot,
     -- Bootstrap-only cycle resolution; no lookup or forwarding wrapper is added to events.
     Bind = function(dependencies)
         RegisterNativeContainer = dependencies.RegisterNativeContainer
