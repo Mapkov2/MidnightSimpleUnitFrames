@@ -1534,6 +1534,46 @@
       ]
     },
     {
+      "test": "tools/tests/editmode_group_undo_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_missing_anchor_drag_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_nudge_owner_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/pad_edit_popup_owner_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/preview_owner_globals_smoke.py",
       "phase": "namespace",
       "arguments": [
@@ -1547,6 +1587,65 @@
     },
     {
       "test": "tools/tests/statusbar_secret_tag_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_reused_frame_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/arena_prep_reset_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/prediction_shape_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/classic_dispel_type_colors_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/aura_custom_alias_scope_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_name_old_shorten_smoke.lua",
       "phase": "runtime",
       "clients": [
         "Mainline",
@@ -1636,7 +1735,62 @@
       ]
     },
     {
+      "test": "tools/tests/group_absorb_inherit_login_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_keep_castbar_place_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_sync_import_undo_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_first_setup_return_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_frame_defaults_reset_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_font_scope_undo_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
