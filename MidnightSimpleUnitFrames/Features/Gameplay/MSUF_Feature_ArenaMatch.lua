@@ -187,6 +187,8 @@ local function SeedPrepFrameState(frame, classToken, className)
 end
 
 local function ApplyPrepFrame(frame, index)
+    -- Once per preparation: the opponent of the round before is gone, its state text, shield and level are not.
+    if frame._msufArenaPrepForced ~= true then MSUF.UF.ClearUnitIdentity(frame) end
     local util = UnitFrameUtil
     local updateDisplay = util and util.UpdateArenaOpponentSpecDisplay
     if type(updateDisplay) == "function" then

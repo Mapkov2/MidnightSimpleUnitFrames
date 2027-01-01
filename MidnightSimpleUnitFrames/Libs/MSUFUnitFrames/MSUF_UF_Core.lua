@@ -2076,6 +2076,19 @@ function UF.RunLeanIdentity(frame, event)
   return true
 end
 
+-- A frame that stays up after its unit is gone (arena preparation) still shows what only an identity change writes: the
+-- state text, shields, level and markers of the unit before. The identity path runs once more, and every owner finds
+-- no unit and clears its part.
+function UF.ClearUnitIdentity(frame)
+  local path = frame._msufIdentityPath
+  if not path then return false end
+  frame._msufUnitState = nil
+  BeginFrameEvent(frame, "MSUF_UNIT_IDENTITY")
+  path(frame, "MSUF_UNIT_IDENTITY", frame.MSUFUnitKey, nil, nil, nil, nil, nil, nil, nil, nil)
+  EndFrameEvent(frame)
+  return true
+end
+
 function UF.RunDependentVitals(frame, withinDispatch)
   if frame._msufCoreSpecEnabled ~= true or frame._msufCoreVisible ~= true
     or frame._msufPreviewAnimUnitRestore or PublicGlobals.MSUF_PreviewTestMode == true then return false end
