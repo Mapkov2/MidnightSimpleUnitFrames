@@ -205,7 +205,12 @@ local function SpellState(kind)
     state.placedOn = state.has and placed and placed.type and placed.type ~= "none"
     state.iconOn, state.barOn = state.placedOn and iconShape, state.placedOn and barShape
     state.timerOn = state.barOn and timerShape
-    state.frameOn = state.has and (frame and frame.type or "none") ~= "none"
+    local effect = frame and frame.type or "none"
+    state.frameOn = state.has and effect ~= "none"
+    if state.frameOn and type(effect) == "string" then
+        effect = effect:lower()
+        state.edgeOn = effect == "border" or effect == "glow" or effect == "pulse"
+    end
     state.custom = state.has and P.IsCustomBuffEntry(auraName, cfg)
     state.weakened = state.has and P.UsesWeakenedSoulFilter(specKey, auraName, cfg)
     state.blacklistOn = state.has and not (P.CurrentSpellIsExternalDefensive(kind) and P.ExternalAutoBlacklistActive(kind))
@@ -542,6 +547,7 @@ local function SpellRows()
     local timerReason = W.ReasonChain(barReason,
         W.TurnOnReason("Show Timer Text", function() return not State().barOn or State().timerOn end))
     local frameReason = W.SetValueReason("Effect", "Not None", function() return not State().has or State().frameOn end)
+    local edgeReason = W.SetValueReason("Effect", "Border / Glow / Pulse", function() return not State().has or State().edgeOn end)
     local cooldownReason = W.TurnOnReason("Show Cooldown Text", function() return not State().on or State().cooldownTextOn end)
     local swipeReason = W.TurnOnReason("Show Cooldown Swipe", function() return not State().on or State().swipeOn end)
     local stacksReason = W.TurnOnReason("Show Stack Count", function() return not State().on or State().stacksOn end)
@@ -623,7 +629,7 @@ local function SpellRows()
         tip = Specs.Tip("Priority", "On the same effect layer and frame strata, 1 has the highest priority and 10 the lowest.", TIP_LINE) })
     Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint opacity (%)", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
         afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn, reason = frameReason })
-    Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn, reason = frameReason })
+    Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = When("edgeOn"), reason = edgeReason })
     Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (1-30)", 0, 30, 1 }, enabled = frameOn, reason = frameReason })
     -- Spell Icon Style: the style table of the group.
     Add(style, "spell.style.", { "slider", "iconZoom", 100, { "Icon zoom (%)", 100, 200, 1 }, path = "spell.icon_zoom", enabled = on,

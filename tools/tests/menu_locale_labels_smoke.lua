@@ -493,6 +493,21 @@ do
     end
 end
 
+-- The disabled thickness link and tooltip must translate the same source key exactly once.
+if client == "Mainline" then
+    local gp = M.GroupPage
+    gp.Conf("party").spellIndicators = { enabled = true, spec = "DisciplinePriest", specs = { DisciplinePriest = {
+        PowerWordShield = { enabled = true, frame = { type = "healthtint" } }
+    } } }
+    mw.core.GF.InvalidateCompiledSpecs("party")
+    gp.SetCurrentSpellAura("party", "PowerWordShield", "DisciplinePriest")
+    local width = Rows.Show(mw, "party", function(row) return row.control == "menu2.gf_auras.group.spell.frame.thickness" end)
+    local text, _, _, key = W.DisabledReasonText(width)
+    local choices = M.Tr("Border") .. " / " .. M.Tr("Glow") .. " / " .. M.Tr("Pulse")
+    assert(key == "Border / Glow / Pulse" and text == M.Format("Needs %s: %s", M.Tr("Effect"), choices), "wrong translated thickness hint")
+    assert(not (M.missingLocaleKeys or {})[choices], "translated effect choices looked up again: " .. choices)
+end
+
 -- 5. The color picker gives its German words the width they need, in both sizes. Widths as the client draws them.
 local methods = mw.world.widgets.Methods
 local unbounded = methods.GetUnboundedStringWidth

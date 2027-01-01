@@ -678,6 +678,45 @@ do
         ui:RefreshSelection()
     end
 end
+-- Only effects that draw an edge use thickness. A direct change of effect keeps the saved width.
+if client == "Mainline" then
+    local gp, party = M.GroupPage, M.GroupPage.Conf("party")
+    local enabled, indicators = party.enabled, party.spellIndicators
+    party.enabled = true
+    party.spellIndicators = { enabled = true, spec = "DisciplinePriest", specs = { DisciplinePriest = {
+        PowerWordShield = { enabled = true, frame = { type = "border", thickness = 2 } }
+    } } }
+    mw.core.GF.InvalidateCompiledSpecs("party")
+    gp.SetCurrentSpellAura("party", "PowerWordShield", "DisciplinePriest")
+    local ui = Editor("gf_party")
+    local function SpellRow(path)
+        local _, widget = Row(ui, "Spell indicators", "menu2.gf_auras.group.spell." .. path)
+        return widget
+    end
+    local width = SpellRow("frame.thickness")
+    assert(width._msuf2AppliedEnabled ~= false and gp.FrameEffectConfig("party", false).type == "border")
+    width._msuf2CommandAction.set(8)
+    mw:RunTimers()
+    assert(gp.FrameEffectConfig("party", false).thickness == 8, "border thickness write")
+    for _, effect in ipairs({ "healthtint", "namecolor", "border", "glow", "pulse", "none" }) do
+        SpellRow("selected.frame.type")._msuf2CommandAction.set(effect)
+        mw:RunTimers()
+        width = SpellRow("frame.thickness")
+        local frame = gp.FrameEffectConfig("party", false)
+        assert((frame and frame.type or "none") == effect, "wrong selected effect " .. effect)
+        if effect == "none" then assert(frame == false) else assert(frame.thickness == 8, "lost thickness on " .. effect) end
+        local edge = effect == "border" or effect == "glow" or effect == "pulse"
+        assert((width._msuf2AppliedEnabled ~= false) == edge, "wrong thickness gate for " .. effect)
+        if not edge then
+            local text, label, kind, choices = M.Widgets.DisabledReasonText(width)
+            assert(text and label == "Effect" and kind == "value" and choices == "Border / Glow / Pulse",
+                "wrong thickness reason for " .. effect)
+        end
+        assert((SpellRow("frame.priority")._msuf2AppliedEnabled ~= false) == (effect ~= "none"), "priority gate changed")
+    end
+    party.enabled, party.spellIndicators = enabled, indicators
+    mw.core.GF.InvalidateCompiledSpecs("party")
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")

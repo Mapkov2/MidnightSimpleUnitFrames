@@ -2403,6 +2403,7 @@ L["Best %d match(es). Press Enter to open the first match."] = "Best %d match(es
 L["Blizzard Class Icon"] = "Blizzard Class Icon"
 L["Blizzard Frames"] = "Blizzard Frames"
 L["Border"] = "Border"
+L["Border / Glow / Pulse"] = "Border / Glow / Pulse"
 L["Border Modes"] = "Border Modes"
 L["Border Thickness"] = "Border Thickness"
 L["Boss Frames"] = "Boss Frames"

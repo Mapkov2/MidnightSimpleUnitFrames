@@ -1487,6 +1487,7 @@ L["Show background"]   = "显示背景"
 L["Color: Colors panel"]   = "颜色: 颜色面板"
 L["Opacity"]   = "透明度"
 L["Border"]   = "边框"
+L["Border / Glow / Pulse"] = "边框 / 发光 / 脉冲"
 L["Thickness"]   = "粗细"
 
 L["Shape & Size"] = "形状与大小"
