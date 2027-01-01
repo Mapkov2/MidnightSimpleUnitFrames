@@ -1586,6 +1586,17 @@
       ]
     },
     {
+      "test": "tools/tests/group_reused_frame_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_name_old_shorten_smoke.lua",
       "phase": "runtime",
       "clients": [

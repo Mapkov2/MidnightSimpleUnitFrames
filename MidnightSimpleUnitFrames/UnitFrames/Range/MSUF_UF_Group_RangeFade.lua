@@ -1489,7 +1489,10 @@ function GroupRangeFade.Disable(frame)
   end
   ClearRangeRuntime(frame)
   ApplyHealthRangeAlpha(frame, 1)
-  SetFrameAlphaCached(frame, CoreAlpha(frame))
+  -- A released frame switches its elements off in no fixed order. Once Alpha is off, nothing takes back what is written
+  -- here: composing would bring the old layout's opacity onto the next group.
+  local active = frame and frame._msufActiveElements
+  SetFrameAlphaCached(frame, active and active.Alpha == true and CoreAlpha(frame) or 1)
 end
 
 UF.RegisterElement("GroupRangeFade", GroupRangeFade)

@@ -2440,6 +2440,7 @@ local function FinishElementSelection(frame, wasApplying, wasBatching)
   frame._msufElementApplyBatch = wasBatching
   UF._msufApplyingSpec = wasApplying
   frame._msufElementApplyFailed = true
+  frame._msufNestedApplyReason = nil
   frame._msufEventRouteUnit = nil
   frame._msufElementEventRoutes = nil
   frame._msufEventRouteSelections = nil
@@ -2452,7 +2453,7 @@ local function FinishElementSelection(frame, wasApplying, wasBatching)
   end
 end
 
-local function ApplyElementSelection(frame, selection, spec, updateReason, selectionIsMask)
+local function ApplyElementSelection(frame, selection, spec, updateReason, selectionIsMask, runtimeReason)
   if not frame or (selection ~= true and type(selection) ~= "table") then return false end
   local wasApplying = UF._msufApplyingSpec
   local wasBatching = frame._msufElementApplyBatch
@@ -2467,6 +2468,16 @@ local function ApplyElementSelection(frame, selection, spec, updateReason, selec
     frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask)
   if turnDepth == depth then
     frame._msufElementApplyFailed = nil
+    -- A nested apply still sees the previous routes. The outer update covers both changes.
+    if wasBatching == true then
+      if runtimeReason then frame._msufNestedApplyReason = runtimeReason end
+    else
+      if frame._msufNestedApplyReason then
+        runtimeReason = runtimeReason or frame._msufNestedApplyReason
+        frame._msufNestedApplyReason = nil
+      end
+      if runtimeReason then UF.FrameRuntimeUpdate(frame, runtimeReason) end
+    end
     return true
   end
   turnDepth = depth
@@ -2490,9 +2501,7 @@ function UF.ApplySpec(frame, spec, reason, mask)
   if not frame._msufPixelLayoutTemplateVisited then PixelLayoutRegion(frame) end
   UF.AttachFrame(frame, { scope = spec.scope or frame._msufCoreScope or "single" })
   mask = mask or DEFAULT_APPLY_MASK
-  if not ApplyElementSelection(frame, mask, spec, nil, true) then return false end
-  if reason then UF.FrameRuntimeUpdate(frame, reason) end
-  return true
+  return ApplyElementSelection(frame, mask, spec, nil, true, reason)
 end
 
 --- IsEnabled for a scene frame: an element's own SceneIsEnabled when it has one, otherwise IsEnabled, seeing the unit
