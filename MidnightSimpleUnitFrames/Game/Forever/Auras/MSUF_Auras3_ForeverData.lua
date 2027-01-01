@@ -41,23 +41,17 @@ local FOREVER_DATA_BUILD = "Forever-1.60.1.70009"
 
 A3.AuraSpellIDAliases = A3.AuraSpellIDAliases or {}
 
---- Same expansion as Game/Classic/Auras/MSUF_Auras3_DataShared.lua. The
+--- Same expansion as Game/Classic/Auras/MSUF_Auras3_DataShared.lua, and every rank by name. The
 --- resolver memoizes hits and misses, so repeated compiles stay O(1).
-local singleID = {}
-local function ResolveCatalogAliases(spellID)
-    local compile = A3.CompileCustomAuraAliases
-    if type(compile) ~= "function" then return end
-    singleID[spellID] = true
-    compile(singleID)
-    singleID[spellID] = nil
-end
-
+local compiled = {}
 local function AddAuraSpellIDAndAliases(out, spellID)
     spellID = tonumber(spellID)
     if not (out and spellID and spellID > 0) then return end
     spellID = math_floor(spellID + 0.5)
     out[spellID] = true
-    ResolveCatalogAliases(spellID)
+    -- Loads after this file (MSUF_UFCore_Auras.xml).
+    local addNameGroup = A3.AddAuraNameGroup
+    if addNameGroup and not compiled[spellID] then addNameGroup(out, spellID) end
     local aliases = A3.AuraSpellIDAliases[spellID]
     for i = 1, type(aliases) == "table" and #aliases or 0 do
         local auraSpellID = tonumber(aliases[i])
@@ -67,6 +61,23 @@ local function AddAuraSpellIDAndAliases(out, spellID)
     end
 end
 A3.AddAuraSpellIDAndAliases = AddAuraSpellIDAndAliases
+
+-- Suite reads the resolved ranks from this table. Only Forever broadens every list by rank.
+function A3.CompileCustomAuraAliases(spellIDs)
+    if not spellIDs or not A3.AddAuraNameGroup then return end
+    for id in pairs(spellIDs) do
+        if not compiled[id] and type(id) == "number" and id > 0 and id % 1 == 0 then
+            local ids, ranks = {}, {}
+            AddAuraSpellIDAndAliases(ids, id)
+            for rank in pairs(ids) do ranks[#ranks + 1] = rank end
+            if #ranks > 1 then
+                table_sort(ranks)
+                A3.AuraSpellIDAliases[id] = ranks
+            end
+            compiled[id] = true
+        end
+    end
+end
 
 -- The name groups cannot join these ranks: each is named apart ("Deadly Poison II").
 A3.AuraSpellIDAliases[2818] = { 2819, 11353, 11354, 25349, 434313, 434314, 434315, 434316 }
@@ -132,7 +143,7 @@ local function BroadenedSpellIDHash(baseIDs)
     local hash, count = {}, 0
     for i = 1, #baseIDs do AddAuraSpellIDAndAliases(hash, baseIDs[i]) end
     for _ in pairs(hash) do count = count + 1 end
-    return hash, count, type(A3.CompileCustomAuraAliases) == "function"
+    return hash, count, type(A3.AddAuraNameGroup) == "function"
 end
 
 A3.BigDefensiveDataVersion = FOREVER_DATA_BUILD .. "-v1"

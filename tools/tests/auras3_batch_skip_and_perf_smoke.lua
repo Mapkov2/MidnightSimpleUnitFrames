@@ -418,6 +418,7 @@ local function NewEnvironment(opts)
             out[spellID] = true
             for _, alias in ipairs(opts.aliases and opts.aliases[spellID] or {}) do out[alias] = true end
         end,
+        AddAuraNameGroup = function() end,
         _RecordNativeAuraRuntimeError = function(msg) error("runtime error: " .. tostring(msg)) end,
     }
     local UF = { Layers = {} }

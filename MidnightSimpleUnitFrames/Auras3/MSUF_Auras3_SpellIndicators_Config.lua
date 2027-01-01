@@ -148,8 +148,9 @@ end
 Runtime.ImportedSpellID = ImportedSpellID
 
 --- The exact-ID candidate set of one spell list plus its signature. The aura
---- runtime's ConfigValues binds this same normalizer for blacklists.
-local function NormalizeCandidateSpellIDs(spellIDs, fieldName)
+--- runtime's ConfigValues binds this same normalizer for blacklists. IDs in
+--- `byName` (a custom list's own entries) also add the auras of the same name.
+local function NormalizeCandidateSpellIDs(spellIDs, fieldName, byName)
     if type(spellIDs) ~= "table" then return nil, nil end
     local addAliases = A3.AddAuraSpellIDAndAliases
     if type(addAliases) ~= "function" then addAliases = nil end
@@ -164,7 +165,7 @@ local function NormalizeCandidateSpellIDs(spellIDs, fieldName)
         if spellID then
             if not out then out = {} end
             if addAliases then
-                addAliases(out, spellID)
+                addAliases(out, spellID, byName and byName[spellID])
             else
                 out[spellID] = true
             end
@@ -182,9 +183,9 @@ local function NormalizeCandidateSpellIDs(spellIDs, fieldName)
 end
 Runtime.NormalizeCandidateSpellIDs = NormalizeCandidateSpellIDs
 
-local function CandidateFiltersFromSpellIDs(spellIDs, fieldName)
+local function CandidateFiltersFromSpellIDs(spellIDs, fieldName, byName)
     fieldName = fieldName or "includeSpellIDs"
-    local ids, signature = NormalizeCandidateSpellIDs(spellIDs, fieldName)
+    local ids, signature = NormalizeCandidateSpellIDs(spellIDs, fieldName, byName)
     return ids and { [fieldName] = ids } or nil, signature
 end
 
@@ -345,7 +346,8 @@ local function ResolveSlotCandidateFilters(item)
     local candidateFilters = item.candidateFilters
     local candidateFilterSignature = item.candidateFilterSignature
     if candidateFilters == nil then
-        candidateFilters, candidateFilterSignature = CandidateFiltersFromSpellIDs(item.includeSpellIDs, "includeSpellIDs")
+        candidateFilters, candidateFilterSignature = CandidateFiltersFromSpellIDs(item.includeSpellIDs, "includeSpellIDs",
+            item.byNameSpellIDs)
     end
     -- A temporary weapon enchant is not an aura at all -- Blizzard keeps them
     -- out of aura parsing, groups and slots entirely -- so an enchant reminder

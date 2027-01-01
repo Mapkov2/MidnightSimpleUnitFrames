@@ -346,7 +346,7 @@ local function PriorityAuraCandidateFilters(container, lane, spellID)
     local included = {}
     if key > 0 then
         if type(A3.AddAuraSpellIDAndAliases) == "function" then
-            A3.AddAuraSpellIDAndAliases(included, key)
+            A3.AddAuraSpellIDAndAliases(included, key, true)
         else
             included[key] = true
         end

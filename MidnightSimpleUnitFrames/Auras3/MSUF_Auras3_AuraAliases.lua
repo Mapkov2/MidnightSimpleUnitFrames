@@ -6,7 +6,7 @@ local _, MSUF = ...
 local A3 = MSUF.MSUF_Auras3
 local catalog = A3.AuraAliasCatalog
 -- No catalog (camelot without a known Forever marker): resolve nothing.
-if type(catalog) ~= "table" then function A3.CompileCustomAuraAliases() end return end
+if type(catalog) ~= "table" then function A3.AddAuraNameGroup() end return end
 local common, localized = catalog.common, catalog.localized
 local commonIndex, localizedIndex = catalog.commonIndex, catalog.localizedIndex
 local width = catalog.width or 4
@@ -14,7 +14,7 @@ local step = width + 1
 local find, sub, byte = string.find, string.sub, string.byte
 local floor, tonumber, pairs = math.floor, tonumber, pairs
 local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-local resolved, commonGroups, localizedGroups = {}, {}, {}
+local nameGroups, commonGroups, localizedGroups = {}, {}, {}
 
 local function ReadGroupB36(data, groups, token)
     if not data then return end
@@ -171,33 +171,13 @@ local function ResolveSpellGroup(spellID)
         or ReadGroupB36(localized, localizedGroups, token)
 end
 
-function A3.CompileCustomAuraAliases(spellIDs)
-    if not spellIDs then return end
-    for spellID in pairs(spellIDs) do
-        if not resolved[spellID] then
-            resolved[spellID] = true
-            if spellID > 0 and spellID % 1 == 0 then
-                local group = ResolveSpellGroup(spellID)
-                if group then
-                    local aliases = A3.AuraSpellIDAliases[spellID]
-                    if aliases then
-                        -- Explicit aliases may deliberately have a different
-                        -- name (e.g. Fade to Nothing). Never lose that contract
-                        -- or mutate the immutable group shared by other IDs.
-                        local merged, seen = {}, {}
-                        for i = 1, #group do
-                            local id = group[i]
-                            merged[#merged + 1], seen[id] = id, true
-                        end
-                        for i = 1, #aliases do
-                            local id = aliases[i]
-                            if not seen[id] then merged[#merged + 1], seen[id] = id, true end
-                        end
-                        group = merged
-                    end
-                    A3.AuraSpellIDAliases[spellID] = group
-                end
-            end
-        end
+--- Adds the auras that share this spell's name to `out`. The caller decides which of its IDs want that: a list someone
+--- else wrote keeps its exact IDs, so a group never goes into the shared A3.AuraSpellIDAliases. Hits and misses are kept.
+function A3.AddAuraNameGroup(out, spellID)
+    local group = nameGroups[spellID]
+    if group == nil then
+        group = spellID > 0 and spellID % 1 == 0 and ResolveSpellGroup(spellID) or false
+        nameGroups[spellID] = group
     end
+    for i = 1, group and #group or 0 do out[group[i]] = true end
 end

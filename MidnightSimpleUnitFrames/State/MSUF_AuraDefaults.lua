@@ -4,11 +4,12 @@ local AuraConfig = {}
 MSUF.AuraConfig = AuraConfig
 
 function AuraConfig.CreateAliasAdder(A3)
-    return function(out, spellID)
+    return function(out, spellID, byName)
         spellID = tonumber(spellID)
         if not (out and spellID and spellID > 0) then return end
         spellID = math.floor(spellID + 0.5)
         out[spellID] = true
+        if byName then A3.AddAuraNameGroup(out, spellID) end
         local aliases = A3.AuraSpellIDAliases[spellID]
         if type(aliases) ~= "table" then return end
         for i = 1, #aliases do
