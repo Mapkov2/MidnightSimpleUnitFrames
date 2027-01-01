@@ -2234,6 +2234,16 @@ do
             end
         end
 
+        -- Add fills such a gap and selects the mark it added, so the next edit cannot hit the mark behind it.
+        do
+            local a = SparsePair({ 10 }, { 10 })
+            variants.Restore()
+            local function Bars() return a.bars end
+            edit.AddMark(Bars)
+            edit.MarkRule(Bars).value = 25
+            assert(fields.Equal(a.bars.resourceMarks, Marks({ 10, 25, 30 })), "Add selected the mark behind the gap")
+        end
+
         -- Link two independent copies before the first transfer. No earlier transfer established a binding.
         local function FreshPair(shape, compactSource)
             local a = SparsePair({ 10 }, { 10 })
@@ -2778,6 +2788,26 @@ do
         table.remove(a.bars.resourceMarks, 1)
         assert(sync.Flush(full))
         CheckMember(b, "swap", "20,30", "2.value=35,2.width=7", "20,35/7")
+    end
+    -- Add in a raid whose variant hides a profile mark or owns the list: the edit after it reaches no older mark.
+    for number, case in ipairs({
+        { { 10, 30 }, { path = { "bars", "resourceMarks", 2 }, remove = true }, { 10, 99 } },
+        { { 10, 30 }, { path = { "bars", "resourceMarks" }, value = Marks({ 20 }) }, { 20, 99 } },
+        { { 10, 20, 30, 40, 50 }, { path = { "bars", "resourceMarks", 4 }, remove = true }, { 10, 20, 30, 99, 50 } },
+    }) do
+        local db = env.MSUF_DB
+        local function Bars() return db.bars end
+        assert(sync.Replace({}))
+        variants.Restore()
+        db.bars.resourceMarks = Marks(case[1])
+        db.profileVariants = assert(variants.Validate({ version = 1, entries = { { name = "Raid",
+            conditions = { context = "raid" }, patch = { case[2] } } } }))
+        assert(variants.Resolve(db, { location = "raid" }))
+        edit.AddMark(Bars)
+        edit.MarkRule(Bars).value = 99
+        assert(core.ProfileFields.Equal(db.bars.resourceMarks, Marks(case[3])), "Add in the raid " .. number)
+        variants.Restore()
+        assert(core.ProfileFields.Equal(db.bars.resourceMarks, Marks(case[1])), "Add in the raid changed the profile " .. number)
     end
 end
 
