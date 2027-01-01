@@ -76,7 +76,55 @@ do
     end
 end
 
--- 3. Names are on in Mythic and off in the raid layout, and the DPS power bars differ: the raid frames show no name.
+-- 3. A shape switched off while no one is grouped: the next group gets square bars and its border back. A split health
+-- bar can be the last shape in use: on the player it outlives the group's own shape, on the raid it is the only one.
+local leftover = {}
+for _, case in ipairs({ { shape = "slantedBarsEnabled" }, { shape = "roundedFramesEnabled" },
+    { shape = "roundedFramesEnabled", split = "player" }, { split = "gf_raid" } }) do
+    local shape, split = case.shape, case.split
+    local label = (shape or "no shape") .. (split and " and split health of " .. split or "")
+    local h = World()
+    local db = h.env.MSUF_DB
+    h.GF.GetConf("raid").enabled = true
+    local apply = h.core.Require("MSUF_ApplyRoundedUnitframes", "group_reused_frame_smoke")
+    if shape then db.bars[shape] = true end
+    if split then db[split].healthTenths = "split" end
+    if shape == "slantedBarsEnabled" then h.GF.GetConf("raid").frameBarShape = "SLANTED" end
+    apply()
+    Refresh(h)
+    Roster(h, 10)
+    local function Masks(frame)
+        local masks = frame.health:GetStatusBarTexture().masks
+        return masks and #masks or 0
+    end
+    local shaped = 0
+    for _, frame in ipairs(Shown(h)) do if Masks(frame) > 0 then shaped = shaped + 1 end end
+    assert(shaped == 10, label .. " shapes " .. shaped .. " of 10 group frames")
+    Roster(h)
+    if shape then
+        db.bars[shape] = false
+        apply()
+    end
+    if split then
+        db[split].healthTenths = false
+        h.core.RoundedSurfaceKit.RefreshHealthDivisions(split)
+        h:RunDeferred()
+    end
+    assert(h.core.Public.RoundedUF_OnGroupFrameApplied == nil, label .. ": a shape is still in use")
+    Roster(h, 12)
+    local masked, borderless = 0, 0
+    for _, frame in ipairs(Shown(h)) do
+        if Masks(frame) > 0 then masked = masked + 1 end
+        if frame._msufRUFModernBorderSuppressed then borderless = borderless + 1 end
+    end
+    if masked + borderless > 0 then
+        leftover[#leftover + 1] = ("%s: %d frames keep the mask, %d have no border"):format(label, masked, borderless)
+    end
+    assert(#h.violations == 0, label .. ": a protected write")
+end
+assert(#leftover == 0, table.concat(leftover, "; "))
+
+-- 4. Names are on in Mythic and off in the raid layout, and the DPS power bars differ: the raid frames show no name.
 if flavor == "Mainline" then
     local h = World()
     local raid, mythic = h.GF.GetConf("raid"), h.GF.GetConf("mythicraid")

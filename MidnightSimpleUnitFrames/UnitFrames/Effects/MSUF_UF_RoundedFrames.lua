@@ -1504,6 +1504,10 @@ local function MaskGroupHealth(f, shared)
   end
 end
 
+-- Group frames that carry a shape or a split health bar, released ones included: a member that left takes its button
+-- out of every list, and the next member gets that button. Weak: the set keeps no frame alive.
+RoundedDecorator.shapedGroups = setmetatable({}, { __mode = "k" })
+
 ApplyToGroupFrame = function(f, kind)
   if not IsGroupFrame(f) then return end
   if IsCombatLocked() then
@@ -1520,10 +1524,12 @@ ApplyToGroupFrame = function(f, kind)
     f._msufRUF_SuppressGFHover = nil
     local hadRounded = f._msufRGF_Background or f._msufRGF_Edge or f._msufRoundedGFShell or f._msufRGF_MaskedTextures
     if f._msufHealthGap then
+      RoundedDecorator.shapedGroups[f] = true
       BeginMaskRefresh(f, "_msufRGF_MaskedTextures")
       MaskGroupHealth(f, f.hpBar)
       EndMaskRefresh(f, "_msufRGF_Mask", "_msufRGF_MaskedTextures")
     else
+      RoundedDecorator.shapedGroups[f] = nil
       ClearGroupMasks(f)
     end
     ApplyGroupRoundedEdge(f, false)
@@ -1552,6 +1558,7 @@ ApplyToGroupFrame = function(f, kind)
   end
 
   f._msufRGFDisableRestoreQueued = nil
+  RoundedDecorator.shapedGroups[f] = true
   local mouseoverEnabled = RoundedMouseoverEnabled(f)
   f._msufRUF_SuppressGFHover = mouseoverEnabled and true or nil
   local combatLocked = IsCombatLocked()
@@ -1645,6 +1652,11 @@ local function ApplyFrameShape(f, group, kind)
   if anchors and anchors.OnUnitframeOutlineChanged then anchors.OnUnitframeOutlineChanged(f) end
 end
 
+-- No callback is left to strip a released button once the last shape is off: the pass that turns it off does it.
+function RoundedDecorator.StripShapedGroups()
+  for f in pairs(RoundedDecorator.shapedGroups) do ApplyFrameShape(f, true) end
+end
+
 local function UpdateMouseoverHotState(enabled)
   local mouseoverEnabled = enabled == true and RoundedMouseoverEnabled()
   unitMouseoverHotEnabled = mouseoverEnabled and RoundedUnitFramesEnabled() or false
@@ -1700,6 +1712,7 @@ local function ApplyAll()
   roundedBulkRestoreKinds = restoreKinds
   ForEachUnitFrame(function(f) ApplyFrameShape(f, IsGroupFrame(f)) end)
   ForEachGroupFrame(function(f, kind) ApplyFrameShape(f, true, kind) end)
+  if not enabled then RoundedDecorator.StripShapedGroups() end
   if bulkGF and bulkGF.ForEachAdditionalBar then bulkGF.ForEachAdditionalBar(ApplyToAdditionalBar) end
   RefreshGroupBlockRoundedBorders(groupIndicatorHotEnabled)
   roundedBulkRestoreKinds = nil
@@ -1937,7 +1950,10 @@ function Kit.RefreshHealthDivisions(unit)
   end
   RefreshFrozenDispelOverlayMasks()
   Kit.CommitModuleState(enabled)
-  if not enabled then MSUF.__msufRoundedEventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+  if not enabled then
+    RoundedDecorator.StripShapedGroups()
+    MSUF.__msufRoundedEventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+  end
 end
 
 local Module = {
