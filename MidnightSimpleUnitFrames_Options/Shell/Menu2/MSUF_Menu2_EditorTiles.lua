@@ -765,7 +765,8 @@ local function PaintTextureField(holder, field)
     PaintMode(field, mode, field, cache)
     -- A frame's own One color, as the frame draws it (UF Config's OwnHealthColor).
     local unified = mode == "unified" or mode == "global" and cache.barMode == "unified"
-    if not group and unified and conf and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
+    if not group and unified and conf and type(conf.healthBarColorR) == "number"
+        and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
         s.fill:SetVertexColor(conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB, 1)
     end
     -- Its own small sample at the left would stand on the bar.
