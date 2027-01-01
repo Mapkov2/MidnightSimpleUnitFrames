@@ -167,7 +167,7 @@ local function RequestEditModeAurasRefresh(delay)
             EM.HideAll()
             return
         end
-        EM.RefreshUnit(config.AURA_UNITS[index])
+        EM.RefreshUnit(config.AURA_UNITS[index], true)
         index = index + 1
         if serial == editRefreshSerial and index <= #config.AURA_UNITS then RunNextFrame(Step, EM) end
     end
@@ -255,10 +255,46 @@ function A3.RefreshEditPreview(unit)
     RequestEditModeAurasRefresh(0)
 end
 
+local function AnimateUnitGroups(byUnit, elapsed, fromMenu)
+    if not byUnit then return false end
+    local any = false
+    for kind, group in pairs(byUnit) do
+        if group and group.IsShown and group:IsShown() then
+            local textCfg = group._msufA3AnimationTextConfig
+            local shownIcons = tonumber(group._msufA3AnimationShownIcons) or 0
+            if textCfg and shownIcons > 0 then
+                if fromMenu or group._msufA3MenuElapsed then
+                    group._msufA3MenuElapsed = fromMenu and elapsed or nil
+                end
+                ApplyPreviewAuraAnimation(group, group._msufA3AnimationKind or kind,
+                    shownIcons, textCfg, elapsed, true)
+                any = true
+            end
+        end
+    end
+    return any
+end
+
+-- Motion must not supersede the deferred layout and visibility pass.
+function A3.AnimateEditPreviews(elapsed)
+    local groups = EM.groups
+    if not groups or not EditPreviewActive() or IsConfigBlocked() then return false end
+    local auras = MSUF_DB and MSUF_DB.auras3
+    local shared = auras and auras.shared
+    if not shared or shared.showInEditMode == false then return false end
+    local any = false
+    for _, byUnit in pairs(groups) do
+        any = AnimateUnitGroups(byUnit, elapsed) or any
+    end
+    return any
+end
+
 --- Advances only already-built Edit Mode aura dummy regions from Menu2's
 --- existing preview clock.  This creates no driver of its own and is rejected
 --- during combat; layout/config work remains on the normal cold refresh path.
 function A3.RefreshEditPreviewAnimation(unit, elapsed)
+    local motion = MSUF.PreviewAnimation
+    if motion.enabled and motion.source == "edit_mode" then return false end
     if IsConfigBlocked() or not EditPreviewActive() then return false end
     elapsed = tonumber(elapsed)
     if elapsed == nil then return false end
@@ -277,20 +313,7 @@ function A3.RefreshEditPreviewAnimation(unit, elapsed)
         return any
     end
     local byUnit = unit and EM.groups and EM.groups[unit]
-    if not byUnit then return false end
-    local any = false
-    for kind, group in pairs(byUnit) do
-        if group and group.IsShown and group:IsShown() then
-            local textCfg = group._msufA3AnimationTextConfig
-            local shownIcons = tonumber(group._msufA3AnimationShownIcons) or 0
-            if textCfg and shownIcons > 0 then
-                ApplyPreviewAuraAnimation(group, group._msufA3AnimationKind or kind,
-                    shownIcons, textCfg, elapsed)
-                any = true
-            end
-        end
-    end
-    return any
+    return AnimateUnitGroups(byUnit, elapsed, true)
 end
 
 local function OpenAuras3PositionPopup(unit, parent)

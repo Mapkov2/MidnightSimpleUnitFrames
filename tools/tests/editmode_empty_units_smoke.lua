@@ -271,6 +271,306 @@ do
     end
 end
 local animation = core.PreviewAnimation
+do
+    local a3, settings = core.MSUF_Auras3, db.auras3
+    local savedFocus = settings.showFocus
+    settings.showFocus = true
+    a3.BumpRuntimeConfig()
+    local button, clock
+    for _, f in ipairs(world.widgets.frames) do
+        local label = f._label
+        if type(label) == "table" and label.GetText and label:GetText() == "Auras" and f:IsVisible() then
+            button = f
+        end
+    end
+    local function Toggle()
+        button:GetScript("OnClick")(button, "LeftButton")
+    end
+    local function Frames(count)
+        local scheduler = core.Scheduler.frame
+        for i = 1, count do
+            world.widgets:AdvanceTime(1 / 60)
+            local pending = #world.widgets.timers
+            if pending > 0 then world.widgets:RunTimers(pending) end
+            local tick = scheduler:GetScript("OnUpdate")
+            if tick then tick(scheduler, 1 / 60) end
+            if clock and clock:IsShown() then clock:GetScript("OnUpdate")(clock, 1 / 60) end
+        end
+    end
+    local function Check(shown)
+        assert(settings.shared.showInEditMode == shown)
+        for _, unit in ipairs({ "target", "focus", "boss1", "arena1" }) do
+            if core.Client.SupportsUnit(unit) then
+                local groups = a3.EditMode.groups[unit]
+                assert((groups and groups.buff and groups.buff:IsShown() or false) == shown,
+                    unit .. ": aura preview ignored the HUD toggle")
+            end
+        end
+    end
+    assert(button and settings.shared.showInEditMode and not animation.IsEnabled())
+    Toggle()
+    Frames(30)
+    Check(false)
+    Toggle()
+    Frames(30)
+    Check(true)
+    assert(animation.SetEnabled(true, "edit_mode"))
+    for _, f in ipairs(world.widgets.frames) do
+        if f.frameName == "MSUF_PreviewAnimationDriver" then clock = f end
+    end
+    assert(clock and clock:IsShown())
+    Frames(30)
+    Toggle()
+    Frames(30)
+    Check(false)
+    Toggle()
+    Frames(30)
+    Check(true)
+    local unit = core.Client.SupportsUnit("arena1") and "arena1" or "target"
+    local icon = a3.EditMode.groups[unit].buff._icons[1]
+    local width = icon.Swipe:GetWidth()
+    Frames(30)
+    assert(animation.IsEnabled() and icon.Swipe:GetWidth() ~= width, unit .. ": Motion left the aura swipe frozen")
+    local scope = unit == "arena1" and "arena" or unit
+    local function MenuTick()
+        local before = icon.Swipe:GetWidth()
+        assert(not a3.RefreshEditPreviewAnimation(scope, 0.1), "Menu2 repainted native Motion samples")
+        assert(icon.Swipe:GetWidth() == before, "Menu2 rewound the shared swipe")
+    end
+    MenuTick()
+    Frames(3)
+    MenuTick()
+    Frames(3)
+    assert(animation.SetEnabled(false))
+    settle()
+    local staticWidth = icon.Swipe:GetWidth()
+    assert(a3.RefreshEditPreviewAnimation(scope, 0.1), "Menu2 did not regain the shared samples")
+    local writes = 0
+    local function CountWrite(region, method)
+        local fn, calls = region[method], 0
+        region[method] = function(...)
+            calls = calls + 1
+            writes = writes + 1
+            return fn(...)
+        end
+        return function()
+            region[method] = fn
+            return calls
+        end
+    end
+    local restoreAnchor = CountWrite(icon.Swipe, "ClearAllPoints")
+    local restoreWidth = CountWrite(icon.Swipe, "SetWidth")
+    local restoreText = CountWrite(icon.CooldownText, "SetText")
+    assert(a3.RefreshEditPreviewAnimation(scope, 0.1))
+    restoreAnchor()
+    restoreWidth()
+    restoreText()
+    assert(writes == 0, "unchanged animation sample rewrote its swipe or text")
+    local initial = icon.Swipe:GetWidth()
+    assert(a3.RefreshEditPreviewAnimation(scope, 2) and icon.Swipe:GetWidth() ~= initial,
+        "Menu2 did not advance after Motion stopped")
+    a3.RefreshEditPreview(scope)
+    assert(icon.Swipe:GetWidth() == staticWidth, "Menu2 stop left a moving swipe")
+    a3.RefreshEditPreview()
+    assert(a3.RefreshEditPreviewAnimation(scope, 0.1))
+    local movingWidth = icon.Swipe:GetWidth()
+    assert(movingWidth ~= staticWidth)
+    settle()
+    assert(icon.Swipe:GetWidth() == movingWidth, "deferred refresh rewound the Menu2 swipe")
+    a3.RefreshEditPreview()
+    assert(a3.RefreshEditPreviewAnimation(scope, 0.1))
+    a3.RefreshEditPreview(scope)
+    settle()
+    assert(icon.Swipe:GetWidth() == staticWidth, "deferred refresh revived a stopped Menu2 sample")
+
+    local barUnit = core.Client.SupportsUnit("focus") and "focus" or "target"
+    local model = a3.MenuModel
+    do
+        local keys = { "buffDurationBarDisplay", "buffShowDurationBar", "buffDurationBarPosition", "buffShowCooldownSwipe" }
+        local saved = {}
+        for _, key in ipairs(keys) do saved[key] = model.ReadValue(barUnit, key) end
+        model.WriteValue(barUnit, keys[1], "OVERLAY")
+        model.WriteValue(barUnit, keys[2], true)
+        model.WriteValue(barUnit, keys[3], "BOTTOM")
+        model.WriteValue(barUnit, keys[4], true)
+        a3.BumpRuntimeConfig()
+        a3.RefreshEditPreview(barUnit)
+        local sample = a3.EditMode.groups[barUnit].buff._icons[1]
+        local swipe, strip = sample.Swipe, sample.DurationBar
+        assert(swipe:IsShown() and strip:IsShown() and strip:GetNumPoints() == 2, "missing static overlay")
+        assert(animation.SetEnabled(true, "edit_mode"))
+        Frames(30)
+        assert(strip:GetNumPoints() == 1 and strip:GetPoint() == "BOTTOMLEFT")
+        local oldSwipe, oldStrip = swipe:GetWidth(), strip:GetWidth()
+        local restore = {}
+        for _, region in ipairs({ swipe, strip }) do
+            for _, method in ipairs({ "ClearAllPoints", "SetPoint", "SetWidth", "SetHeight" }) do
+                restore[#restore + 1] = CountWrite(region, method)
+            end
+        end
+        a3.RefreshEditPreview(barUnit)
+        a3.RefreshEditPreview(barUnit)
+        a3.RefreshEditPreview()
+        settle()
+        assert(writes == 0, "unchanged native refresh rewrote swipe or overlay geometry")
+        local oldColor = db.general.aurasCooldownTextSafeColor
+        db.general.aurasCooldownTextSafeColor = { 0.17, 0.38, 0.59 }
+        a3.RefreshEditPreview(barUnit)
+        local r, g, b = strip:GetVertexColor()
+        assert(r == 0.17 and g == 0.38 and b == 0.59 and writes == 0, "overlay tint required a new layout")
+        db.general.aurasCooldownTextSafeColor = oldColor
+        for _, undo in ipairs(restore) do undo() end
+        animation.elapsed = 1.8
+        a3.RefreshEditPreview(barUnit)
+        assert(swipe:GetWidth() ~= oldSwipe and strip:GetWidth() ~= oldStrip, "native refresh froze animated progress")
+        model.WriteValue(barUnit, keys[3], "TOP")
+        a3.BumpRuntimeConfig()
+        a3.RefreshEditPreview(barUnit)
+        assert(strip:GetNumPoints() == 1 and strip:GetPoint() == "TOPLEFT", "changed overlay geometry was skipped")
+        assert(animation.SetEnabled(false))
+        settle()
+        assert(strip:GetNumPoints() == 2 and strip:GetPoint(2) == "TOPRIGHT", "static overlay anchors not restored")
+        for _, key in ipairs(keys) do model.WriteValue(barUnit, key, saved[key]) end
+    end
+    local classic = core.Client.IsClassic
+    local savedBars, savedDisplay
+    if classic then
+        -- Classic uses a bar-only duration strip on the pooled icon.
+        savedBars = model.ReadValue(barUnit, "buffShowDurationBar")
+        savedDisplay = model.ReadValue(barUnit, "buffDurationBarDisplay")
+        model.WriteValue(barUnit, "buffDurationBarDisplay", "BAR_ONLY")
+        model.WriteValue(barUnit, "buffShowDurationBar", true)
+    else
+        savedBars = model.ReadLaneAuraBars(barUnit, "buff")
+        model.WriteLaneAuraBars(barUnit, "buff", true)
+    end
+    a3.BumpRuntimeConfig()
+    a3.RefreshEditPreview(barUnit)
+    local group = a3.EditMode.groups[barUnit].buff
+    local cell = group._icons[1]
+    local field = classic and "DurationBar" or "_msufA3AuraBarSample"
+    local bar = assert(cell[field], "missing Edit Mode buff bar")
+    local timer = classic and cell.CooldownText or bar.time
+    local counter = classic and cell.Count or bar.stacks
+    local setter = classic and "SetWidth" or "SetValue"
+    local function Fill()
+        if not classic then return bar:GetValue() end
+        if bar:GetNumPoints() == 1 then return bar:GetWidth() end
+        -- Static strips span both anchors. The widget stub retains the last explicit width.
+        return cell:GetWidth() + select(4, bar:GetPoint(2)) - select(4, bar:GetPoint(1))
+    end
+    local fill, time, stacks = Fill(), timer:GetText(), counter:GetText()
+    assert(type(fill) == "number" and fill > 0 and (classic and fill > 1 or not classic and fill < 1)
+        and time == "1m" and stacks == (classic and "3" or "2"), "missing static buff bar sample")
+    local function CheckBar(seconds, stage)
+        local moving = seconds > 0
+        assert(group:IsShown() and group.Body:IsShown() and group._icons[1] == cell and cell:IsShown()
+            and cell[field] == bar and bar:IsShown() and timer:IsShown() == not classic
+            and counter:IsShown() == not classic and not cell.Swipe:IsShown(),
+            stage .. ": missing pooled aura bar or extra icon swipe")
+        local value = Fill()
+        if classic then
+            assert(not cell._msufA3AuraBarSample and not cell.Icon:IsShown() and not cell.Shade:IsShown()
+                and bar:GetNumPoints() == (moving and 1 or 2) and value > 0 and value <= fill,
+                stage .. ": invalid Classic bar-only strip")
+        end
+        -- Buff 1 starts with 86.04 of 120 seconds left. At 32 s Classic rounds to nearest, Retail rounds up.
+        local share = (86.04 - seconds) / 120
+        local expected = classic and (moving and math.floor(fill * share + 0.5) or fill) or share
+        local label = seconds == 32 and (classic and "54" or "55") or "1m"
+        local count = seconds == 32 and "4" or (classic and not moving and "3" or "2")
+        assert((value ~= fill) == moving and math.abs(value - expected) < 0.000001
+            and timer:GetText() == label and counter:GetText() == count, stage .. ": stale bar fill, time or stacks")
+    end
+    CheckBar(0, "static")
+    assert(animation.SetEnabled(true, "edit_mode"))
+    Frames(30)
+    -- At 32 seconds the first buff changes all three fields, including its minute label.
+    clock:GetScript("OnUpdate")(clock, 32 - animation.Elapsed())
+    CheckBar(32, "Motion")
+    assert(not a3.RefreshEditPreviewAnimation(barUnit, 0), "Menu2 repainted the moving bar")
+    a3.RefreshEditPreview(barUnit)
+    CheckBar(32, "refresh during Motion")
+    assert(animation.SetEnabled(false))
+    settle()
+    CheckBar(0, "Motion stop")
+    a3.EditMode.HideUnit(barUnit)
+    assert(not group:IsShown())
+    a3.RefreshEditPreview(barUnit)
+    CheckBar(0, "pooled re-show")
+    assert(a3.RefreshEditPreviewAnimation(barUnit, 32))
+    CheckBar(32, "Menu2")
+    local restoreFill = CountWrite(bar, setter)
+    local restoreTime = CountWrite(timer, "SetText")
+    local restoreStacks = CountWrite(counter, "SetText")
+    assert(a3.RefreshEditPreviewAnimation(barUnit, 32))
+    restoreFill()
+    restoreTime()
+    restoreStacks()
+    assert(writes == 0, "identical bar sample wrote its fill or labels twice")
+    a3.RefreshEditPreview(barUnit)
+    CheckBar(0, "Menu2 stop")
+    local savedX = model.ReadValue(barUnit, "buffGroupOffsetX")
+    -- With zero or one frame, the startup aura phase will supersede the stop pass after Menu2 takes over.
+    for _, run in ipairs({ { frames = 30 }, { frames = 30, move = 37 }, { frames = 0, move = 74 }, { frames = 1 } }) do
+        assert(animation.SetEnabled(true, "edit_mode"))
+        Frames(run.frames)
+        assert(animation.SetEnabled(false))
+        local oldX = select(4, group:GetPoint())
+        if run.move then
+            model.WriteValue(barUnit, "buffGroupOffsetX", (savedX or 0) + run.move)
+            a3.BumpRuntimeConfig()
+        end
+        assert(a3.RefreshEditPreviewAnimation(barUnit, 32))
+        CheckBar(32, "Menu2 before deferred restore")
+        local value, label, count = Fill(), timer:GetText(), counter:GetText()
+        local releaseFill = CountWrite(bar, setter)
+        local releaseTime = CountWrite(timer, "SetText")
+        local releaseStacks = CountWrite(counter, "SetText")
+        Frames(30)
+        local fillWrites, timeWrites, stackWrites = releaseFill(), releaseTime(), releaseStacks()
+        CheckBar(32, "Menu2 after deferred restore")
+        assert(Fill() == value and timer:GetText() == label and counter:GetText() == count,
+            "older Motion restore rewound the new Menu2 bar")
+        -- A moved Classic strip is laid out once with its current width.
+        assert(fillWrites == (classic and run.move and 1 or 0) and timeWrites == 0 and stackWrites == 0,
+            "older Motion restore repainted the new Menu2 bar")
+        if run.move then assert(select(4, group:GetPoint()) ~= oldX, "Menu2 blocked the pending layout change") end
+        a3.RefreshEditPreview(barUnit)
+        CheckBar(0, "Menu2 stop after handoff")
+        a3.EditMode.HideUnit(barUnit)
+        a3.RefreshEditPreview(barUnit)
+        CheckBar(0, "pooled re-show after handoff")
+    end
+    assert(a3.RefreshEditPreviewAnimation(barUnit, 32))
+    CheckBar(32, "Menu2 before native takeover")
+    assert(animation.SetEnabled(true, "edit_mode"))
+    CheckBar(0.05, "native takeover on the first tick")
+    assert(animation.SetEnabled(false))
+    Frames(30)
+    CheckBar(0, "native takeover followed by immediate stop")
+    assert(a3.RefreshEditPreviewAnimation(barUnit, 32))
+    CheckBar(32, "Menu2 before hide")
+    a3.EditMode.HideUnit(barUnit)
+    assert(not group:IsShown(), "running Menu2 group stayed visible after hide")
+    a3.RefreshEditPreview()
+    Frames(30)
+    CheckBar(0, "hidden menu sample returned on queued re-show")
+    model.WriteValue(barUnit, "buffGroupOffsetX", savedX)
+    if classic then
+        model.WriteValue(barUnit, "buffShowDurationBar", savedBars)
+        model.WriteValue(barUnit, "buffDurationBarDisplay", savedDisplay)
+    else
+        model.WriteLaneAuraBars(barUnit, "buff", savedBars)
+    end
+    a3.BumpRuntimeConfig()
+    a3.RefreshEditPreview(barUnit)
+    assert(not bar:IsShown() and cell.Swipe:IsShown(), "return to icon preview left a duplicate bar")
+    settings.showFocus = savedFocus
+    a3.BumpRuntimeConfig()
+    a3.RefreshEditPreview()
+    settle()
+end
 assert(animation.SetEnabled(true, "edit_mode"))
 do
     local targetConf = db.target

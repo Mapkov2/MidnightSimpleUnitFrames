@@ -222,10 +222,14 @@ end
 --- Dummy cooldown swipe over a preview aura icon of width x height: the
 --- remaining share of the width (8-92 %, a number or nil) from the right edge,
 --- or from the left edge when reversed. The unit, group and Edit Mode previews paint it.
+function Painter.SwipeWidth(width, remainingFrac)
+    return max(1, floor(width * max(0.08, min(0.92, remainingFrac or 0.48)) + 0.5))
+end
+
 function Painter.Swipe(swipe, icon, width, height, remainingFrac, reverse)
-    remainingFrac = max(0.08, min(0.92, remainingFrac or 0.48))
     swipe:ClearAllPoints()
-    swipe:SetWidth(max(1, floor(width * remainingFrac + 0.5)))
+    local pixels = Painter.SwipeWidth(width, remainingFrac)
+    swipe:SetWidth(pixels)
     swipe:SetHeight(max(1, height))
     if reverse == true then
         swipe:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
@@ -234,6 +238,7 @@ function Painter.Swipe(swipe, icon, width, height, remainingFrac, reverse)
         swipe:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
         swipe:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
     end
+    return pixels
 end
 
 --- Core group icons keep a static top share of the icon, shown opaque.
@@ -260,12 +265,19 @@ function Painter.PrepareDurationBar(bar, width, height, requested)
     bar._msufDurationHeight, bar._msufDurationX, bar._msufDurationY = Painter.DurationBarMetrics(width, height, requested)
 end
 
+function Painter.DurationWidth(width, inset, frac)
+    local inner = width - inset * 2
+    return min(inner, max(1, floor(inner * frac + 0.5)))
+end
+
 local function LayoutDurationBar(bar, icon, position, height, inset, width, frac, edge)
     edge = edge or inset
     bar:ClearAllPoints()
     bar:SetHeight(height)
+    local pixels
     if frac then
-        bar:SetWidth(min(width - inset * 2, max(1, floor((width - inset * 2) * frac + 0.5))))
+        pixels = Painter.DurationWidth(width, inset, frac)
+        bar:SetWidth(pixels)
         if position == "TOP" then
             bar:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -edge)
         else
@@ -281,6 +293,7 @@ local function LayoutDurationBar(bar, icon, position, height, inset, width, frac
     local r, g, b = A3.GetDurationBarColor()
     bar:SetVertexColor(r, g, b, 0.92)
     bar:Show()
+    return pixels
 end
 
 Painter.LayoutDurationBar = LayoutDurationBar
@@ -584,20 +597,31 @@ function Painter.PaintAuraBarSample(owner, lane, kind, showText, texture, index)
     bar.name:SetText(Painter.AuraBarSampleName(kind))
     bar.time:ClearAllPoints()
     bar.time:SetPoint("RIGHT", owner, "RIGHT", lane.cooldownX, 0)
-    bar.time:SetShown(showText and lane.showCooldownText == true)
+    bar._msufSampleTime = showText and lane.showCooldownText == true
+    bar.time:SetShown(bar._msufSampleTime)
     bar.stacks:ClearAllPoints()
     bar.stacks:SetPoint("RIGHT", owner, "RIGHT", lane.stackX, 0)
-    bar.stacks:SetShown(showText and lane.showStacks == true)
+    bar._msufSampleStacks = showText and lane.showStacks == true
+    bar.stacks:SetShown(bar._msufSampleStacks)
     bar:Show()
+end
+
+function Painter.SetSampleText(label, text)
+    if label._msufSampleText == text then return end
+    label._msufSampleText = text
+    label:SetText(text)
 end
 
 function Painter.UpdateAuraBarSample(owner, lane, state)
     local bar = owner._msufA3AuraBarSample
     if not (bar and state) then return end
     local share = lane.durationBarDirection == "ELAPSED" and state.elapsedFrac or state.remainingFrac
-    bar:SetValue(share)
-    if bar.time:IsShown() then bar.time:SetText(state.text) end
-    if bar.stacks:IsShown() then bar.stacks:SetText(state.stacks) end
+    if bar._msufSampleShare ~= share then
+        bar:SetValue(share)
+        bar._msufSampleShare = share
+    end
+    if bar._msufSampleTime then Painter.SetSampleText(bar.time, state.text) end
+    if bar._msufSampleStacks then Painter.SetSampleText(bar.stacks, state.stacks) end
 end
 
 function Painter.HideAuraBarSample(owner)

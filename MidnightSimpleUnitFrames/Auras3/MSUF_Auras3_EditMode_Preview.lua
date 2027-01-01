@@ -149,14 +149,30 @@ local function EnsureIcon(group, index)
     return icon
 end
 
-local function LayoutPreviewSwipe(icon, cfg, remainingFrac)
+local function SetProgressWidth(region, pixels)
+    if region._msufSamplePixels == pixels then return end
+    region._msufSamplePixels = pixels
+    region:SetWidth(pixels)
+end
+
+local function LayoutPreviewSwipe(icon, cfg, remainingFrac, tick)
     local swipe = icon.Swipe
+    if tick then
+        if swipe and swipe._msufSampleSize then
+            SetProgressWidth(swipe, AuraPainter.SwipeWidth(swipe._msufSampleSize, remainingFrac))
+        end
+        return
+    end
     if not (swipe and cfg.showCooldownSwipe ~= false and not (cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY")) then
-        if swipe then swipe:Hide() end
+        if swipe then
+            swipe._msufSampleSize = nil
+            swipe:Hide()
+        end
         return
     end
     local size = math_max(1, (icon.GetWidth and icon:GetWidth()) or 1)
-    PaintSwipe(swipe, icon, size, size, remainingFrac, cfg.cooldownSwipeReverse == true)
+    swipe._msufSampleSize = size
+    swipe._msufSamplePixels = PaintSwipe(swipe, icon, size, size, remainingFrac, cfg.cooldownSwipeReverse == true)
     swipe:Show()
 end
 
@@ -185,7 +201,7 @@ local function ApplyPreviewIconText(icon, unit, cfg, index, fontPath, fontFlags,
     end
 end
 
-local function ApplyPreviewDurationBarProgress(icon, cfg, auraState)
+local function ApplyPreviewDurationBarProgress(icon, cfg, auraState, tick)
     local bar = icon.DurationBar
     if not bar then return end
     local frac
@@ -195,11 +211,16 @@ local function ApplyPreviewDurationBarProgress(icon, cfg, auraState)
         frac = auraState and auraState.remainingFrac or 1
     end
     frac = math_max(0.02, math_min(1, tonumber(frac) or 1))
-    LayoutDurationBar(bar, icon, cfg.durationBarPosition, bar._msufDurationHeight, bar._msufDurationX,
+    if tick and auraState and bar._msufSamplePixels then
+        SetProgressWidth(bar, AuraPainter.DurationWidth(bar._msufDurationWidth, bar._msufDurationX, frac))
+        return
+    end
+    -- A static strip has two anchors until its first moving sample.
+    bar._msufSamplePixels = LayoutDurationBar(bar, icon, cfg.durationBarPosition, bar._msufDurationHeight, bar._msufDurationX,
         bar._msufDurationWidth, auraState and frac or nil, bar._msufDurationY)
 end
 
-local function ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg, elapsed)
+local function ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg, elapsed, tick)
     local icons = group and group._icons
     if not icons then return end
     group._msufA3PreviewAnimated = elapsed ~= nil or MSUF.PreviewAnimation.enabled == true
@@ -215,21 +236,21 @@ local function ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg, elaps
                 local lane, auraKind = trailing or barLane, trailing and "debuff" or kind
                 local slot = trailing and i - firstCount or i
                 local settings = trailing or textCfg
-                local auraState = AuraState(icon, auraKind, slot, settings, elapsed)
-                AuraPainter.UpdateAuraBarSample(icon, lane, auraState or AuraState(icon, auraKind, slot, settings))
+                -- Static bars use the first sample, including after a moving bar returns to the pool.
+                AuraPainter.UpdateAuraBarSample(icon, lane, AuraState(icon, auraKind, slot, settings, clock or 0))
             else
                 local sampleElapsed, sampleDuration, expired = AuraPainter.UpdatePreviewReflow(icon, clock, reducedMotion)
                 local auraState = AuraState(icon, kind, i, textCfg, sampleElapsed or elapsed, sampleDuration, sampleDuration ~= nil)
                 if icon.Count then
-                    icon.Count:SetText(not expired and textCfg.showStackCount ~= false
+                    AuraPainter.SetSampleText(icon.Count, not expired and textCfg.showStackCount ~= false
                         and (auraState and auraState.stacks or (i == 1 and "3" or "")) or "")
                 end
                 if icon.CooldownText then
-                    icon.CooldownText:SetText(not expired and textCfg.showCooldownText ~= false
+                    AuraPainter.SetSampleText(icon.CooldownText, not expired and textCfg.showCooldownText ~= false
                         and (auraState and auraState.text or (i == 1 and "1m" or "32")) or "")
                 end
-                LayoutPreviewSwipe(icon, textCfg, auraState and auraState.remainingFrac)
-                if textCfg.showDurationBar == true then ApplyPreviewDurationBarProgress(icon, textCfg, auraState) end
+                LayoutPreviewSwipe(icon, textCfg, auraState and auraState.remainingFrac, tick)
+                if textCfg.showDurationBar == true then ApplyPreviewDurationBarProgress(icon, textCfg, auraState, tick) end
             end
         end
     end
@@ -478,6 +499,7 @@ local function ShowGroup(group)
 end
 
 local function HideGroup(group)
+    group._msufA3MenuElapsed = nil
     group._msufA3RefreshSignature, group._msufA3Covered, group._msufA3AnimationTrailingBarLane = nil, nil, nil
     group:Hide()
 end
@@ -767,7 +789,7 @@ end
 --- Refreshes one aura lane of a unit's preview: hides it when it has nothing to
 --- show, otherwise resolves its layout, repaints on a changed signature and
 --- advances the animation state.
-local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeConfig, trailingBar)
+local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeConfig, trailingBar, keepMenuClock)
     local cfg = ReadGroupConfig(unit, kind)
     local entries = spec.customIndex and CustomPreviewEntries(unit, kind) or nil
     -- Target DoTs retain their configuration preview while disabled.
@@ -837,8 +859,23 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     end
 
     local bounds = frame.MSUFNormalOutlineBounds
-    if group._msufA3RefreshSignature ~= signature or group._msufA3OutlineRevision ~= (bounds and bounds.revision)
-        or not (group._msufA3Covered or group.IsShown and group:IsShown()) then
+    -- Coalescing layout requests do not end Menu2's clock. Its scoped stop restores static samples.
+    local menuElapsed = group._msufA3MenuElapsed
+    if menuElapsed and (not keepMenuClock or MSUF.PreviewAnimation.source == "edit_mode") then
+        group._msufA3MenuElapsed, menuElapsed = nil, nil
+    end
+    local layoutChanged = group._msufA3RefreshSignature ~= signature or group._msufA3OutlineRevision ~= (bounds and bounds.revision)
+        or not (group._msufA3Covered or group.IsShown and group:IsShown())
+    if not lane.auraBar and textCfg.showDurationBar == true then
+        local r, g, b = A3.GetDurationBarColor()
+        if r ~= group._msufStripR or g ~= group._msufStripG or b ~= group._msufStripB then
+            group._msufStripR, group._msufStripG, group._msufStripB = r, g, b
+            if not layoutChanged then
+                for i = 1, lane.shownIcons do group._icons[i].DurationBar:SetVertexColor(r, g, b, 0.92) end
+            end
+        end
+    end
+    if layoutChanged then
         group._msufA3RefreshSignature = signature
         local source = runtimeConfig and runtimeConfig.lanes and runtimeConfig.lanes[kind]
         group._msufA3OutlineLane = MSUF.Client.IsRetail and not lane.auraBar and source or nil
@@ -870,12 +907,15 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     group._msufA3AnimationBarLane = lane.auraBar
     group._msufA3AnimationFirstBarCount = lane.firstBarCount
     group._msufA3AnimationTrailingBarLane = lane.trailingAuraBar
-    ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg)
+    if not menuElapsed or layoutChanged then
+        local tick = not layoutChanged and MSUF.PreviewAnimation.enabled == true
+        ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg, menuElapsed, tick)
+    end
     if spec.customIndex then ApplyEditModeCustomEffect(group, frame, CustomItem(unit, spec.customIndex, false)) end
     ShowGroup(group)
 end
 
-function EM.RefreshUnit(unit)
+function EM.RefreshUnit(unit, keepMenuClock)
     if not unit then return end
     if IsBossScope(unit) then
         ForEachBossUnit(EM.RefreshUnit)
@@ -905,7 +945,7 @@ function EM.RefreshUnit(unit)
             local group = byUnit and byUnit.debuff
             if group then HideGroup(group) end
         else
-            RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeConfig, kind == "buff" and trailingBar or nil)
+            RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeConfig, kind == "buff" and trailingBar or nil, keepMenuClock)
         end
     end
     GroupsChanged()

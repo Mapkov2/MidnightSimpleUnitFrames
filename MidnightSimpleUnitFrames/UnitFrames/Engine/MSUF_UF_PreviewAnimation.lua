@@ -1138,7 +1138,8 @@ local function RefreshEditModeTargets()
   any = RefreshUnitPreviewFrames() or any
   any = RefreshBossPreviewFrames() or any
   any = RefreshArenaPreviewFrames() or any
-  any = RefreshEditAuraPreviews() or any
+  local a3 = MSUF.MSUF_Auras3
+  if a3 and a3.AnimateEditPreviews then any = a3.AnimateEditPreviews(PA.elapsed) or any end
   any = RefreshCastbarPreviewFrames() or any
   return any
 end
