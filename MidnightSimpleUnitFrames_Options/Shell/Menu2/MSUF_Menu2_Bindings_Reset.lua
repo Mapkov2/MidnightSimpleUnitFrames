@@ -113,7 +113,7 @@ local function CastbarOwner(key)
     return MSUF.ProfileFields.UnitOwner(key)
 end
 -- These controls also appear on shared pages. Keep them out of the castbar exclusions for All frames.
-local UNIT_PAGE_OWNER = {}
+local UNIT_PAGE_OWNER = { petFrameUsePlayerClassColor = "pet" }
 for unit, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
     if MSUF.Client.SupportsUnit(unit) then UNIT_PAGE_OWNER[key] = unit end
 end

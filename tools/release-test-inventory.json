@@ -905,6 +905,22 @@
       ]
     },
     {
+      "test": "tools/tests/release_apply_smoke.lua",
+      "phase": "apply",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "factory-reset"
+      ]
+    },
+    {
       "test": "tools/tests/editmode_core_history_smoke.lua",
       "phase": "edit",
       "clients": [

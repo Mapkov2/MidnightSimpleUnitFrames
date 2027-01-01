@@ -27,6 +27,13 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit" or arg[3] 
         child:Hide()
         parent:Hide()
     end
+    if arg[3] == "factory-reset" then
+        -- From the start: the factory profile is decoded once.
+        local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+        harness.env.C_EncodingUtil = codec.New()
+        harness.env.Enum = harness.env.Enum or {}
+        harness.env.Enum.CompressionMethod, harness.env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
+    end
     if arg[3] == "name-strip" then harness.env.GetCurrentKeyBoardFocus = function() return nil end end
     harness.env.MAX_BOSS_FRAMES = 5
     -- A class with a class resource.
@@ -424,6 +431,71 @@ if arg[3] == "name-strip" then
         assert(conf.nameOffsetX == x + 1 and conf.nameOffsetY == y)
         assert(live.MSUFSpec.text.nameAnchor == "RIGHT" and live.MSUFSpec.text.nameX == x + 1)
     end)
+    assert(#failures == 0, table.concat(failures, "\n"))
+    return
+end
+if arg[3] == "factory-reset" then
+    -- The editor's own reset buttons bring back what a new profile ships.
+    local factory = assert(ns.MSUF_CreateFactoryDefaultProfile(), "no factory profile")
+    local function Accept(click)
+        local prompt, accept = M.ShowPrompt, nil
+        M.ShowPrompt = function(_, spec) accept = spec.onAccept return true end
+        click()
+        M.ShowPrompt = prompt
+        assert(accept, "the reset did not ask")
+        accept()
+        Settle()
+    end
+    local function Press(part, label, choice)
+        local ui = Rows.Open(mw, "player", part)
+        for _, action in ipairs(M.ClassPowerWorkspace.EditorActions(ui, ui.partByKey[part], {})) do
+            if action.label == label then
+                local open = M.Widgets.OpenDropdown
+                M.Widgets.OpenDropdown = function(_, _, _, pick) pick(choice) end
+                Accept(function() action.click(ui.body) end)
+                M.Widgets.OpenDropdown = open
+                return
+            end
+        end
+        error(part .. " has no " .. label)
+    end
+    -- Edited, reset, undone and redone: each state is read from the profile and the live frame.
+    local function RoundTrip(reset, edited, shipped)
+        M.ClearHistory()
+        edited("edit")
+        reset()
+        shipped("reset")
+        assert(M.Undo(), "undo refused")
+        Settle()
+        edited("undo")
+        assert(M.Redo(), "redo refused")
+        Settle()
+        shipped("redo")
+    end
+    Case("factory-reset:pet-class-color", function()
+        local KEY = "petFrameUsePlayerClassColor"
+        local pet = assert(ns.UF.GetFrame("pet"), "no pet frame")
+        local function Is(on, width, why)
+            local db = env.MSUF_DB
+            assert((db.general[KEY] == true) == on, why .. ": wrong Player Class Color switch")
+            assert(pet.MSUFSpec.health.petUsePlayerClassColor == on, why .. ": wrong live pet color")
+            assert(db.pet.width == width, why .. ": wrong pet width")
+            assert(db.general.petFrameColorR == .25, why .. " changed the shared pet color")
+        end
+        local function Reset(unit)
+            local ui = Rows.Open(mw, unit)
+            Accept(function() ui.mod.adapter.HeaderSecondaryAction(unit).click() end)
+        end
+        assert(not factory.general[KEY] and factory.pet.width ~= 333)
+        env.MSUF_DB.general.petFrameColorR = .25
+        Rows.Show(mw, "pet", "general." .. KEY)._msuf2CommandAction.set(true)
+        M.SetUnitValue("pet", "width", 333, "TEST", { preview = true })
+        Settle()
+        Reset("target")
+        RoundTrip(function() Reset("pet") end, function(why) Is(true, 333, why) end,
+            function(why) Is(false, factory.pet.width, why) end)
+    end)
+    assert(#h.violations == 0, "protected reset write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     return
 end
