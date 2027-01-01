@@ -2097,6 +2097,86 @@ Case("resource-label-reset", function()
     end
     ns.MSUF_CreateFactoryDefaultProfile = create
 end)
+Case("party-health-texture-inheritance", function()
+    -- Earlier cases may have imported a profile or left the roster in a raid.
+    local party = env.MSUF_DB.gf_party
+    party.enabled, party.showPlayer, party.healthColorMode = true, true, "CLASS"
+    h:SetRoster({ "player", "party1", "party2" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    GF.RefreshHeaderLayout()
+    Settle()
+    local function Pick(scope, key, mode)
+        local widget = Rows.Show(mw, scope, key)
+        for _, button in ipairs(widget.buttons) do
+            if button._msuf2Value == mode then
+                assert(widget:IsEnabled() and button:IsVisible() and button:IsEnabled(), "unavailable " .. key .. " tile")
+                MenuWorld.FireScript(button, "OnClick", "LeftButton")
+                Settle()
+                return
+            end
+        end
+        error("missing " .. key .. " tile " .. mode)
+    end
+    local function Tint(scope, label, r, g, b)
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            local dots = frame.dots
+            if type(dots) == "table" and dots.ui and dots.ui.scope == scope and frame:IsVisible() and frame:IsEnabled() then
+                for _, source in ipairs(dots.sources) do
+                    for _, target in ipairs(source.targets and source.targets() or {}) do
+                        if target.label == label then
+                            assert(not target.isEnabled or target.isEnabled(), "unavailable " .. label)
+                            target.setRGB(r, g, b)
+                            Settle()
+                            return
+                        end
+                    end
+                end
+            end
+        end
+        error("missing " .. scope .. " palette target " .. label)
+    end
+    local function Check(mode, own)
+        local field, _, ui = Rows.Show(mw, "party", "gf_party.barTexture")
+        ui:RefreshSelection()
+        Settle()
+        local bars, health = assert(field._msuf2TileBars), GF.CompileSpec("party").health
+        local rgb = assert(bars.fill.vertexColor)
+        assert(health.mode == mode and bars.fill:IsVisible())
+        assert((health.r == 1 and health.g == 0 and health.b == 0) == own,
+            ("unexpected Party fixture color %s own=%s rgb=%s/%s/%s"):format(mode, tostring(own), health.r, health.g, health.b))
+        if not own and mode == "unified" then assert(health.r == 0 and health.g == 0 and health.b == 1) end
+        assert(rgb[1] == health.r and rgb[2] == health.g and rgb[3] == health.b,
+            "Party texture must match the effective " .. mode .. " health color")
+        assert(bars.rest:IsVisible() == (mode == "dark"), "wrong Party texture dark portion")
+    end
+    for _, mode in ipairs({ "unified", "dark" }) do
+        Pick("all frames", "general.barMode", mode)
+        if mode == "unified" then Tint("all frames", "Unified bar color", 0, 0, 1) end
+        Pick("party", "gf_party.gfBarMode", mode)
+        assert(party.gfBarMode == mode, "Party did not take its own " .. mode)
+        Tint("party", "Health bar color", 1, 0, 0)
+        local prefix = mode == "dark" and "gfDark" or "gfUnified"
+        local function SavedRed()
+            assert(party[prefix .. "R"] == 1 and party[prefix .. "G"] == 0 and party[prefix .. "B"] == 0,
+                mode .. " Party swatch must stay red")
+        end
+        SavedRed()
+        Check(mode, true)
+        local back = Rows.Show(mw, "party", "gf_party.gfBarMode")._msuf2TileHolder.ownBack
+        assert(back:IsVisible() and back:IsEnabled())
+        MenuWorld.FireScript(back, "OnClick", "LeftButton")
+        Settle()
+        assert(party.gfBarMode == nil and party.healthColorMode == "CLASS")
+        SavedRed()
+        Check(mode, false)
+        local fallback = party.healthColorMode
+        party.healthColorMode = nil
+        Check(mode, false)
+        party.healthColorMode = fallback
+        Pick("party", "gf_party.gfBarMode", mode)
+        Check(mode, true)
+    end
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")

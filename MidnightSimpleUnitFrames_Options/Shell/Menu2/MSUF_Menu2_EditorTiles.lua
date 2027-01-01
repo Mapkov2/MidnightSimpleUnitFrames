@@ -592,10 +592,14 @@ local function Stop(conf, cache, key) return conf and tonumber(conf[key]) or cac
 local function PaintMode(tile, value, widget, cache)
     cache = cache or MSUF.UF.Config.GetSettingsCache()
     local mode = Lower(value)
-    if mode == "global" then mode = cache.barMode end
+    local inherited = mode == "global"
+    if inherited then mode = cache.barMode end
     local s = SampleBars(tile)
     local holder = widget and widget._msuf2TileHolder
-    local conf = holder and holder.ui.mod.id == "groupframes" and MSUF_DB and MSUF_DB["gf_" .. tostring(holder.ui.scope)] or nil
+    -- Group_Config inherits fixed colors with the mode, but still uses the group's gradient stops.
+    local conf = holder and holder.ui.mod.id == "groupframes"
+        and (not inherited or mode ~= "dark" and mode ~= "unified")
+        and MSUF_DB and MSUF_DB["gf_" .. tostring(holder.ui.scope)] or nil
     local preset = mode == "healthclassic" or mode == "classred"
     local gradient = preset or mode == "gradient"
     s.fill:SetShown(not gradient)
@@ -754,14 +758,14 @@ local function PaintTextureField(holder, field)
         field._msuf2BarTexture = texture
         for _, tex in pairs(s) do tex:SetTexture(texture) end
     end
-    local mode = Lower(conf and (group and conf.gfBarMode or conf.healthColorMode)) or "global"
+    local mode = Lower(conf and conf[group and "gfBarMode" or "healthColorMode"]) or "global"
     field._msuf2TileHolder, field._msuf2SampleClass = holder, nil
     ui._msuf2HealthField = field
     local cache = MSUF.UF.Config.GetSettingsCache()
     PaintMode(field, mode, field, cache)
     -- A frame's own One color, as the frame draws it (UF Config's OwnHealthColor).
     local unified = mode == "unified" or mode == "global" and cache.barMode == "unified"
-    if unified and conf and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
+    if not group and unified and conf and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
         s.fill:SetVertexColor(conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB, 1)
     end
     -- Its own small sample at the left would stand on the bar.
