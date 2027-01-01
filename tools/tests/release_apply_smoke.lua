@@ -290,6 +290,50 @@ if arg[3] == "edit" then
         end
         assert(#wrong == 0, table.concat(wrong, "\n"))
     end)
+    Case("edit:class-resource-arrows", function()
+        local function Named(name)
+            for _, frame in ipairs(h.world.widgets.frames) do
+                if frame:GetName() == name then return frame end
+            end
+            error("missing " .. name)
+        end
+        local bars = env.MSUF_DB.bars
+        bars.showClassPower, bars.classPowerAnchorToCooldown, bars.classPowerWidthMode = true, false, "custom"
+        bars.classPowerOffsetX, bars.classPowerOffsetY = 227, 22.5
+        assert(ns.Require("MSUF_ClassPower_Apply", "release edit")({ full = true }))
+        -- The fixture does not publish named frames in the client environment.
+        local resource = Named("MSUF_ClassPowerContainer")
+        env.MSUF_ClassPowerContainer = resource
+        em.State.SetUnitKey("classpower")
+        em.Popups.Open("classpower")
+        h:RunDeferred()
+        assert(resource:IsShown() and em.ResourcePopup.IsOpen(), "class resource selection failed")
+        local popup = Named("MSUF_EM2_ResourcePopup")
+        local function Position(step, x, y)
+            assert(bars.classPowerOffsetX == x and bars.classPowerOffsetY == y, step .. " changed the class resource offset incorrectly")
+            assert(tonumber(popup.xBox:GetText()) == x and tonumber(popup.yBox:GetText()) == y, step .. " lost the popup position")
+            local _, _, _, px, py = resource:GetPoint(1)
+            assert(px == x + 2 and py == y - 2, step .. " lost the live class resource position")
+        end
+        local function Arrow(key, x, y)
+            local button = Named("MSUF_EM2_Nudge" .. key)
+            button:GetScript("OnClick")(button)
+            -- Nudge undo waits for a GetTime deadline. Advance one scheduler frame per turn.
+            h:RunDeferred(nil, function() h.widgets:AdvanceTime(1 / 60) end)
+            Position(key, x, y)
+        end
+        Position("start", 227, 22.5)
+        Arrow("RIGHT", 228, 22.5)
+        Arrow("LEFT", 227, 22.5)
+        Arrow("UP", 227, 23.5)
+        Arrow("DOWN", 227, 22.5)
+        Arrow("DOWN", 227, 21.5)
+        Arrow("UP", 227, 22.5)
+        popup.xBox:SetText("228")
+        popup.xBox:GetScript("OnEnterPressed")(popup.xBox)
+        h:RunDeferred()
+        Position("X entry only", 228, 22.5)
+    end)
     assert(#h.violations == 0, "protected edit write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     print("Edit Mode: " .. flavor .. " live unit/group unlock, move, nudge, undo and lock passed")

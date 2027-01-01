@@ -198,7 +198,7 @@ local function NudgeResource(cfg, ndx, ndy)
     if type(conf) ~= "table" or type(xKey) ~= "string" or type(yKey) ~= "string" then return false end
     local currentX = tonumber(conf[xKey]) or 0
     local currentY = tonumber(conf[yKey]) or (cfg.resourceKind == "power" and -4 or 0)
-    local nextX, nextY = RoundNudgeOffset(currentX + ndx), RoundNudgeOffset(currentY + ndy)
+    local nextX, nextY = currentX + ndx, currentY + ndy
     if not IsFiniteNudgeNumber(nextX) or not IsFiniteNudgeNumber(nextY)
         or abs(nextX) > 3000 or abs(nextY) > 3000
         or (nextX == currentX and nextY == currentY) then return false end
