@@ -953,4 +953,46 @@ for _, event in ipairs({ "OnEditFocusLost", "OnTextChanged" }) do
     again:RunTimers()
     assert(applies == 1 and job.ok, event .. " interrupted current-profile import: " .. applies)
 end
+
+-- Closing during the focus hold cancels its fade timer on a retained page.
+do
+    local page = M.cache.profiles
+    local entry = page.sections.profiles_management._msuf2CollapsibleEntry
+    local function Focus()
+        local frame = page.context._msuf2OpenSectionFrame
+        for i = 1, 30 do
+            if not frame or not frame:IsShown() then break end
+            again.world.widgets:AdvanceTime(1 / 60)
+            MenuWorld.FireScript(frame, "OnUpdate", 1 / 60)
+        end
+        assert(not frame or not frame:IsShown())
+        again:RunTimers()
+        assert(Button(again, "profiles", "Switch profile")):Click()
+        for i = 1, 100 do
+            if entry._msuf2FocusFlash and entry._msuf2FocusFlash:IsShown() then break end
+            assert(again:RunTimers(1) == 1, "missing profile focus timer")
+        end
+        local flash = assert(entry._msuf2FocusFlash)
+        assert(flash:IsShown() and flash:GetAlpha() > 0 and M.MenuRuntime:PendingTaskCount() > 0)
+        return flash
+    end
+    for _, reduced in ipairs({ false, true }) do
+        general.reduceMotion = reduced
+        local flash = Focus()
+        again.world.widgets:AdvanceTime(0.05)
+        again.win.closeButton:Click()
+        assert(not again.win:IsShown() and M.MenuRuntime:PendingTaskCount() == 0)
+        assert(M.Open("profiles") ~= false)
+        again:RunTimers()
+        assert(M.cache.profiles == page and M.activeKey == "profiles" and entry._msuf2FocusFlash == flash)
+        assert(not flash:IsShown() and flash:GetAlpha() == 0, "profile header stayed highlighted after reopen")
+        assert(Focus() == flash)
+        again:RunTimers()
+        local fade = assert(flash._msuf2AlphaFade)
+        assert(fade:IsPlaying())
+        fade:GetScript("OnFinished")(fade)
+        assert(not flash:IsShown() and flash:GetAlpha() == 0, "subsequent focus did not fade")
+    end
+    general.reduceMotion = nil
+end
 print("menu_first_setup_return_smoke " .. flavor .. ": ok")

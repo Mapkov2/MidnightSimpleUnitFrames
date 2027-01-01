@@ -149,8 +149,16 @@ local function FlashCollapsibleHeader(entry)
     local flash = entry._msuf2FocusFlash
     entry._msuf2FocusToken = (entry._msuf2FocusToken or 0) + 1
     local token = entry._msuf2FocusToken
+    if flash:IsShown() then T.StopMotion(flash) end
     flash:SetAlpha(0.72)
     flash:Show()
+    -- Quiesce can cancel the hold timer before any animation exists.
+    local function ClearFlash()
+        if entry._msuf2FocusToken ~= token then return end
+        M.MenuRuntime:SetQuiesceSettler(flash, nil)
+        flash:Hide()
+        flash:SetAlpha(0)
+    end
     local function FadeOut()
         if entry._msuf2FocusToken ~= token then return end
         if T.PlayMotion then
@@ -158,18 +166,17 @@ local function FlashCollapsibleHeader(entry)
                 fromAlpha = flash.GetAlpha and flash:GetAlpha() or 0.72,
                 toAlpha = 0,
                 duration = 0.18,
-                onFinished = function()
-                    if entry._msuf2FocusToken ~= token then return end
-                    flash:Hide()
-                    flash:SetAlpha(0)
-                end,
+                onFinished = ClearFlash,
             })
         else
-            flash:Hide()
-            flash:SetAlpha(0)
+            ClearFlash()
         end
     end
-    C_Timer.After(0.14, FadeOut)
+    if C_Timer.After(0.14, FadeOut) then
+        M.MenuRuntime:SetQuiesceSettler(flash, ClearFlash)
+    else
+        ClearFlash()
+    end
 end
 
 --- Used by search/edit-mode deep links. Opens the section, scrolls it into view,
