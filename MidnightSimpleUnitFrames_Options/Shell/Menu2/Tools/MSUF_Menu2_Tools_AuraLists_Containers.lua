@@ -458,8 +458,8 @@ local function BuildCustomDotsTool(C)
             actionPath = customActionPath .. ".dots.custom-id.add", route = AddSpellRoute(C),
         })
         AddTooltip(customInput, "Custom Spell ID",
-            "Adds an exact harmful aura ID that is missing from the curated list. The aura is still restricted to your current target and your own aura "
-                .. "source.")
+            "Adds an exact harmful aura ID that is missing from the curated list. "
+                .. "Tracking is restricted to this UnitFrame's unit and your own aura source.")
         local status = W.Text(section, "", 24, -162, inner, T.colors.accent)
         local refreshList
         local search = BindListSearch(ctx, section, -186, inner, "custom-container.target-dots.search",

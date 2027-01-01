@@ -57,6 +57,7 @@ local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, flavor, { open = false, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
+        World.InstallColorSelect(world)
         if world.client.isClassic then world.env.GetPetExperience = function() return 0, 100 end end
     end })
 local M, env, core = mw.M, mw.env, mw.core
@@ -227,7 +228,10 @@ local function WalkEditor(ui, rows)
             for _, tool in ipairs(rows and { "buff", "debuff", "custom1", "custom2", "custom3", "custom4", "spells" } or {}) do
                 local entry = M.AuraLists.Open(scope, nil, tool) and ui.auraListEntry
                 Settle()
+                local customID, curated
                 for _, widget in ipairs(entry and entry.searchWidgets or {}) do
+                    if widget._msuf2TTTitle == "Custom Spell ID" then customID = widget end
+                    if widget._msuf2TTTitle == "Target DoT" then curated = widget end
                     local spec, command = widget._msuf2ControlSchema, widget._msuf2CommandAction
                     local control = widget._msuf2RuntimeControlId or spec and spec.id
                     if control then
@@ -236,6 +240,12 @@ local function WalkEditor(ui, rows)
                         Acts(scope, command and command.actionKey, widget)
                         SpecWrites(scope, spec, widget)
                     end
+                end
+                if tool == "custom4" and scope ~= "player" and M.AuraLists.Supports(scope, "Dots on target") then
+                    local restriction = "this UnitFrame's unit and your own aura source"
+                    assert(curated and curated._msuf2TTBody:find(restriction, 1, true), "DoT dropdown scope on " .. scope)
+                    assert(customID and customID._msuf2TooltipWired == "manual" and customID._msuf2TTBody:find(restriction, 1, true),
+                        "Custom Spell ID must describe the frame unit and own auras on " .. scope)
                 end
                 Declared(scope)
                 M.AuraLists.Hide(ui)
@@ -480,6 +490,53 @@ function Proofs.tile(scope, slot)
         if grid then return tile ~= nil and tile:IsShown() end
     end
     return false
+end
+-- Text Colors moved from a section header to the pinned Global Font row.
+function Proofs.fontcolor(page, id)
+    if mw:OpenNativePage(page) == false then return false end
+    Settle()
+    local entry = M.cache[page]
+    if M.activeKey ~= page or not (M.frame:IsShown() and entry and entry.wrapper:IsShown()) then return false end
+    local ui = entry.fontList
+    local pin = ui and ui.pin
+    if not (pin and pin.item and pin.item == ui.global and pin.item.scope == "shared" and pin.frame:IsVisible()) then return false end
+    -- The offline widget's IsVisible only checks itself.
+    local function Visible(frame)
+        if not frame then return false end
+        while frame do
+            if not frame:IsShown() then return false end
+            frame = frame:GetParent()
+        end
+        return true
+    end
+    local function Click(button)
+        local click = Visible(button) and button:IsEnabled() and button:GetScript("OnClick")
+        if not click then return false end
+        click(button)
+        Settle()
+        return true
+    end
+    local W, target, panel, initial = M.Widgets
+    local colors, picker = W.OpenContextColors, W.OpenColorContextPicker
+    W.OpenContextColors = function(anchor, opts, targets, ...)
+        if anchor == pin.dots or (ui.editColors and anchor == ui.editColors and ui.colorRow == pin.item) then target = targets and targets[1] end
+        return colors(anchor, opts, targets, ...)
+    end
+    W.OpenColorContextPicker = function(title, owners, note, owner, ...)
+        initial = owner
+        panel = picker(title, owners, note, owner, ...)
+        return panel
+    end
+    local clicked = Click(pin.dots)
+    local popup = ui.editColors and ui.colorRow == pin.item and ui.colors:IsShown()
+    if clicked and not panel and popup then clicked = Click(ui.editColors) end
+    W.OpenContextColors, W.OpenColorContextPicker = colors, picker
+    local opened = clicked and target and target._msuf2ContextColorId == id and type(target.getRGB) == "function" and type(target.setRGB) == "function"
+        and Visible(panel) and initial and panel.owner == initial and initial:IsEnabled() and initial._msuf2ColorLabel == target.label
+    if panel and panel:IsShown() then panel:Finish(true) end
+    if popup and ui.colors:IsShown() then ui.colors:Hide() end
+    Settle()
+    return opened == true
 end
 local proven = {}
 local function Proven(route)

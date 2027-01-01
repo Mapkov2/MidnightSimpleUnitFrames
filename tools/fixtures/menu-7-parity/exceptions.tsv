@@ -11,7 +11,9 @@
 #   gear <scope> / <handle> / <part>      the gear of that preview handle opens the part
 #   header <scope>                        the editor's header button on that scope tab opens its copy dialog
 #   tile <scope> / <slot>                 that group tab's Spell indicators part shows a spell grid tile at that slot
+#   fontcolor <page> / <target>            the shared font row opens that color in the picker
 # Checks join with " + "; {scope} and {page} are the 7.0 row's.
+all frames	menu2.opt_fonts.section.fonts_name_power_colors.expanded.colors	replaced	fontcolor {page} / font.global	The color button on the pinned Global Font row opens the default text color picker.
 all frames	menu2.auras3_*.auras.moved-page.open.uf-boss	approved	-	PLAN.md:30 "a14d Boss/Focus buttons on clients without those frames"	Vanilla,TBC
 all frames	menu2.auras3_*.auras.moved-page.open.uf-focus	approved	-	PLAN.md:30 "a14d Boss/Focus buttons on clients without those frames"	Vanilla
 arena,boss,focus,focustarget,pet,pettarget,player,target,targettarget	menu2.opt.bars.global.textures.foreground	approved	-	PLAN.md:28 "leave out the 7.0 controls that never worked or never showed: a5d per-unit bar texture on unit tabs (7.0 refused unit scopes)"
