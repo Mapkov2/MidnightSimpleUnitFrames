@@ -524,6 +524,21 @@ local function RetitleSize(control, env, decl)
         M.Theme.SetTranslatedText(title, M.Tr(bar and "Height" or "Size"))
     end)
 end
+-- Each spell has one slot. Only bar fill uses growth, so keep the saved vertical suffix when changing direction.
+local function BarGrowth()
+    local record = P.PlacedConfig(P.CurrentScope(), false)
+    return tostring(record and record.growth or "RIGHTDOWN"):upper()
+end
+local function BarGrowthGet()
+    local growth = BarGrowth()
+    return (growth == "LEFTUP" or growth == "LEFTDOWN") and "LEFTDOWN" or "RIGHTDOWN"
+end
+local function BarGrowthConvert(value)
+    if value == "LEFTUP" or value == "RIGHTUP" then return value end
+    local growth = BarGrowth()
+    if growth == "LEFTUP" or growth == "RIGHTUP" then return value == "LEFTDOWN" and "LEFTUP" or "RIGHTUP" end
+    return value or "RIGHTDOWN"
+end
 local function SpellRows()
     local anchors, VT, records = P.STATUS_ICON_ANCHORS, P.VT, Schema.GroupRecordOptions
     local commands = Schema.GroupCommands(P.SpellCommands(), P.ControlMeta, P.StepMeta)
@@ -611,23 +626,9 @@ local function SpellRows()
             local record = P.PlacedConfig(P.CurrentScope(), false)
             return record and (tonumber(record.barWidth) or tonumber(record.width)) or 54
         end })
-    -- Each spell has one slot. Only bar fill uses growth, so keep the saved vertical suffix when changing direction.
-    local function BarGrowth()
-        local record = P.PlacedConfig(P.CurrentScope(), false)
-        return tostring(record and record.growth or "RIGHTDOWN"):upper()
-    end
     Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN",
         { "Growth", VT("RIGHTDOWN", "Left to Right", "LEFTDOWN", "Right to Left") }, enabled = barOn, reason = barReason,
-        get = function()
-            local growth = BarGrowth()
-            return (growth == "LEFTUP" or growth == "LEFTDOWN") and "LEFTDOWN" or "RIGHTDOWN"
-        end,
-        convert = function(value)
-            if value == "LEFTUP" or value == "RIGHTUP" then return value end
-            local growth = BarGrowth()
-            if growth == "LEFTUP" or growth == "RIGHTUP" then return value == "LEFTDOWN" and "LEFTUP" or "RIGHTUP" end
-            return value or "RIGHTDOWN"
-        end })
+        get = BarGrowthGet, convert = BarGrowthConvert })
     Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn"),
         reason = iconReason })
     Add(placed, "spell.placed.", { "toggle", "barSmoothFill", false, { "Smooth fill" }, enabled = barOn, reason = barReason,
