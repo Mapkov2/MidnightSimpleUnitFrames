@@ -355,19 +355,8 @@ end
 local AreAnyCastbarsEnabled = Bridge.AreAnyCastbarsEnabled
 if type(AreAnyCastbarsEnabled) ~= "function" then
     AreAnyCastbarsEnabled = function()
-        if ShouldUseMSUF("player") or ShouldUseMSUF("target") or ShouldUseMSUF("focus") then
-            return true
-        end
-
-        if ShouldUseMSUF("boss") and not (Config.Read() and Config.Read().boss and Config.Read().boss.enabled == false) then
-            return true
-        end
-
-        if ShouldUseMSUF("arena") and not (Config.Read() and Config.Read().arena and Config.Read().arena.enabled == false) then
-            return true
-        end
-
-        return false
+        return ShouldUseMSUF("player") or ShouldUseMSUF("target") or ShouldUseMSUF("focus")
+            or ShouldUseMSUF("boss") or ShouldUseMSUF("arena")
     end
 end
 Bridge.AreAnyCastbarsEnabled = AreAnyCastbarsEnabled

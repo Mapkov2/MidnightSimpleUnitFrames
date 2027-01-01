@@ -3,7 +3,6 @@
 local _, MSUF = ...
 local Castbars = MSUF.Require("MSUF", "Castbars/MSUF_CastbarPoolPreviews.lua").Castbars
 local Config, Anchors = Castbars.Config, Castbars.Anchors
-local Backend = Castbars.Backend
 local Core = Castbars.Core
 local Driver = Castbars.Driver
 local Frames = Castbars.Frames
@@ -48,10 +47,10 @@ local function CoreFrame(unit)
     return frames and frames[unit] or nil
 end
 
-local function KindDisabled(kind)
-    local db = Config.Read()
-    local unitDB = db and db[kind]
-    return unitDB and unitDB.enabled == false or false
+-- The castbars run without their unit frames, as Target and Focus do. Their previews then have no visible frame to follow.
+local function UnitFramesOff(kind)
+    local unitDB = Config.Read()[kind]
+    return unitDB ~= nil and unitDB.enabled == false
 end
 
 --- A preview's fill stays hidden (only the bar background shows) until test
@@ -92,7 +91,7 @@ function Preview:ForEach(fn)
 end
 
 --- The persistent Edit Mode condition: the castbar preview option is on and the
---- kind's castbars are in use.
+--- kind's castbars run: the same rule as the live bars (pool.Enabled).
 function Preview:ShownInEditMode(general)
     general = general or GeneralDB()
     -- Edit-mode preview flags live in SavedVariables for legacy integrations.
@@ -101,13 +100,7 @@ function Preview:ShownInEditMode(general)
     if MSUF.Lifecycle.SystemOff("unitframes") or MSUF_UnitEditModeActive ~= true or not general.castbarPlayerPreviewEnabled then
         return false
     end
-    if KindDisabled(self.kind) then
-        return false
-    end
-    local shouldUseMSUF = Backend.ShouldUseMSUFCastbar
-    return type(shouldUseMSUF) == "function"
-        and shouldUseMSUF(self.kind, general) == true
-        or general[self.enableKey] ~= false
+    return Config.Read(self.kind).backend == "MSUF"
 end
 
 function Preview:Enabled()
@@ -117,7 +110,7 @@ function Preview:Enabled()
     -- layout re-applies that funnel through Update, even while the persistent
     -- preview option is off.
     if MSUF.PublicGlobals.MSUF2_CastbarPagePreviewUnit == self.kind then
-        return not KindDisabled(self.kind)
+        return true
     end
     return self:ShownInEditMode(general)
 end
@@ -276,8 +269,8 @@ function Preview:Position(frame, index)
     frame:SetPoint("TOPLEFT", source, "BOTTOMLEFT", offsetX + autoX, offsetY - bottomInset - gap)
 end
 
---- Shows one preview under every visible unit frame of the kind and hides the
---- rest. Out of combat only; inside a batch the refresh waits for EndBatch.
+--- Shows one preview under every visible unit frame of the kind, or all of them
+--- while the kind's frames are turned off, and hides the rest. Out of combat only; inside a batch the refresh waits for EndBatch.
 function Preview:Update()
     Config.Read()
     if self.batchDepth > 0 then
@@ -292,10 +285,11 @@ function Preview:Update()
         return
     end
 
+    local framesOff = UnitFramesOff(self.kind)
     for index = 1, self.maxFrames do
         local unitFrame = self:UnitFrame(index)
         local frame = self:Create(index)
-        if frame and unitFrame and (not unitFrame.IsShown or unitFrame:IsShown()) then
+        if frame and (framesOff or unitFrame and (not unitFrame.IsShown or unitFrame:IsShown())) then
             local castbars = Pools.live[self.kind]
             local realCastbar = (castbars and castbars[index]) or Frames.Get(self.kind, index)
             Utils.HardSyncCastbarPreview(frame, realCastbar)
@@ -328,7 +322,6 @@ function Pools.DefinePreview(pool, desc)
         poolGlobal = poolDesc.poolGlobal,
         kindFlag = poolDesc.kindFlag,
         fallbackY = poolDesc.fallbackY,
-        enableKey = poolDesc.enableKey,
         db = poolDesc.db,
         GetLayoutDelta = poolDesc.GetLayoutDelta,
         frameKind = pool.kind .. "Preview",
