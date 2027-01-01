@@ -1597,14 +1597,20 @@ local function ChangedElements(changes)
     end
     return keys or false
 end
+local PROFILE_STEP = "profile-workbench"
 local function RunHistoryRestore(snapshot, reason, source, restore, changes)
     if type(snapshot) ~= "table" then return false end
     if IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
+    -- An applied import or saved version stays in this profile (ProfileWorkbench.ApplySnapshot), so going back and forth over
+    -- it does too: edits that wait reach the sync members first, and the step itself is no edit for them.
+    local sync = source == PROFILE_STEP and MSUF.ProfileSync
+    if sync then sync.Flush() end
     historyRestoring = true
     local elements = ChangedElements(changes)
     stepChanges = changes
     local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore, elements)
     historyRestoring, stepChanges = false, nil
+    if sync then sync.Rebase() end
     NoteWrite()
     if why == "history_snapshot_failed" then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
     return ok, why
@@ -2179,8 +2185,11 @@ function M.ResetHistorySession()
         end
     end
     local count, ok, why = historySessionChanges
+    local replacedProfile, steps = false, EnsureHistoryStacks()
+    for i = 1, #steps do replacedProfile = replacedProfile or steps[i].source == PROFILE_STEP end
     ok, why, skipped = RestoreBulk(cursor, "MSUF2_HISTORY_RESET_SESSION", nil, RestoreHistorySnapshot, changes, skipped)
     if not ok then RevertChanges(cursor, changes, replaced, "before") end
+    if replacedProfile then MSUF.ProfileSync.Rebase() end
     if ok then M.ClearHistory() end
     if why == "profile_mismatch" then RebaseHistoryToActiveProfile() end
     if ok and skipped then
