@@ -1,5 +1,29 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta12 - 2027-01-01
+
+Changes since 8.0.0 Beta 11.
+
+### Highlights
+
+- First-time setup now guides you through recommended layouts and preset selection.
+<!-- msuf-menu-link: none -->
+- Preview fonts across your UI, adjust individual frames and reset only the settings you choose.
+<!-- msuf-menu-link: none -->
+- Set the drawing order for unit frames, cast bars and resources from the same layer controls.
+<!-- msuf-menu-link: none -->
+
+### Frames and auras
+
+- Health and power bar widths stay independent when you edit or sync a layout. Absorb shields stay aligned when incoming heals are hidden.
+- Group frames can show missing power. Aura duration bars stay inside their icons, and hidden spell icons stay hidden when you change presets.
+- Imported aura filters can be edited even when spell IDs were saved as text. Keeping your fonts also preserves aura and spell icon text sizes.
+
+### Editing and compatibility
+
+- Group previews follow the selected layout and show changes to borders, status icons and text. Dragging a slider groups repeated writes and keeps undo consistent.
+- The crafting cast bar shows queue progress and remaining time. The Forever keyboard preview preserves accented characters.
+
 ## 8.0.0-beta11 - 2026-12-30
 
 Changes since 8.0.0 Beta 10.

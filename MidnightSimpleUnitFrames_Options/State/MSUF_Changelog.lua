@@ -8,46 +8,46 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "C518760AD0DBAF23AAD953649A78332FC4408276369611A37D0D2614EC82874F",
-    currentVersion = "8.0.0-beta11",
+    sourceSha256 = "8253BE86E8A4F9DB57366C43962AA9F1FE0CD76B6209ACEB5BDE996145F3D807",
+    currentVersion = "8.0.0-beta12",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta11",
+    rangeLabel = "7.0.51 -> 8.0.0-beta12",
     entries = {
         {
-            version = "8.0.0-beta11",
-            date = "2026-12-30",
+            version = "8.0.0-beta12",
+            date = "2027-01-01",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Clicking a frame while a player is in a vehicle now targets the unit shown on that frame.",
+                            text = "First-time setup now guides you through recommended layouts and preset selection.",
                             linkless = true,
                         },
                         {
-                            text = "Profile imports now show whether they include Suite settings and accept more profiles exported with text strings.",
+                            text = "Preview fonts across your UI, adjust individual frames and reset only the settings you choose.",
                             linkless = true,
                         },
                         {
-                            text = "Menu search ranks settings by what you want to change and finds more results in your language.",
+                            text = "Set the drawing order for unit frames, cast bars and resources from the same layer controls.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Unit frames and auras",
+                    title = "Frames and auras",
                     bullets = {
-                        "New profiles use the Raid layout for Mythic raids. Switching raid types or leaving a raid restores the appropriate frames.",
-                        "Raid resource markers keep their placement when profiles sync. Upcoming spell costs appear on the correct power bar.",
-                        "Hidden portraits, auras, cast bars and class resources do less work. Focus interrupt tracking stays current.",
+                        "Health and power bar widths stay independent when you edit or sync a layout. Absorb shields stay aligned when incoming heals are hidden.",
+                        "Group frames can show missing power. Aura duration bars stay inside their icons, and hidden spell icons stay hidden when you change presets.",
+                        "Imported aura filters can be edited even when spell IDs were saved as text. Keeping your fonts also preserves aura and spell icon text sizes.",
                     },
                 },
                 {
-                    title = "Media and editing",
+                    title = "Editing and compatibility",
                     bullets = {
-                        "Import local fonts and textures by path. Missing texture messages now identify the file.",
-                        "Group indicator previews follow specialization changes. Single-setting copies respect hidden controls.",
+                        "Group previews follow the selected layout and show changes to borders, status icons and text. Dragging a slider groups repeated writes and keeps undo consistent.",
+                        "The crafting cast bar shows queue progress and remaining time. The Forever keyboard preview preserves accented characters.",
                     },
                 },
             },

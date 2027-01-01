@@ -8,27 +8,27 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "C518760AD0DBAF23AAD953649A78332FC4408276369611A37D0D2614EC82874F",
-    currentVersion = "8.0.0-beta11",
+    sourceSha256 = "8253BE86E8A4F9DB57366C43962AA9F1FE0CD76B6209ACEB5BDE996145F3D807",
+    currentVersion = "8.0.0-beta12",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta11",
+    rangeLabel = "7.0.51 -> 8.0.0-beta12",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta11	2026-12-30	
+E	8.0.0-beta12	2027-01-01	
 S	Highlights
-L	Clicking a frame while a player is in a vehicle now targets the unit shown on that frame.
-L	Profile imports now show whether they include Suite settings and accept more profiles exported with text strings.
-L	Menu search ranks settings by what you want to change and finds more results in your language.
-S	Unit frames and auras
-B	New profiles use the Raid layout for Mythic raids. Switching raid types or leaving a raid restores the appropriate frames.
-B	Raid resource markers keep their placement when profiles sync. Upcoming spell costs appear on the correct power bar.
-B	Hidden portraits, auras, cast bars and class resources do less work. Focus interrupt tracking stays current.
-S	Media and editing
-B	Import local fonts and textures by path. Missing texture messages now identify the file.
-B	Group indicator previews follow specialization changes. Single-setting copies respect hidden controls.
+L	First-time setup now guides you through recommended layouts and preset selection.
+L	Preview fonts across your UI, adjust individual frames and reset only the settings you choose.
+L	Set the drawing order for unit frames, cast bars and resources from the same layer controls.
+S	Frames and auras
+B	Health and power bar widths stay independent when you edit or sync a layout. Absorb shields stay aligned when incoming heals are hidden.
+B	Group frames can show missing power. Aura duration bars stay inside their icons, and hidden spell icons stay hidden when you change presets.
+B	Imported aura filters can be edited even when spell IDs were saved as text. Keeping your fonts also preserves aura and spell icon text sizes.
+S	Editing and compatibility
+B	Group previews follow the selected layout and show changes to borders, status icons and text. Dragging a slider groups repeated writes and keeps undo consistent.
+B	The crafting cast bar shows queue progress and remaining time. The Forever keyboard preview preserves accented characters.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
