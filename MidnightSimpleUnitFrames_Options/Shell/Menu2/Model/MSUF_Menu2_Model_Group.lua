@@ -371,7 +371,6 @@ local GF_COPY_CATEGORIES = {
     { key = "general", label = "Size and layout", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
             groupFilter sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole
             sortClassPriority classOrder unitsPerColumn maxColumns maxFrames autoTanks preserveRaidGroups
-            smoothFill chunkedFill emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle
             frameBarShape slantedBarDirection hideInClientScene hideInHousing
             hideOfflineEnabled hideOfflineInCombat hideOfflineDelay frameScaleEnabled frameScaleMode frameScaleManual
             scaleAt10 scaleAt20 scaleAt25 scaleOver25 layoutTiersEnabled excludeHiddenGroups collapseEmptyGroups
@@ -384,7 +383,7 @@ local GF_COPY_CATEGORIES = {
             friendlyBossWidth friendlyBossHeight friendlyBossX friendlyBossY friendlyBossTextSize friendlyBossColumns
             healerManaEnabled healerManaWidth healerManaHeight healerManaX healerManaY healerManaTextSize
             targetsIncludePlayer friendlyBossHealerOnly healerManaShowValue healerManaTextR healerManaTextG
-            healerManaTextB nameBarEnabled nameBarHeight nameBarR nameBarG nameBarB nameBarAlpha
+            healerManaTextB nameBarEnabled nameBarHeight
             autoScaleIndicatorsOnResize autoScaleAurasOnResize autoScaleTrackedOnResize smallRaidAsParty
             buffCoverageEnabled buffCoverageWild buffCoverageThorns buffCoverageIntellect buffCoverageBlessings
             buffCoverageBlessingPriorities buffCoverageBlessingTank1 buffCoverageBlessingTank2
@@ -398,6 +397,7 @@ local GF_COPY_CATEGORIES = {
     { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             reverseFill verticalFillBars healthTenths powerFillDirection powerTenths
+            smoothFill chunkedFill emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle
             alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
@@ -407,6 +407,7 @@ local GF_COPY_CATEGORIES = {
             dispelOverlayOnHealth dispelOverlayAlpha dispelOverlayTrigger dispelOverlayLayer dispelOverlayStrata]], prefix = WL [[dispelSymbol]] },
     { key = "text", label = "Text and name", keys = WL [[showName hideNameOnDeadOffline deadSkull nameFontSize nameAnchor
             nameOffsetX nameOffsetY nameTextLayer nameColorMode nameColorR nameColorG nameColorB npcNameRed nameNpcClassColor
+            nameBarR nameBarG nameBarB nameBarAlpha
             textLeftCustom textCenterCustom textRightCustom powerTextLeftCustom powerTextCenterCustom powerTextRightCustom
             nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat showHPText hpFontSize textLeft textCenter textRight
             hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol hpTextRightHidePercentSymbol

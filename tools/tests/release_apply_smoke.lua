@@ -1789,6 +1789,85 @@ Case("portrait-shield-light", function()
     Settle()
     assert(not art:IsShown(), "flat shield retained relief")
 end)
+Case("group-copy-look", function()
+    -- Raid has only legacy fill switches. Copying it must also clear Party's explicit styles.
+    local plan = M.CopyPlan
+    local fields = {
+        bars = { "reverseFill", "healthLossStyle", "healthGainStyle", "healthEdgeStyle", "smoothFill", "chunkedFill", "emberFill", "healFlash" },
+        texts = { "nameNoEllipsis", "nameBarR", "nameBarG", "nameBarB", "nameBarAlpha" },
+        layout = { "width", "nameBarHeight", "nameBarEnabled" },
+    }
+    local party = { width = 181, nameBarHeight = 17, nameBarEnabled = true, nameNoEllipsis = true,
+        nameBarR = 1, nameBarG = .3, nameBarB = 0, nameBarAlpha = .7, reverseFill = true,
+        healthLossStyle = "instant", healthGainStyle = "none", healthEdgeStyle = "flare",
+        smoothFill = false, chunkedFill = false, emberFill = false, healFlash = false }
+    local raid = { width = 105, nameBarHeight = 13, nameBarEnabled = true, nameNoEllipsis = false,
+        nameBarR = 0, nameBarG = .1, nameBarB = 1, nameBarAlpha = 0, reverseFill = false,
+        smoothFill = true, chunkedFill = true, emberFill = true, healFlash = true }
+    local initial = { party = party, raid = raid }
+    for kind, values in pairs(initial) do
+        local conf = GF.GetConf(kind)
+        for _, keys in pairs(fields) do
+            for _, key in ipairs(keys) do conf[key] = values[key] end
+        end
+    end
+    -- The raid preview retired the party header captured at startup.
+    h:SetRoster({ "player", "party1", "party2" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    GF.RefreshAll()
+    Settle()
+    local function TargetSpec(dst)
+        if dst == "raid" then return assert(GF.CompileSpec(dst)) end
+        local frame = assert(GF.FrameForUnit("party1"), "missing live party member")
+        return assert(frame.MSUFSpec, "live party member has no compiled spec")
+    end
+    local function Copy(src, dst, action)
+        local label = src .. " to " .. dst .. " " .. action
+        local function Check(conf, selected, spec)
+            for category, keys in pairs(fields) do
+                local take = selected == category or selected == "sync" and category ~= "layout"
+                local expected = initial[take and src or dst]
+                for _, key in ipairs(keys) do
+                    assert(conf[key] == expected[key], label .. " copied the wrong " .. key)
+                end
+                if spec and category == "bars" then
+                    local hp = spec.health
+                    assert(hp.lossStyle == (expected.healthLossStyle or "ember") and hp.gainStyle == (expected.healthGainStyle or "glow")
+                        and hp.edgeStyle == (expected.healthEdgeStyle or "none"), label .. " stale health effects")
+                elseif spec and category == "texts" then
+                    local strip = spec.group
+                    assert(strip.nameBarR == expected.nameBarR and strip.nameBarG == expected.nameBarG
+                        and strip.nameBarB == expected.nameBarB and strip.nameBarAlpha == expected.nameBarAlpha, label .. " stale strip")
+                end
+            end
+        end
+        M.ClearHistory()
+        if action == "sync" then
+            local ui = Rows.Open(mw, src, "Whole group")
+            local actions = ui.mod.adapter.Actions(ui.partByKey["Whole group"], src, ui)
+            assert(actions[1].label == "Sync look to all groups")
+            actions[1].click()
+        else
+            local manual = {}
+            for _, chip in ipairs(plan.CHIPS) do manual[chip.id] = chip.id == action end
+            plan.Begin()
+            local count, trial = plan.Trial(src, dst, manual)
+            assert(count > 0 and plan.Try(src, dst, manual, nil, true) == count, label .. " preview count")
+            Check(trial["gf_" .. dst], action)
+            Check(GF.GetConf(dst))
+            assert(plan.Run({ { src, dst } }, manual, label) == 1)
+        end
+        Settle()
+        Check(GF.GetConf(dst), action, TargetSpec(dst))
+        assert(M.Undo(), label .. " undo refused")
+        Settle()
+        Check(GF.GetConf(dst), nil, TargetSpec(dst))
+    end
+    for _, action in ipairs({ "bars", "texts", "layout", "sync" }) do
+        Copy("party", "raid", action)
+        Copy("raid", "party", action)
+    end
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
