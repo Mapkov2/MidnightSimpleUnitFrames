@@ -78,8 +78,7 @@ local function Chrome(box, frame, role)
     ApplyBackdrop(box, frame, { 0.020, 0.039, 0.071, 0.56 }, { 0.086, 0.149, 0.227, 0.32 })
 end
 
---- A handle counts as reachable when the renderer actually placed it; hidden or
---- locked elements must never become a selectable row or a Tab stop.
+--- Each surface decides which placed handles remain selectable.
 local function IsPlaced(box, handle)
     if not handle then return false end
     local fn = DepFn(box, "IsPlaced")
@@ -97,7 +96,7 @@ end
 --- handle) is optional: false keeps X/Y off for an element without offsets,
 --- while its name, reset and size row still follow the selection.
 local function Movable(box, handle)
-    if not handle then return false end
+    if not handle or handle._locked then return false end
     local fn = DepFn(box, "IsMovable")
     return not fn or fn(box, handle) ~= false
 end
@@ -249,7 +248,11 @@ local function RefreshQuick(box, quick, handle)
         quick.minus:SetEnabled(enabled)
         quick.plus:SetEnabled(enabled)
         quick.size:SetEnabled(enabled)
-        quick.anchor:SetEnabled(enabled)
+    end
+    local anchorEnabled = enabled and not handle._locked
+    if anchorEnabled ~= quick.anchorEnabled then
+        quick.anchorEnabled = anchorEnabled
+        quick.anchor:SetEnabled(anchorEnabled)
     end
 end
 
@@ -533,8 +536,9 @@ function SB.Refresh(box)
         bar.editX:SetText(movable and tostring(Round(box, x)) or "")
         bar.editY:SetText(movable and tostring(Round(box, y)) or "")
     end
-    bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked(), frame ~= nil, bar.axisW ~= nil and frame ~= nil and frame.Reset ~= nil)
-    if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
+    local editable = handle ~= nil and not handle._locked
+    bar:MSUF2SetEnabled(editable and not ConfigLocked(), frame ~= nil, bar.axisW ~= nil and frame ~= nil and frame.Reset ~= nil)
+    if editable and not movable then bar:MSUF2SetAxesEnabled(false) end
     if bar.axisW then
         ShowFrameAxis(bar.axisW, frame, width, frameEnabled, editing)
         ShowFrameAxis(bar.axisH, frame, height, frameEnabled, editing)
@@ -947,7 +951,7 @@ end
 
 local function OpenQuickAnchor(box, button)
     local handle = SelectedHandle(box)
-    if not handle or ConfigLocked() then return end
+    if not handle or handle._locked or ConfigLocked() then return end
     local row, _, anchor, values = Call(box, "ReadQuick", box, handle)
     if not (row and values) then return end
     local scope, spec, spell = Call(box, "QuickIdentity", box, handle)

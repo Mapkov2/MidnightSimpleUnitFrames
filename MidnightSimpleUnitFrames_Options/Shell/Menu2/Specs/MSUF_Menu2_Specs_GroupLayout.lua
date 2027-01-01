@@ -39,6 +39,9 @@ local RangeOn, OfflineFadeOn = Flag("rangeFadeEnabled", false), Flag("offlineFad
 local function OfflineShown(scope) return not OfflineOn(scope) end
 local function OfflineAlphaOn(scope) return OfflineOn(scope) or OfflineFadeOn(scope) end
 local NameOn = Flag("showName", true)
+local function FreeName(scope)
+    return NameOn(scope) and GP().Conf(scope:sub(4)).nameBarEnabled ~= true
+end
 
 -- The power bar is on unless it is switched off or its height is 0; its rows wait for it, and the detached ones for the detached bar.
 local function DefaultPowerHeight(group) return (group == "raid" or group == "mythicraid") and 4 or 6 end
@@ -121,7 +124,7 @@ local PLAIN = {
     { "switch", "showName", true, "Show Name", domain = "font" },
     { "toggle", "hideNameOnDeadOffline", false, "Hide name on dead/offline", enabled = NameOn },
     { "toggle", "deadSkull", false, "Show skull instead of Dead", domain = "visual", enabled = Flag("statusText", false), needs = "Dead Text" },
-    { "dropdown", "nameAnchor", "LEFT", "Anchor", domain = "font", enabled = NameOn, values = function() return GP().ANCHORS end },
+    { "dropdown", "nameAnchor", "LEFT", "Anchor", domain = "font", enabled = FreeName, values = function() return GP().ANCHORS end },
     { "slider", "nameFontSize", 12, "Size", 6, 48, 1, domain = "font", enabled = NameOn },
     { "slider", "nameTextLayer", 5, "Layer (1-30)", 1, 30, 1, domain = "font", enabled = NameOn },
     { "toggle", "embedPowerBarIntoHealth", true, "Embed into health", domain = "geometry", enabled = PowerAttached,

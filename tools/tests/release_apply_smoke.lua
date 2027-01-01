@@ -5,7 +5,7 @@ local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))(
 local boundaryErrors = {}
 local cursorX, cursorY = 300, 400
 local altDown = false
-local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoot = function(harness)
+local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit" or arg[3] == "name-strip", beforeBoot = function(harness)
     MenuWorld.ApplyCoreTocMetadata(harness.world)
     MenuWorld.InstallNativeUnitInputs(harness.world)
     if arg[3] == "edit" then
@@ -26,6 +26,7 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
         child:Hide()
         parent:Hide()
     end
+    if arg[3] == "name-strip" then harness.env.GetCurrentKeyBoardFocus = function() return nil end end
     harness.env.MAX_BOSS_FRAMES = 5
     -- A class with a class resource.
     harness.env.UnitClass = function() return "Rogue", "ROGUE", 4 end
@@ -73,7 +74,12 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
 end })
 local ns, env, GF = h.core, h.env, h.GF
 GF.GetConf("party").enabled, GF.GetConf("party").showPlayer = true, true
-h:SetRoster({ "player", "party1", "party2" })
+if arg[3] == "name-strip" and arg[4] == "raid" then
+    GF.GetConf("raid").enabled, GF.GetConf("raid").showPlayer = true, true
+    h:SetRaid(10, { 2, 3, 4, 5 })
+else
+    h:SetRoster({ "player", "party1", "party2" })
+end
 h:Event("GROUP_ROSTER_UPDATE")
 GF.RefreshHeaderLayout()
 h:RunTimers()
@@ -82,7 +88,8 @@ local mw = MenuWorld.Open(root, flavor, { world = h.world, keepFlush = true, cli
 local M = mw.M
 assert(ns.UF.Factory.SpawnAll(), "unit factory refused to spawn")
 local player = assert(ns.UF.GetFrame("player"), "factory created no player")
-local group = assert(h:Children(assert(GF.headers.party))[1], "header created no group child")
+local groupKind = arg[3] == "name-strip" and arg[4] or "party"
+local group = assert(h:Children(assert(GF.headers[groupKind]))[1], "header created no group child")
 assert(player.MSUFSpec and group.MSUFSpec, "live frames have no compiled spec")
 local failures, passed = {}, 0
 -- A case that raises stops the run there. One that only reported errors at a boundary fails, and the cases after it still run.
@@ -337,6 +344,85 @@ if arg[3] == "edit" then
     assert(#h.violations == 0, "protected edit write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     print("Edit Mode: " .. flavor .. " live unit/group unlock, move, nudge, undo and lock passed")
+    return
+end
+if arg[3] == "name-strip" then
+    local scope = arg[4] or "party"
+    Case("name-strip:" .. scope, function()
+        local function Row(key)
+            return Rows.Show(mw, scope, "gf_" .. scope .. "." .. key)
+        end
+        local function Set(key, value)
+            local widget = Row(key)
+            assert(widget:IsEnabled() and not widget._msuf2Disabled, key .. " should be editable")
+            widget._msuf2CommandAction.set(value)
+            Settle()
+            assert(GF.GetConf(scope)[key] == value)
+        end
+        local function SelectName(ui)
+            local box = ui.groupBox
+            local name = box._textHandles.name
+            assert(name:IsVisible())
+            MenuWorld.FireScript(name, "OnClick", "LeftButton", false)
+            Settle()
+            assert(box._selectedHandle == name)
+            return box, name, box._msuf2SelectionBar
+        end
+        Rows.Open(mw, scope, "Name")
+        Set("nameAnchor", "RIGHT")
+        local conf = GF.GetConf(scope)
+        local x, y = conf.nameOffsetX, conf.nameOffsetY
+        Set("nameBarEnabled", true)
+        local anchor, _, ui = Row("nameAnchor")
+        assert(anchor._msuf2Disabled or not anchor:IsEnabled(), "strip still offers the free name anchor")
+        local box, name, bar = SelectName(ui)
+        assert(name._locked and not bar.axisX.plusButton:IsEnabled() and not bar.editY:IsEnabled())
+        assert(not bar.resetButton or not bar.resetButton:IsShown() or not bar.resetButton:IsEnabled())
+        local live = assert(h:Children(assert(GF.headers[scope]))[1])
+        local function Centered()
+            local text = live.MSUFSpec.text
+            local sample = box._msufGFRenderState.mock._nameFS
+            local actual = live.nameText or live.Name or live.name
+            assert(text.nameAnchor == "TOP" and text.nameX == 0)
+            assert(actual:GetJustifyH() == "CENTER" and sample:GetJustifyH() == "CENTER")
+            for i = 1, 2 do
+                local a, _, b, dx, dy = actual:GetPoint(i)
+                local p, _, q, sx, sy = sample:GetPoint(i)
+                assert(a and a == p and b == q and dx == sx and dy == sy, "strip preview drifted")
+            end
+        end
+        Centered()
+        MenuWorld.FireScript(box, "OnKeyDown", "RIGHT")
+        MenuWorld.FireScript(bar.axisX.plusButton, "OnClick", "LeftButton")
+        assert(not box:NudgeHandleExact(name._key, 1, 3))
+        MenuWorld.FireScript(name, "OnDragStart", "LeftButton")
+        assert(not name._dragging and not box._dragFrame._handle, "strip name started a drag")
+        MenuWorld.FireScript(name, "OnDragStop", "LeftButton")
+        Settle()
+        Centered()
+        if scope == "raid" then
+            assert(bar.quick:IsVisible() and not bar.quick.anchor:IsEnabled() and bar.quick.plus:IsEnabled())
+            local size = conf.nameFontSize
+            MenuWorld.FireScript(bar.quick.plus, "OnClick", "LeftButton")
+            Settle()
+            assert(conf.nameFontSize == size + 1)
+        else
+            Set("nameFontSize", 13)
+        end
+        Centered()
+        assert(conf.nameAnchor == "RIGHT" and conf.nameOffsetX == x and conf.nameOffsetY == y)
+        Set("nameBarEnabled", false)
+        anchor, _, ui = Row("nameAnchor")
+        assert(anchor:IsEnabled() and not anchor._msuf2Disabled)
+        box, name, bar = SelectName(ui)
+        assert(not name._locked and bar.axisX.plusButton:IsEnabled() and bar.editY:IsEnabled())
+        if scope == "raid" then assert(bar.quick.anchor:IsEnabled()) end
+        MenuWorld.FireScript(box, "OnKeyDown", "RIGHT")
+        Settle()
+        assert(conf.nameOffsetX == x + 1 and conf.nameOffsetY == y)
+        assert(live.MSUFSpec.text.nameAnchor == "RIGHT" and live.MSUFSpec.text.nameX == x + 1)
+    end)
+    assert(#failures == 0, table.concat(failures, "\n"))
     return
 end
 Case("health", function()

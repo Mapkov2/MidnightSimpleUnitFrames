@@ -65,8 +65,8 @@ local function PlaceTextHandles(scene)
         H.ApplyTextFocus(box, mock)
         return
     end
-    -- Name is a natural-width FontString. Its actual region is the sole source
-    -- for glyph, grab-handle and focus geometry.
+    -- The strip owns the name position and preserves the free offsets.
+    handles.name._locked = scene.conf.nameBarEnabled == true
     if not H.PlaceHandleAroundRegions(handles.name, mock, TextRegionList(box, "name", mock._nameFS), 3, "name") then handles.name:Hide() end
     local hpLeft, hpRight = mock._hpLeftFS, mock._hpRightFS
     if scene.conf.hpTextReverse == true then hpLeft, hpRight = hpRight, hpLeft end

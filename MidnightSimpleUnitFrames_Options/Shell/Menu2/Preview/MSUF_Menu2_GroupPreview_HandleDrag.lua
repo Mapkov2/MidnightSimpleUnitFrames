@@ -140,10 +140,12 @@ function Stage.BindTextDrag(st)
         local conf = H.Conf(H.CurrentScope())
         if not conf then return false end
         local kind = handle._cfgTextKind or H.CurrentTextKind()
+        if kind == "name" and conf.nameBarEnabled == true then return false end
         local xKey, yKey = H.TextOffsetKeys(kind, handle._cfgTextSlot)
         conf[xKey] = Round(x or 0)
         conf[yKey] = Round(y or 0)
         if previewOnly then
+            ApplyTextRegionDrag(handle, x, y)
             UpdateHint(box, handle)
             RefreshHandleSelection(box)
         else
@@ -151,7 +153,7 @@ function Stage.BindTextDrag(st)
         end
         return true
     end
-    st.ApplyTextRegionDrag, st.CaptureTextDragRegions = ApplyTextRegionDrag, CaptureTextDragRegions
+    st.CaptureTextDragRegions = CaptureTextDragRegions
     st.ReleaseTextDragRegions, st.WriteTextHandleOffsets = ReleaseTextDragRegions, WriteTextHandleOffsets
 end
 
@@ -314,7 +316,6 @@ local function StepHandle(st, handle, cursorDX, cursorDY)
     handle._lastDragX = nextX
     handle._lastDragY = nextY
     if handle._cfgText then
-        st.ApplyTextRegionDrag(handle, nextX, nextY)
         st.WriteTextHandleOffsets(handle, nextX, nextY, true)
         return
     end

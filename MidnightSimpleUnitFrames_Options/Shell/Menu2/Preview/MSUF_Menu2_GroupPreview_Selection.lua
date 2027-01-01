@@ -228,7 +228,7 @@ local function ResumeSelection(box)
     -- is being torn down.
     if box.IsVisible and not box:IsVisible() then return nil end
     local handle = box._handles and box._handles[box._msufGFSuspendedSelectionKey]
-    if not handle or handle._locked then return nil end
+    if not handle or (handle._locked and handle._cfgTextKind ~= "name") then return nil end
     if handle.IsVisible and not handle:IsVisible() then return nil end
     box._msufGFSuspendedSelectionKey = nil
     -- A plain re-select: the menu-state side effects of a real click (aura lane,
@@ -381,10 +381,9 @@ end
 function GroupSelection.HandleList(owner)
     return owner._handleList
 end
--- Locked handles are shown but not movable, so they are not a
--- selectable row or a Tab stop either.
+-- The strip fixes the name's position, but its font size remains editable.
 function GroupSelection.IsPlaced(handle)
-    if handle._locked then return false end
+    if handle._locked and handle._cfgTextKind ~= "name" then return false end
     return not (handle.IsShown and not handle:IsShown())
 end
 -- Keep positions relative to the chosen anchor. Resizing an icon or
@@ -494,7 +493,9 @@ end
 
 local function WriteQuick(handles, handle, row, key, value)
     if not handle._cfgSpellItem then
-        return M.GroupPage.Set(CurrentScope(), key, value, row.domain or "visual")
+        local scope = CurrentScope()
+        if row == QUICK_NAME and key == row.anchor and Conf(scope).nameBarEnabled == true then return false end
+        return M.GroupPage.Set(scope, key, value, row.domain or "visual")
     end
     local kind, spec, aura = QuickIdentity(nil, handle)
     local historyKey = "group-preview-spell:" .. kind .. ":" .. tostring(spec) .. ":" .. tostring(aura) .. ":" .. key
