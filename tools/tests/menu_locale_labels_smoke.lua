@@ -443,6 +443,18 @@ mw.env.GameTooltip = nativeTooltip
 mw.env.MSUF_DB.gf_party.enabled = true
 mw.core.GF.InvalidateConfCache()
 local groupUI = Rows.Open(mw, "party")
+-- Spell effect priority orders effects within one layer. A higher layer still takes precedence.
+if client == "Mainline" then
+    local level = mw.core.UF.Layers.AuraEffectLevel
+    assert(level(9, 1) > level(9, 10) and level(10, 10) > level(9, 1), "spell effect priority or layer order changed")
+    local setting = { page = "gf_auras", control = "menu2.gf_auras.group.spell.frame.priority" }
+    local resolve = assert(M.EditorSpecs.Row(setting, "gf_party"))
+    local help = resolve({ unit = "gf_party", ui = groupUI, setting = setting }).row.tip[2]
+    assert(help:find("1 has the highest priority and 10 the lowest", 1, true), "wrong spell priority help: " .. help)
+    local translated = M.Tr(help)
+    assert(translated:find("1 die höchste Priorität und 10 die niedrigste", 1, true), "wrong deDE spell priority help: " .. translated)
+end
+
 for key, colors in pairs({ ["Level Text"] = 5, ["Threat %"] = 3 }) do
     local part = groupUI.partByKey[key]
     assert(part or key == "Threat %" and client ~= "Vanilla", "no part " .. key)

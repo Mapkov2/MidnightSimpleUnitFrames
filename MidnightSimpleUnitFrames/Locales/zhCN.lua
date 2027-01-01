@@ -8725,7 +8725,7 @@ L["Used only when Shape is Orb. Follow Player Power inherits the Player power or
 L["Uses the player frame's health text settings and copies its text when it is current. Text X and Text Y still belong to this bar."] = "使用玩家框体的生命值文本设置，在文本为最新时复制它。“文本X”和“文本Y”仍仅适用于此条。"
 L["Visible behind the filled health. At full health the fill covers the background; Outline 0 does not disable this texture."] = "显示在生命值条的填充部分后方。满血时填充会盖住背景。将“轮廓”设为 0 不会禁用此材质。"
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "确定“文本槽位”中选定槽位的显示内容。选“无”会留空；多个值用“分隔符”隔开。"
-L["When several spells change the health bar at once, the higher number wins."] = "多个法术同时改变生命值条时，优先使用优先级数值最高的法术。"
+L["On the same effect layer and frame strata, 1 has the highest priority and 10 the lowest."] = "效果层级和框体层级相同时，1 的优先级最高，10 的优先级最低。"
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "启用“外部防御”且“最大”值大于 0 时，“增益”会隐藏暴雪标记为外部防御的所有光环。关闭“外部防御”后，这些光环仍会显示在“增益”中。"
 L["My dots"] = "我的 DoT"
 L["Tracked spells, pandemic, order"] = "追踪法术、延续窗口、顺序"

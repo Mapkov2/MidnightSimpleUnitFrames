@@ -8559,7 +8559,7 @@ L["Used only when Shape is Orb. Follow Player Power inherits the Player power or
 L["Uses the player frame's health text settings and copies its text when it is current. Text X and Text Y still belong to this bar."] = "플레이어 프레임의 생명력 텍스트 설정을 사용하고 최신 텍스트를 복사합니다. ‘텍스트 X’와 ‘텍스트 Y’는 이 바에만 적용됩니다."
 L["Visible behind the filled health. At full health the fill covers the background; Outline 0 does not disable this texture."] = "생명력 바에서 채워진 부분 뒤에 보입니다. 생명력이 가득 차면 채우기가 배경을 가립니다. ‘개요’를 0으로 설정해도 이 텍스처는 꺼지지 않습니다."
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "‘텍스트 슬롯’에서 고른 슬롯에 무엇을 표시할지 정합니다. ‘없음’을 선택하면 빈 슬롯으로 두고, 여러 값은 ‘구분 기호’로 구분합니다."
-L["When several spells change the health bar at once, the higher number wins."] = "여러 주문이 동시에 생명력 바를 바꾸면 우선순위 값이 가장 높은 주문이 적용됩니다."
+L["On the same effect layer and frame strata, 1 has the highest priority and 10 the lowest."] = "효과 레이어와 프레임 층위가 같으면 우선순위는 1이 가장 높고 10이 가장 낮습니다."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "‘외부 방어’가 표시되고 ‘최대’ 값이 0보다 크면, 블리자드가 외부 방어 효과로 분류한 오라는 모두 ‘버프’에서 제외됩니다. ‘외부 방어’를 끄면 해당 오라는 ‘버프’에 남습니다."
 L["My dots"] = "내 DoT"
 L["Tracked spells, pandemic, order"] = "추적 주문, 팬데믹, 순서"

@@ -620,7 +620,7 @@ local function SpellRows()
     Add(placed, "spell.placed.", { "slider", "barTimerY", 0, { "Timer Y", -100, 100, 1 }, enabled = When("timerOn"), reason = timerReason })
     -- Highlight Health Bar.
     Add(frame, "spell.frame.", { "slider", "priority", 5, { "Priority", 1, 10, 1 }, enabled = frameOn, reason = frameReason,
-        tip = Specs.Tip("Priority", "When several spells change the health bar at once, the higher number wins.", TIP_LINE) })
+        tip = Specs.Tip("Priority", "On the same effect layer and frame strata, 1 has the highest priority and 10 the lowest.", TIP_LINE) })
     Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint opacity (%)", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
         afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn, reason = frameReason })
     Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn, reason = frameReason })
