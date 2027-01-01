@@ -786,7 +786,6 @@ local function ApplyDetachPower(checked)
     end
     if not ApplySettingsForKeySafe(key, true) then ApplyAllSettingsSafe() end
     ApplyPowerLayoutForUnitKey(key, conf.powerBarDetached == true)
-    if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_DETACH") end
     SyncMovers()
     RefreshUFPreview("EM2_UNIT_POPUP_DETACH", key)
     SetHUDStatus(checked and "Detached power bar" or "Embedded power bar", "ok")
@@ -807,7 +806,6 @@ local function ResetPosition()
     pf._placedX = nil
     MSUF.Require("MSUF_ResetFramePlace", CALLER)(key, conf)
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
-    if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_RESETPOS") end
     SyncMovers()
     RefreshUFPreview("EM2_UNIT_POPUP_RESETPOS", key)
     NotifyPositionChanged(key, true)

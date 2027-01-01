@@ -1125,6 +1125,37 @@ do
     EM2.Util.ApplySettingsForKeySafe("player")
     targetBar.SetValue = set
     assert(writes == 0, "applying Player repainted the Target sample")
+    do
+        -- The popup can still refresh the live frame after applying its layout.
+        local methods = world.widgets.Methods
+        for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets",
+            "SetMaxLetters", "ClearFocus", "SetCursorPosition", "HighlightText", "SetAutoFocus" }) do
+            methods[name] = methods[name] or function() end
+        end
+        methods.HasFocus = methods.HasFocus or function() return false end
+        EM2.State.SetUnitKey("target")
+        EM2.Popups.Open("target", EM2.Movers.Get("target"))
+        local popup
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_UnitPopup" then popup = frame end
+        end
+        local target = core.UF.frames.target
+        assert(popup and popup.parent == target and popup:IsShown())
+        local label, detached = target.hpText:GetText(), db.target.powerBarDetached == true
+        local function Toggle()
+            popup.detachBtn:GetScript("OnClick")(popup.detachBtn, "LeftButton")
+            settle()
+            assert(target.hpText:GetText() == label, "detaching or embedding power cleared the Target sample")
+        end
+        Toggle()
+        assert((db.target.powerBarDetached == true) ~= detached)
+        Toggle()
+        db.target.offsetX = (db.target.offsetX or 0) + 5
+        popup._onResetPosition(popup)
+        settle()
+        assert(target.hpText:GetText() == label, "resetting position cleared the Target sample")
+        EM2.UnitPopup.Close()
+    end
     for _, key in ipairs({ "target", "focus", "pet", "boss", "arena" }) do
         local unit = (key == "boss" or key == "arena") and key .. "1" or key
         local f = core.Client.SupportsUnit(unit) and db[key].enabled ~= false and core.UF.frames[unit]
