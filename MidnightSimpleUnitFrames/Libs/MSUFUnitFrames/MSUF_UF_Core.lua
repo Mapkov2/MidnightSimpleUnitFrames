@@ -2467,6 +2467,11 @@ local function ApplyElementSelection(frame, selection, spec, updateReason, selec
     frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask)
   if turnDepth == depth then
     frame._msufElementApplyFailed = nil
+    local nested = wasBatching ~= true and frame._msufNestedApplyReason
+    if nested then
+      frame._msufNestedApplyReason = nil
+      UF.FrameRuntimeUpdate(frame, nested)
+    end
     return true
   end
   turnDepth = depth
@@ -2491,7 +2496,12 @@ function UF.ApplySpec(frame, spec, reason, mask)
   UF.AttachFrame(frame, { scope = spec.scope or frame._msufCoreScope or "single" })
   mask = mask or DEFAULT_APPLY_MASK
   if not ApplyElementSelection(frame, mask, spec, nil, true) then return false end
-  if reason then UF.FrameRuntimeUpdate(frame, reason) end
+  if reason then
+    -- An element may apply its own frame again. That runs inside the outer apply, whose event routes still belong to
+    -- the old layout: an update over them shows what the new layout has switched off. The outer apply runs it instead.
+    if frame._msufElementApplyBatch == true then frame._msufNestedApplyReason = reason
+    else UF.FrameRuntimeUpdate(frame, reason) end
+  end
   return true
 end
 
