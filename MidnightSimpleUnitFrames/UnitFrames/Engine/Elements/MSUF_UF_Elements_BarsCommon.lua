@@ -1052,8 +1052,8 @@ local function FriendlyNPCClassToken(state, frame, unit)
       state.npcClassSecret = issecretvalue(class) == true
       state.npcClass = class
     else
-      state.npcClassEligible = nil
-      state.npcClassSecret = nil
+      state.npcClassEligible = false
+      state.npcClassSecret = false
     end
   end
   return state.npcClass, state.npcClassSecret == true
@@ -1309,8 +1309,10 @@ local function RefreshDeath(state, frame, unit, spec)
   state.dead, state.deadKnown = ReadKnownUnitBool(IsUnitToken(unit) and UnitIsDeadOrGhost, unit, false)
   if not state.dead and state.deadKnown and state.npcKind == "dead" then
     -- A health or flags update can revive an NPC without a fresh identity dispatch.
-    state._npcKindTypeReady, state._npcKindReactionReady = nil, nil
-    state._tapDeniedReady, state._bossDispositionReady = nil, nil
+    state._npcKindTypeReady = false
+    state._npcKindReactionReady = false
+    state._tapDeniedReady = false
+    state._bossDispositionReady = false
     state.npcKind = UnitNPCKind(frame, unit, spec, false, nil, state)
   end
 end
@@ -1333,18 +1335,23 @@ function Common._RefreshUnitIdentity(state, frame, unit, spec, validUnit, boundM
     cachedIsPlayer, cachedIsPlayerKnown = state.isPlayer, state.isPlayerKnown == true
   end
   state.isPlayer, state.isPlayerKnown = false, false
-  state.npcKind, state.npcKindKnown = nil, false
-  state.npcClass, state.npcClassRead, state.npcClassEligible, state.npcClassSecret = nil, nil, nil, nil
-  state._npcKindTypeReady, state._npcKindType = nil, nil
-  state._npcKindReactionReady, state._npcKindReaction = nil, nil
-  state._tapDeniedReady, state._tapDenied = nil, nil
-  state._bossDispositionReady, state._bossDisposition = nil, nil
-  state.identityReady = nil
+  state.npcKind = false
+  state.npcKindKnown = false
+  -- The class can be secret: its plain eligibility flag decides, never the value.
+  if state.npcClassEligible == true then state.npcClass = nil end
+  state.npcClassRead = false
+  state.npcClassEligible = false
+  state.npcClassSecret = false
+  state._npcKindTypeReady = false
+  state._npcKindReactionReady = false
+  state._tapDeniedReady = false
+  state._bossDispositionReady = false
+  state.identityReady = false
   if not needsIdentity then
     if cachedIsPlayerKnown ~= nil then
       state.isPlayer, state.isPlayerKnown = cachedIsPlayer, cachedIsPlayerKnown
     else
-      state.identityIsPlayerRead = nil
+      state.identityIsPlayerRead = false
     end
     return
   end
@@ -1461,8 +1468,11 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
   local boundMatch = validUnit and dispatchToken ~= nil and unit == (frame.MSUFUnitKey or frame.unit)
   if boundMatch and (state.identityDispatchToken ~= dispatchToken or state.identityUnit ~= unit) then
     state.identityDispatchToken, state.identityUnit = dispatchToken, unit
-    state.identityExistsRead, state.identityIsPlayerRead, state.identityClassRead = nil, nil, nil
-    state.identityConnectedRead, state.identityDeadRead = nil, nil
+    state.identityExistsRead = false
+    state.identityIsPlayerRead = false
+    state.identityClassRead = false
+    state.identityConnectedRead = false
+    state.identityDeadRead = false
   end
   if validUnit then
     if not (boundMatch and state.identityExistsRead == true) then

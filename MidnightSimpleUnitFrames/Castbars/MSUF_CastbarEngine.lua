@@ -126,7 +126,7 @@ end
 
 function Engine:Invalidate(unit)
     if unit then
-        buildStateCacheTime[unit] = nil
+        if buildStateCacheTime[unit] then buildStateCacheTime[unit] = nil end
         return
     end
 
@@ -230,12 +230,12 @@ local function ResetState(state, unit)
     state.castID = nil
     state.castBarID = nil
     state.spellSequenceID = nil
-    state.delayTimeMS = nil
+    if state.delayTimeMS ~= nil then state.delayTimeMS = nil end
     state.isTradeskill = nil
-    state.longCastFiltered = nil
-    state.filterReason = nil
-    state.isEmpowered = nil
-    state.numEmpowerStages = nil
+    state.longCastFiltered = false
+    state.filterReason = false
+    if state.isEmpowered ~= nil then state.isEmpowered = nil end
+    if state.numEmpowerStages ~= nil then state.numEmpowerStages = nil end
     state.startTimeMS = nil
     state.endTimeMS = nil
     state.durationObj = nil
@@ -243,18 +243,21 @@ local function ResetState(state, unit)
     state.apiNotInterruptible = nil
     state.apiNotInterruptibleRaw = nil
     state.reverseFill = nil
-    state.targetInfoReady = nil
-    state.targetNameAllowed = nil
-    state.targetName = nil
-    state.targetClass = nil
+    -- Name and class can be secret: only the plain ready flag is asked.
+    if state.targetInfoReady == true then
+        state.targetInfoReady = false
+        state.targetNameAllowed = false
+        state.targetName = nil
+        state.targetClass = nil
+    end
     state._msufInactiveNormalized = true
 end
 
 local function BuildInactiveState(state, unit, longCastFiltered, filter)
     -- Idle units already have a normalized state.
     if state._msufInactiveNormalized ~= true then ResetState(state, unit) end
-    state.longCastFiltered = longCastFiltered
-    state.filterReason = filter
+    state.longCastFiltered = longCastFiltered or false
+    state.filterReason = filter or false
     ApplyIdentity(state)
     return state
 end

@@ -43,6 +43,25 @@
       ]
     },
     {
+      "test": "tools/tests/uf_identity_state_slots_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/castbar_state_secret_reset_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/unit_secret_class_color_smoke.lua",
       "phase": "runtime",
       "clients": [

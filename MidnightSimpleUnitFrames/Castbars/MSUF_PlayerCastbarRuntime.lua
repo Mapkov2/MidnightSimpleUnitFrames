@@ -651,6 +651,8 @@ end
 
 local function ClearPendingPlayerInterrupt(frame)
     if not frame then return end
+    -- Both writers store the plain deadline last, so without one nothing is pending.
+    if frame._msufPlayerInterruptCastDeadline == nil then return end
     frame._msufPlayerInterruptCastUnit = nil
     frame._msufPlayerInterruptCastGUID = nil
     frame._msufPlayerInterruptCastBarID = nil
@@ -936,17 +938,14 @@ local function ApplyActiveCast(frame, source, castType, icon)
         frame._msufPlayerCastRank, frame._msufBaseCastText = nil, nil
     end
     InvalidatePlayerInterruptHide(frame)
-    frame.interruptFeedbackEndTime = nil
-    frame.interrupted = nil
+    if frame.interruptFeedbackEndTime ~= nil then frame.interruptFeedbackEndTime = nil end
+    if frame.interrupted then frame.interrupted = nil end
     frame.MSUF_castActive = true
     if frame._msufCastSucceeded and (isChannel or frame._msufActiveCastUnit ~= unit
         or not ActiveStopIdentityMatches(frame, castGUID, castBarID)) then
         frame._msufCastSucceeded = nil
     end
     frame._msufActiveCastUnit = unit
-    frame._msufChanNilSince = nil
-    frame._msufCastNilSince = nil
-    frame._msufHardStopNilSince = nil
     ClearPendingPlayerInterrupt(frame)
     local selectedValue2
     if not (isChannel) then selectedValue2 = castGUID end
@@ -1142,9 +1141,6 @@ local function StopPlayerCastbar(frame, hardHide)
 
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
-    frame._msufChanNilSince = nil
-    frame._msufCastNilSince = nil
-    frame._msufHardStopNilSince = nil
     frame.MSUF_channelDuration = nil
     frame.MSUF_castDuration = nil
     frame.MSUF_channelTotal = nil
@@ -1355,14 +1351,12 @@ local function ShowInterruptFeedback(frame, label)
     frame.MSUF_durationObj = nil
     frame.MSUF_channelDirect = nil
     frame.MSUF_timerDriven = nil
-    frame.MSUF_timerRangeSet = nil
     if Runtime.ClearCastbarTimerDuration and frame.statusBar then
         Runtime.ClearCastbarTimerDuration(frame.statusBar)
     end
     frame._msufActiveCastGUID = nil
     frame._msufActiveSpellID = nil
     frame._msufActiveCastBarID = nil
-    frame._msufChanNilSince = nil
     -- The feedback fills the bar without a cast: its latency zone and text go, also for a later resize.
     if frame.MSUF_latencyLastDurSec then UpdateLatencyZone(frame) end
     local duration = GetInterruptFeedbackDuration()
@@ -1642,7 +1636,7 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
             local _, _, spellID = ...
             GCD.InvalidateInstantSpell(spellID)
         end
-        frame._msufCastSucceeded = nil
+        if frame._msufCastSucceeded then frame._msufCastSucceeded = nil end
         if frame._msufFadeDriver then Fade.Begin(frame) end
         if event ~= "UNIT_SPELLCAST_CHANNEL_START" then
             if frame._msufChannelStartUnit == eventUnit then ClearPendingChannelStart(frame) end

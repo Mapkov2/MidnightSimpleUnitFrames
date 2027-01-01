@@ -156,11 +156,11 @@ local function IdentityDispatchState(frame, unit)
   if state.identityDispatchToken ~= token or state.identityUnit ~= unit then
     state.identityDispatchToken = token
     state.identityUnit = unit
-    state.identityExistsRead = nil
-    state.identityIsPlayerRead = nil
-    state.identityClassRead = nil
-    state.identityConnectedRead = nil
-    state.identityDeadRead = nil
+    state.identityExistsRead = false
+    state.identityIsPlayerRead = false
+    state.identityClassRead = false
+    state.identityConnectedRead = false
+    state.identityDeadRead = false
   end
   return state
 end
@@ -488,9 +488,9 @@ local function BeginFrameEvent(frame, event)
   local state = frame._msufUnitState
   if state then
     state.ready = false
-    state.dispatchToken = nil
+    state.dispatchToken = false
     if IDENTITY_STABLE_DISPATCH_EVENTS[event] ~= true then
-      state.identityReady = nil
+      state.identityReady = false
     end
   end
 end
