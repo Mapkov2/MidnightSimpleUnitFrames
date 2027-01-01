@@ -80,13 +80,13 @@ local TEXT_SLOT_HANDLE_KEYS = {
     hp = { "hpLeft", "hpCenter", "hpRight" },
     power = { "powerLeft", "powerCenter", "powerRight" },
 }
---- Title, zoom resolution and the mock frame's size, position and backdrop.
+--- Title, zoom resolution and the mock frame's size and position. The engine cell alone paints the background.
 function Stage.LayoutMockFrame(st, env)
         local conf, gf, kind, label = st.conf, st.gf, st.kind, st.label
-        local runtimeBorder, runtimeHealth, runtimePower, runtimeSpec = st.runtimeBorder, st.runtimeHealth, st.runtimePower, st.runtimeSpec
+        local runtimeBorder, runtimePower, runtimeSpec = st.runtimeBorder, st.runtimePower, st.runtimeSpec
         local self = st.self
         local ClampZoom, H, M, ResolveDefaultZoomLock = env.ClampZoom, env.H, env.M, env.ResolveDefaultZoomLock
-        local Round, ScaleValue, UpdateZoomControls, WHITE8X8 = env.Round, env.ScaleValue, env.UpdateZoomControls, env.WHITE8X8
+        local Round, ScaleValue, UpdateZoomControls = env.Round, env.ScaleValue, env.UpdateZoomControls
         local T = env.T
         local max, min, width = env.max, env.min, env.width
         T.SetTranslatedText(self._title, string.format((M.Tr and M.Tr("%s - %s")) or "%s - %s",
@@ -181,14 +181,6 @@ function Stage.LayoutMockFrame(st, env)
         mock:SetSize(mockW, mockH)
         self._additionalPreviewRoots = self._additionalPreviewRoots or {}
         Stage.RenderAdditionalSamples(st, additional, mock, previewScale)
-        PixelLayoutRegion(mock, "SetBackdrop", Render.MockBackdrop(WHITE8X8))
-        local bgAlpha = conf.opacityEnabled == false and 1 or conf.hpBgAlpha or 0.85
-        if runtimeSpec and runtimeSpec.backgroundAlpha ~= nil then bgAlpha = runtimeSpec.backgroundAlpha end
-        mock:SetBackdropColor(conf.bgR or 0.08, conf.bgG or 0.08, conf.bgB or 0.09,
-            (runtimeHealth.backgroundFillMode == "missing"
-                or (not runtimeSpec
-                    and EnsureDB().general.barBgFillMode == "missing")) and 0 or bgAlpha)
-        mock:SetBackdropBorderColor(0, 0, 0, 0)
         st.inset, st.liveW, st.mock, st.mockW, st.outlineEdge = inset, liveW, mock, mockW, outlineEdge
         st.powerDetached, st.powerEmbed, st.powerH, st.previewScale = powerDetached, powerEmbed, powerH, previewScale
 end

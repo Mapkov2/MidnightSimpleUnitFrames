@@ -27,17 +27,6 @@ local SceneAuraLaneAvailable, SceneAuraLaneTextAvailable, PreviewIconScale, AURA
 local BuildSceneSpells, FinalizeSpellLevels, SuspendHandleEffects
 local TEXT_HANDLE_KEYS, TEXT_LEVEL_SPECS, TEXT_SLOT_HANDLE_KEYS, EMPTY_APPEARANCE, SELECTED_SPELL_PLACED_DEFAULT
 local MENU_EXTRA_OPTIONS = { position = false, sampleCount = 3 }
--- Blizzard's BackdropTemplateMixin:SetBackdrop skips a table it already holds
--- (HasBackdropInfo compares identity), so each repaint passes the same table.
-local MOCK_BACKDROPS = {}
-function Render.MockBackdrop(file)
-    local backdrop = MOCK_BACKDROPS[file]
-    if not backdrop then
-        backdrop = { bgFile = file }
-        MOCK_BACKDROPS[file] = backdrop
-    end
-    return backdrop
-end
 -- Friendly bosses need boss units, which Classic Era and TBC do not have: a
 -- client fact read once at load. A harness without MSUF.Client previews them.
 local PREVIEW_BOSS_UNITS = MSUF.Client.SupportsUnit("boss1") == true
@@ -515,7 +504,7 @@ end
 
 -- Scene fields the refresh state carries flat (Stage.LayoutMockFrame reads them from there).
 local STAGE_SCENE_FIELDS = {
-    "kind", "label", "conf", "gf", "runtimeSpec", "runtimeHealth", "runtimePower", "runtimeBorder",
+    "kind", "label", "conf", "gf", "runtimeSpec", "runtimePower", "runtimeBorder",
 }
 
 --- Rebases the preview frame-level band and builds the scene the later

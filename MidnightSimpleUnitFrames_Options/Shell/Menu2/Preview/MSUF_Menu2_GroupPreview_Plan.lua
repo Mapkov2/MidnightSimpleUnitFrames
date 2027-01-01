@@ -16,7 +16,7 @@ M.GroupRenderFactories.Plan = function(runtime, scene)
     local min, max = math.min, math.max
 -- Scene field -> compiled spec section.
 local RUNTIME_SPEC_SECTIONS = {
-    runtimeText = "text", runtimePower = "power", runtimeHealth = "health", runtimeBorder = "border",
+    runtimeText = "text", runtimePower = "power", runtimeBorder = "border",
     runtimeTempMaxHealth = "tempMaxHealth", runtimePrediction = "prediction", runtimeStatus = "status",
 }
 

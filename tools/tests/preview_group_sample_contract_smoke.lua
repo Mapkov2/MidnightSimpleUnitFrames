@@ -557,4 +557,55 @@ if mw.core.Client.IsClassic and mode == nil then
     selectSpell(a, false, true, false)
     selectSpell(a, true, true, true)
 end
+-- The editor preview shows the colours the live frames show. UnitClass takes no nil unit, as in the client.
+if mode == nil then
+    local menu = MenuWorld.Open(root, flavor, { page = "gf_layout", beforeCore = function(world)
+        MenuWorld.InstallNativeUnitInputs(world)
+        local e = world.env
+        e.UnitExists = function(unit) return unit == "player" end
+        e.UnitClass = function(unit)
+            assert(type(unit) == "string", "UnitClass was asked without a unit")
+            if unit == "player" then return "Rogue", "ROGUE", 4 end
+        end
+        local curves = e.C_CurveUtil
+        local function Ignore() end
+        e.C_CurveUtil = setmetatable({ CreateColorCurve = function()
+            return { SetType = Ignore, ClearPoints = Ignore, AddPoint = Ignore,
+                EvaluateUnpacked = function(_, x) return 1 - x, x, 0, 1 end }
+        end }, { __index = curves })
+        if flavor == "Forever" then
+            e.C_UnitAuras = rawget(e, "C_UnitAuras") or {}
+            e.C_UnitAuras.GetUnitAuras = function() return {} end
+        end
+    end, beforeOptions = function(world) world.core.Require("MSUF_EnsureDB", "preview colour test")(true) end })
+    local menu2, core, general = menu.M, menu.core, menu.env.MSUF_DB.general
+    local gf, config = core.GF, core.UF.Config
+    local function Same(r, g, b, x, y, z)
+        return math.abs(r - x) < 1e-6 and math.abs(g - y) < 1e-6 and math.abs(b - z) < 1e-6
+    end
+    for _, kind in ipairs({ "party", "raid", core.Client.SupportsGroupKind("mythicraid") and "mythicraid" or nil }) do
+        local group = gf.GetConf(kind)
+        group.enabled, group.powerBarEnabled, group.hpBgAlpha = true, true, 0.4
+        group.powerShowTank, group.powerShowHealer, group.powerShowDamager = true, true, true
+        menu2.gfScope = kind
+        local preview = menu2.GroupPreview.CreateNative(menu.env.UIParent, { width = 760, key = "gf_layout" })
+        preview:Show()
+        preview._stage:SetSize(600, 220)
+        local function Draw()
+            config.Refresh()
+            gf.InvalidateCompiledSpecs(kind)
+            preview:Refresh("SETTINGS")
+            return preview._mock._cell
+        end
+        for _, fill in ipairs({ "full", "missing" }) do
+            general.barBgFillMode, group.barBgFillMode = fill, fill
+            local cell = Draw()
+            local _, _, _, alpha = cell.hpBarBG:GetVertexColor()
+            local behind = preview._mock.backdropColor
+            assert(cell.MSUFSpec.health.backgroundFillMode == fill and math.abs(alpha - 0.4) < 1e-6)
+            assert(not behind or behind[4] == 0, kind .. " preview paints a second background behind its " .. fill .. " cell")
+        end
+        preview:Hide()
+    end
+end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
