@@ -172,6 +172,8 @@ CustomConfig.AddPlayerDefensiveAutoBlacklist = function(candidateFilters, candid
         excluded = {}
         candidateFilters.excludeSpellIDs = excluded
     end
+    -- The row shows the auras that share a selected ID's name as well, so those leave the buffs too.
+    local selected = CustomSpellIDHash(entry.spellIDs or entry.includeSpellIDs)
     local expanded = {}
     for spellID in pairs(tracked) do
         if type(A3.AddAuraSpellIDAndAliases) == "function" then
@@ -179,6 +181,7 @@ CustomConfig.AddPlayerDefensiveAutoBlacklist = function(candidateFilters, candid
         else
             expanded[spellID] = true
         end
+        if selected and selected[spellID] then A3.AddAuraNameGroup(expanded, spellID) end
     end
     local parts, count = {}, 0
     for spellID in pairs(expanded) do
@@ -752,6 +755,7 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
                 enabled = true,
                 unit = lane.unit,
                 includeSpellIDs = { [spellID] = true },
+                byNameSpellIDs = { [spellID] = true },
                 nativeFilter = lane.nativeFilter,
                 maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
                 icon = boundItemID and CustomConfig.ReminderItemIcon(boundItemID) or CustomConfig.ReminderSpellIcon(spellID),
@@ -834,6 +838,7 @@ local function CompileCustomLanePresentations(lane, entry, index, frameSpec, pla
             display = entry.name or ("Custom " .. tostring(index)),
             enabled = true,
             includeSpellIDs = includeSpellIDs,
+            byNameSpellIDs = lane.sourceSpellIDs,
             maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
             nativeFilter = lane.nativeFilter,
             -- The effect shows on the units its icons show on. Fixed reminder slots keep their own rule.
@@ -892,10 +897,10 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
         and reminderPlaced ~= nil and reminderPlaced.reminderEnabled == true
         and (entry.reminderEnchantMainHand == true or entry.reminderEnchantOffHand == true)
     if not includeSpellIDs and not enchantOnlyReminder then return nil, nil end
-    -- Resolve only user-selected IDs after DoT eligibility pruning. Curated
+    -- Resolve only user-selected IDs by name, after DoT eligibility pruning. Curated
     -- defensive defaults and disabled entries retain their explicit ID rules.
-    A3.CompileCustomAuraAliases(sourceSpellIDs)
-    local candidateFilters, candidateFilterSignature = CandidateFiltersFromSpellIDs(includeSpellIDs, "includeSpellIDs")
+    local candidateFilters, candidateFilterSignature =
+        CandidateFiltersFromSpellIDs(includeSpellIDs, "includeSpellIDs", sourceSpellIDs)
     local layoutPlaced = type(entry.placed) == "table" and entry.placed or {}
     local placed, styleFrame = CustomConfig.ResolveSpecialCustomStyle(auras, unit, index, entry)
     -- Player Defensive Buffs combines a curated class list with custom IDs and

@@ -350,6 +350,7 @@ local function PriorityAuraCandidateFilters(container, lane, spellID)
         else
             included[key] = true
         end
+        A3.AddAuraNameGroup(included, key)
     end
     filters.includeSpellIDs = included
     cache[key] = filters

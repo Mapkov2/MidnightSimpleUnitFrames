@@ -242,9 +242,9 @@ end
 local NormalizeCandidateSpellIDs = assert(A3.SpellIndicators.NormalizeCandidateSpellIDs,
     "Auras3 spell-indicator config must load before the aura runtime")
 
-local function CandidateFiltersFromSpellIDs(spellIDs, fieldName)
+local function CandidateFiltersFromSpellIDs(spellIDs, fieldName, byName)
     fieldName = fieldName or "excludeSpellIDs"
-    local ids, signature = NormalizeCandidateSpellIDs(spellIDs, fieldName)
+    local ids, signature = NormalizeCandidateSpellIDs(spellIDs, fieldName, byName)
     return ids and { [fieldName] = ids } or nil, signature
 end
 

@@ -41,23 +41,16 @@ local FOREVER_DATA_BUILD = "Forever-1.60.1.70009"
 
 A3.AuraSpellIDAliases = A3.AuraSpellIDAliases or {}
 
---- Same expansion as Game/Classic/Auras/MSUF_Auras3_DataShared.lua. The
+--- Same expansion as Game/Classic/Auras/MSUF_Auras3_DataShared.lua, and every rank by name. The
 --- resolver memoizes hits and misses, so repeated compiles stay O(1).
-local singleID = {}
-local function ResolveCatalogAliases(spellID)
-    local compile = A3.CompileCustomAuraAliases
-    if type(compile) ~= "function" then return end
-    singleID[spellID] = true
-    compile(singleID)
-    singleID[spellID] = nil
-end
-
 local function AddAuraSpellIDAndAliases(out, spellID)
     spellID = tonumber(spellID)
     if not (out and spellID and spellID > 0) then return end
     spellID = math_floor(spellID + 0.5)
     out[spellID] = true
-    ResolveCatalogAliases(spellID)
+    -- Loads after this file (MSUF_UFCore_Auras.xml).
+    local addNameGroup = A3.AddAuraNameGroup
+    if addNameGroup then addNameGroup(out, spellID) end
     local aliases = A3.AuraSpellIDAliases[spellID]
     for i = 1, type(aliases) == "table" and #aliases or 0 do
         local auraSpellID = tonumber(aliases[i])
@@ -132,7 +125,7 @@ local function BroadenedSpellIDHash(baseIDs)
     local hash, count = {}, 0
     for i = 1, #baseIDs do AddAuraSpellIDAndAliases(hash, baseIDs[i]) end
     for _ in pairs(hash) do count = count + 1 end
-    return hash, count, type(A3.CompileCustomAuraAliases) == "function"
+    return hash, count, type(A3.AddAuraNameGroup) == "function"
 end
 
 A3.BigDefensiveDataVersion = FOREVER_DATA_BUILD .. "-v1"

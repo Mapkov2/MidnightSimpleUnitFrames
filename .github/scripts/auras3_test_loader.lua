@@ -764,7 +764,8 @@ function Loader.LoadFile(path, ...)
     return function(...)
         if path:match("MSUF_Auras3_UnitFrames%.lua$") then
             local _, namespace = ...
-            if namespace and not (namespace.MSUF_Auras3 and namespace.MSUF_Auras3.CompileCustomAuraAliases) then
+            local auras = namespace and namespace.MSUF_Auras3
+            if namespace and not (auras and (auras.AddAuraNameGroup or auras.CompileCustomAuraAliases)) then
                 local root = assert(Normalize(path):match("^(.-)MidnightSimpleUnitFrames/Auras3/")):gsub("/$", "")
                 Loader.LoadAliasCatalog(root ~= "" and root or ".", namespace)
             end
