@@ -446,7 +446,27 @@ M.BuildPageEntry = BuildPageEntry
 local function CatchUpMenuFont(entry)
     if entry.wrapper._msuf2PendingMenuFont then T.RefreshMenuFonts(entry.wrapper, false, true) end
 end
-local function SelectPage(key, restoring)
+local function RestoreEditorLayout(key, from, to, resume)
+    if not resume then
+        -- Explicit and history routes start from the destination. Its rows are local, its tab state is shared.
+        to.mod.scope = to.scope
+        return
+    end
+    local part = key == "gf_editor" and from.partByKey[from.inspectedKey]
+    local owner = part and part.companion == from.scope and part.owner
+    -- Companion rows have one owner switch. A retained On filter must not replace a disabled selection.
+    if owner and to.onOnly and from.mod.adapter.Presence(part, from.scope) == false then
+        to.onOnly, to.matchesDirty = false, true
+    end
+    if to.scope ~= from.scope then
+        -- A companion tab resolves its group from the remembered row during SetScope.
+        if owner then to.partForScope[from.scope] = owner end
+        to:SetScope(from.scope)
+    elseif owner and to.inspectedKey ~= owner then
+        to:SelectPart(owner, nil, nil, nil, true) -- The owner filter was checked above.
+    end
+end
+local function SelectPage(key, restoring, resumeEditor)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
     -- A page of a system that is off shows its All tab's off card instead; a caller that wanted the page itself gets false.
@@ -534,6 +554,11 @@ local function SelectPage(key, restoring)
         if not restoring then M.pageVisit = (M.pageVisit or 0) + 1 end
         M.pageHistoryAnchor = nil
     end
+    if cached and cached ~= entry and cached.editorUI and entry.editorUI then
+        -- A resize clears activeKey. A rail reopen can resume the editor after resizing on another page.
+        if resumeEditor == nil then resumeEditor = not previousKey and not restoring end
+        RestoreEditorLayout(key, cached.editorUI, entry.editorUI, resumeEditor)
+    end
     M.activeKey = key
     CatchUpMenuFont(entry)
     M.SetActivePageHeader(entry)
@@ -582,9 +607,9 @@ local function SelectPage(key, restoring)
     end
     return true
 end
-function M.SelectPage(key, restoring)
-    if key == M.activeKey or restoring then return SelectPage(key, restoring) end
-    return M.NavigateMenu(SelectPage, key)
+function M.SelectPage(key, restoring, resumeEditor)
+    if key == M.activeKey or restoring then return SelectPage(key, restoring, resumeEditor) end
+    return M.NavigateMenu(SelectPage, key, restoring, resumeEditor)
 end
 InvalidatePageEntries = function(key)
     if key then

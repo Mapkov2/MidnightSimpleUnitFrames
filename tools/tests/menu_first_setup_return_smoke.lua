@@ -138,8 +138,9 @@ end
 do
     local x, y, down = 0, 0, false
     local menu = MenuWorld.Open(root, flavor, {
-        clientScriptBindings = true, nativeButtonLifecycle = true,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
         beforeCore = function(world)
+            MenuWorld.InstallNativeUnitInputs(world)
             world.env.GetCursorPosition = function() return x, y end
             world.env.IsMouseButtonDown = function(button) return button == "LeftButton" and down end
         end,
@@ -191,6 +192,214 @@ do
     Resize(40)
     assert(frame:GetWidth() < maxW and frame:GetHeight() < maxH and caption._msuf2ControlKind == "maximize"
         and frame._msuf2WindowState == "normal" and not frame._msuf2RestoreLayout, "drag did not commit a normal size")
+
+    -- A cached layout must return to the selected tab, including the inspector and the preview's click target.
+    local M = menu.M
+    menu.core.FirstLoad6:Dismiss("existing_installation")
+    local function Tab(ui, scope)
+        for i, entry in ipairs(ui.selector.values) do
+            if entry.value == scope then return ui.selector.buttons[i] end
+        end
+        error("missing editor tab " .. scope)
+    end
+    local function RoundTrip(key, open, before, after)
+        local normal = assert(open(before))
+        normal.body:SetSize(1250, 640)
+        normal:Layout()
+        Settle()
+        Toggle()
+        local expanded = M.cache[key].editorUI
+        assert(expanded ~= normal and expanded.scope == before)
+        Tab(expanded, after):Click("LeftButton")
+        Settle()
+        assert(expanded.scope == after and Tab(expanded, after)._msuf2Active)
+        Toggle()
+        assert(M.cache[key].editorUI == normal and Tab(normal, after)._msuf2Active)
+        assert(normal.scope == after and M._persistentMenuState.lastScope == after, key .. " restored " .. normal.scope)
+        assert(normal.currentRows.scope == after, key .. " restored stale settings")
+        assert(M.EditorPreview.Attached(normal.unitBox or normal.groupBox, after), key .. " restored stale preview")
+    end
+    RoundTrip("uf_editor", M.EditorPilot.Open, "player", "target")
+    RoundTrip("gf_editor", M.GroupEditor.Open, "party", "raid")
+
+    -- A companion tab also selects which group's settings and sample it shows.
+    local gf = M.GroupPage.GF()
+    local render, painted, hiddenPaints = gf.RenderAdditionalPreview, nil, 0
+    function gf.RenderAdditionalPreview(host, owner, scope, ...)
+        if scope == "pets" then
+            if not M.cache.gf_editor.wrapper:IsShown() then hiddenPaints = hiddenPaints + 1 end
+            painted = owner
+        end
+        return render(host, owner, scope, ...)
+    end
+    local function CheckPets(owner)
+        local ui = M.cache.gf_editor.editorUI
+        assert(ui.scope == "pets" and Tab(ui, "pets")._msuf2Active)
+        assert(ui.inspectedKey == owner and M.GroupEditor.CurrentScope() == owner,
+            "Pets expected " .. owner .. ", restored " .. ui.inspectedKey)
+        assert(M._persistentMenuState.lastCompanionOwner == owner and painted == owner and ui.companionHost:IsVisible())
+        assert(hiddenPaints == 0, "painted Pets in a hidden layout")
+        return ui
+    end
+    local function TogglePets(owner)
+        painted = nil
+        Toggle()
+        return CheckPets(owner)
+    end
+    local function ReopenFromRail()
+        assert(M.SelectPage("home"))
+        Toggle()
+        painted = nil
+        M.navButtons.gf_layout:Click("LeftButton")
+        Settle()
+        return CheckPets("raid")
+    end
+    assert(M.GroupEditor.Open("party"))
+    Toggle()
+    local expanded = M.cache.gf_editor.editorUI
+    Tab(expanded, "pets"):Click("LeftButton")
+    assert(expanded:SelectPart("raid", true))
+    Settle()
+    local normal = TogglePets("raid")
+    assert(normal:SelectPart("party", true))
+    Settle()
+    assert(TogglePets("party") == expanded) -- Same tab, changed owner.
+    assert(TogglePets("party") == normal) -- Neither changed.
+    assert(TogglePets("party") == expanded)
+    assert(expanded:SelectPart("raid", true))
+    Settle()
+    assert(ReopenFromRail() == normal) -- Restored on Home, both layouts already on Pets.
+    assert(M.GroupEditor.Open("pets", "party"))
+    Settle()
+    CheckPets("party")
+    assert(M.GoBackPage())
+    Settle()
+    CheckPets("raid")
+    assert(M.GoForwardPage())
+    Settle()
+    CheckPets("party")
+    assert(M.SelectPage("home"))
+    M.InvalidatePage("gf_editor")
+    assert(M.GroupEditor.Open("pets", "raid"))
+    Settle()
+    TogglePets("raid") -- Fresh layout, no saved Pets row.
+    assert(M.SelectPage("home"))
+    M.InvalidatePage("gf_editor")
+    assert(M.GroupEditor.Open("party"))
+    assert(M.GroupEditor.Open("pets", "raid"))
+    Settle()
+    ReopenFromRail() -- Fresh layout reached through the rail.
+    -- Explicit destinations and history can land on the correct cached rows while another layout owns the tab.
+    local mismatches = {}
+    local function CheckReturn(key, open, before, after, viaHistory, owner)
+        assert(M.SelectPage("home"))
+        M.InvalidatePage(key)
+        local ui = assert(open(before, owner))
+        ui.body:SetSize(1250, 640)
+        ui:Layout()
+        Settle()
+        assert(M.SelectPage("home"))
+        Toggle()
+        assert(open(after))
+        Settle()
+        assert(M.GoBackPage() and M.activeKey == "home")
+        Toggle()
+        painted = nil
+        if viaHistory then assert(M.GoBackPage()) else assert(open(before, owner)) end
+        Settle()
+        assert(M.cache[key].editorUI == ui and M.activeKey == key and ui.scope == before)
+        assert(M._persistentMenuState.lastScope == before)
+        if owner then
+            assert(ui.inspectedKey == owner and M.GroupEditor.CurrentScope() == owner)
+            assert(M._persistentMenuState.lastCompanionOwner == owner and painted == owner and ui.companionHost:IsVisible())
+        else
+            assert(ui.currentRows.scope == before and M.EditorPreview.Attached(ui.unitBox or ui.groupBox, before))
+        end
+        if ui.mod.scope ~= before or not Tab(ui, before)._msuf2Active or Tab(ui, after)._msuf2Active then
+            mismatches[#mismatches + 1] = (viaHistory and "Back" or "Open") .. " " .. before .. " showed " .. ui.mod.scope
+        end
+        if before == "party" then
+            Tab(ui, "pets"):Click("LeftButton")
+            Settle()
+            if ui.inspectedKey ~= before then mismatches[#mismatches + 1] = "first Pets tab showed " .. ui.inspectedKey end
+        end
+    end
+    for _, history in ipairs({ false, true }) do
+        CheckReturn("uf_editor", M.EditorPilot.Open, "player", "target", history)
+        CheckReturn("gf_editor", M.GroupEditor.Open, "party", "raid", history)
+        CheckReturn("gf_editor", M.GroupEditor.Open, "pets", "raid", history, "party")
+    end
+    assert(#mismatches == 0, table.concat(mismatches, ", "))
+    -- A retained On filter may exclude the owner explicitly selected in the other layout.
+    local function FilteredReturn(raidOn, viaRail, previousOwner)
+        local party, raid = gf.GetConf("party"), gf.GetConf("raid")
+        party.enabled, party.petsEnabled, party.friendlyBossEnabled = true, true, true
+        raid.enabled, raid.petsEnabled = true, previousOwner ~= nil or raidOn
+        assert(M.SelectPage("home"))
+        M.InvalidatePage("gf_editor")
+        local ui = assert(M.GroupEditor.Open(previousOwner and "pets" or "friendlyBoss"))
+        if previousOwner then assert(ui:SelectPart(previousOwner, true)) end
+        ui.body:SetSize(1250, 640)
+        ui:Layout()
+        Settle()
+        assert(ui.onFilter:IsVisible())
+        ui.onFilter:Click("LeftButton")
+        Settle()
+        assert(ui.onOnly)
+        Toggle()
+        local max = M.cache.gf_editor.editorUI
+        if not previousOwner then Tab(max, "pets"):Click("LeftButton") end
+        max.allFilter:Click("LeftButton")
+        if previousOwner then raid.petsEnabled = raidOn end
+        assert(max:SelectPart("raid", true))
+        Settle()
+        CheckPets("raid")
+        local list = M.EditorShellPanels.List
+        local allows, repeats = list.AllowsPart, 0
+        function list.AllowsPart(editor, part, ...)
+            if editor == ui and part.owner == "raid" and not ui.ctx.wrapper:IsShown() then repeats = repeats + 1 end
+            return allows(editor, part, ...)
+        end
+        if viaRail then assert(ReopenFromRail() == ui) else assert(TogglePets("raid") == ui) end
+        list.AllowsPart = allows
+        assert(repeats == 0, "repeated owner filter check while restoring: " .. repeats)
+        assert(ui.onOnly == raidOn, "On should survive only when the selected owner is enabled")
+    end
+    FilteredReturn(true, false)
+    FilteredReturn(false, false)
+    FilteredReturn(false, true)
+    FilteredReturn(false, false, "raid")
+    FilteredReturn(true, false, "party")
+    gf.RenderAdditionalPreview = render
+
+    -- Restoring Priority should show the retained tools only after the wrapper is active.
+    assert(M.SelectPage("home"))
+    M.InvalidatePage("gf_editor")
+    local priority = assert(M.GroupEditor.Open("priority", "Whole group"))
+    priority.body:SetSize(1250, 640)
+    priority:Layout()
+    Settle()
+    local tools = assert(priority.priorityTools)
+    assert(tools:IsVisible() and priority.inspectedKey == "Whole group")
+    Tab(priority, "party"):Click("LeftButton")
+    Settle()
+    assert(not tools:IsShown() and M.EditorPreview.Attached(priority.groupBox, "party"))
+    Toggle()
+    Tab(M.cache.gf_editor.editorUI, "priority"):Click("LeftButton")
+    Settle()
+    local show, hidden, visible = tools.Show, 0, 0
+    function tools:Show()
+        if priority.ctx.wrapper:IsShown() then visible = visible + 1 else hidden = hidden + 1 end
+        return show(self)
+    end
+    Toggle()
+    tools.Show = show
+    assert(priority == M.cache.gf_editor.editorUI and Tab(priority, "priority")._msuf2Active)
+    assert(priority.scope == "priority" and priority.inspectedKey == "Whole group" and tools:IsVisible())
+    assert(hidden == 0 and visible == 1, "Priority tools shown hidden/visible: " .. hidden .. "/" .. visible)
+    Tab(priority, "party"):Click("LeftButton")
+    Settle()
+    assert(not tools:IsShown() and M.EditorPreview.Attached(priority.groupBox, "party"))
 end
 
 local function PendingImport(menu, submit, name)

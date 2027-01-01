@@ -887,7 +887,8 @@ end
 local companionPreview = { position = false, sampleCount = 8, showDisabled = true }
 local COMPANION_MAX_SCALE = 2.5 -- the All frames sample's cap
 local function ShowCompanion(ui, scope, owner)
-    if not ui.groupHost then return end
+    -- Restoring a layout selects the owner before the wrapper's normal preview activation.
+    if not ui.groupHost or not ui.ctx.wrapper:IsShown() then return end
     if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
     if ui.priorityTools then ui.priorityTools:Hide() M.EditorShell.PreviewHeight(ui, 0) end
     if not ui.companionHost then
@@ -948,6 +949,9 @@ local function BuildPreview(ui)
 end
 function ShowPreview(ui)
     if not ui.groupHost then return end
+    -- The host can stay visible during layout restore. ShowCompanion checks the same wrapper itself.
+    local companion = Sections.Titles[ui.scope]
+    if not companion and not ui.ctx.wrapper:IsShown() then return end
     if ui.scope == "priority" and (ui.inspectedKey == "Textures" or ui.inspectedKey == "Frame Outline") then
         HideCompanion(ui)
         if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
@@ -956,7 +960,7 @@ function ShowPreview(ui)
         return M.GroupFrameAppearance.ShowSample(ui)
     end
     if ui.prioritySample then ui.prioritySample:Hide() end
-    if Sections.Titles[ui.scope] then return ShowCompanion(ui, ui.scope, Editor.CurrentScope()) end
+    if companion then return ShowCompanion(ui, ui.scope, Editor.CurrentScope()) end
     HideCompanion(ui)
     if ui.scope == "priority" then
         if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
@@ -986,6 +990,8 @@ function ShowPreview(ui)
     ui.groupBox:RequestRefresh("GROUP_EDITOR_SCOPE")
 end
 function adapter.OnShow(ui)
+    -- A cached layout can become active without a build or a scope change.
+    if IsGroupOwner(ui.scope) then lastOwner = ui.scope end
     if not M.AuraLists.Select(ui, ui.partByKey[ui.inspectedKey]) then ShowPreview(ui) end
 end
 function adapter.OnScope(scope, ui)
@@ -1146,7 +1152,6 @@ function Editor.CurrentScope()
 end
 local function Build(ctx)
     if ctx.hiddenBuild then return end
-    if IsGroupOwner(nextScope) then lastOwner = nextScope end
     local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Group Frames",
         preview = function(editor, parent)
             editor.groupHost = CreateFrame("Frame", nil, parent)
@@ -1197,11 +1202,12 @@ local function Open(scope, part)
         scope, part = companion, owner
     end
     if M.BlockCombatAction() then return false end
-    if not scope and not part and M.LooksPage.Wants("groups") then return M.LooksPage.Select("groups") end
+    local resume = not scope and not part
+    if resume and M.LooksPage.Wants("groups") then return M.LooksPage.Select("groups") end
     local current = M.cache[PAGE] and M.cache[PAGE].editorUI
     if not scope and current then scope = part and Editor.CurrentScope() or current.scope end
     nextScope = byScope[scope] and scope or byScope[M.gfScope] and M.gfScope or "party"
-    if not M.SelectPage(PAGE) then return false end
+    if not M.SelectPage(PAGE, nil, resume) then return false end
     local ui = M.cache[PAGE].editorUI
     if ui.scope ~= nextScope then ui:SetScope(nextScope) end
     if part then ui:SelectPart(part, true) end
