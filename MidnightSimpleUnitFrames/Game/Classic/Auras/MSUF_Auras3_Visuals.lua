@@ -301,11 +301,46 @@ function A3.NativeAuraDispelBorderPadding(size)
     return math_max(1, math_floor(((tonumber(size) or 24) / 6) + 0.5))
 end
 
+--- The dispel type colours by AuraData.dispelName ("None" for an untyped debuff), with the profile's own ones
+--- (general.dispelTypeColorOverrides, the Colors page), and whether it has any. An own colour carries `custom`.
+--- Classic reads the public dispel type straight from the aura: no Blizzard Classic UI calls the curve APIs
+--- (C_CurveUtil, GetAuraDispelTypeColor) Retail colours its native buttons with. The tables are shared: read only.
+local DISPEL_TYPE_COLORS = {
+    None = { 0.80, 0.00, 0.00 },
+    Magic = { 0.20, 0.60, 1.00 },
+    Curse = { 0.60, 0.00, 1.00 },
+    Disease = { 0.60, 0.40, 0.00 },
+    Poison = { 0.00, 0.60, 0.00 },
+    Enrage = { 0.95, 0.37, 0.96 },
+    Bleed = { 0.80, 0.10, 0.10 },
+}
+function V.DispelTypeColors(general)
+    local overrides = general and general.dispelTypeColorOverrides
+    if type(overrides) ~= "table" then return DISPEL_TYPE_COLORS, false end
+    local colors
+    for i = 1, #V.DispelTypes do
+        local name = V.DispelTypes[i]
+        local own = overrides[name]
+        if type(own) == "table" then
+            local r, g, b = tonumber(own[1] or own.r), tonumber(own[2] or own.g), tonumber(own[3] or own.b)
+            if r and g and b then
+                if not colors then
+                    colors = {}
+                    for key, color in pairs(DISPEL_TYPE_COLORS) do colors[key] = color end
+                end
+                colors[name] = { Clamp01(r, 0), Clamp01(g, 0), Clamp01(b, 0), custom = true }
+            end
+        end
+    end
+    return colors or DISPEL_TYPE_COLORS, colors ~= nil
+end
+
 --- Menu and Edit Mode previews: the shaped geometry plus the sample Magic colour.
 function A3.ApplyAuraDispelPreview(border, icon, size, mode, shape)
     if mode == nil or mode == "OFF" then return false end
     if not A3.ApplyAuraDispelShape(border, icon, size, shape) then return false end
-    border:SetVertexColor(0.20, 0.60, 1.00, 1)
+    local color = V.DispelTypeColors(MSUF_DB and MSUF_DB.general).Magic
+    border:SetVertexColor(color[1], color[2], color[3], 1)
     border:Show()
     return true
 end

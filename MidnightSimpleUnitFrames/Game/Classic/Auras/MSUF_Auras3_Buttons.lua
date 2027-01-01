@@ -443,9 +443,19 @@ local function UpdateDispelTypeSymbol(button, cfg, data)
         return false
     end
     tex = tex or EnsureDispelTypeSymbol(button)
-    if not (tex and Visuals.SetDispelSymbolArt(tex, "BLIZZARD", dispelName)) then
+    -- The client's atlas is coloured already: a type with its own colour takes the tintable art.
+    local color = cfg.dispelTypeColors and cfg.dispelTypeColors[dispelName]
+    local tinted = color ~= nil and color.custom == true
+    if not (tex and Visuals.SetDispelSymbolArt(tex, "BLIZZARD", dispelName, tinted)) then
         if tex then tex:Hide() end
         return false
+    end
+    if tinted then
+        tex:SetVertexColor(color[1], color[2], color[3])
+        tex._msufA3Tinted = true
+    elseif tex._msufA3Tinted then
+        tex:SetVertexColor(1, 1, 1)
+        tex._msufA3Tinted = nil
     end
     local size = math_max(8, math_floor(((cfg.size or 24) * 0.44) + 0.5))
     tex:ClearAllPoints()
