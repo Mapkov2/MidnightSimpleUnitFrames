@@ -77,8 +77,16 @@ local function AuraGroup(control)
     return nil
 end
 
--- The selected element becomes Edit Mode's selection first, the way a click
--- selects it, but without opening its popup. An aura group moves through Edit
+-- Makes an element Edit Mode's selection the way a click does, but without opening its popup.
+local function SelectElement(editMode, key)
+    editMode.State.SetUnitKey(key)
+    if editMode.HUD and type(editMode.HUD.RefreshUnitSelector) == "function" then editMode.HUD.RefreshUnitSelector() end
+    if editMode.Focus and type(editMode.Focus.SetSelection) == "function" then
+        editMode.Focus.SetSelection(key, nil, nil, { source = "gamepad" })
+    end
+end
+
+-- The element under the ring is selected first. An aura group moves through Edit
 -- Mode's aura nudge, which otherwise needs the group's popup open.
 local function NudgeEditElement(_, control, dx, dy)
     local editMode = EditMode()
@@ -94,11 +102,7 @@ local function NudgeEditElement(_, control, dx, dy)
     MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", "Game/Forever/PadEditMode.lua")(nil)
     -- A selected aura group leaves the unit key on the frame selected before it.
     if state.GetUnitKey() ~= key or editMode.HUDSelection.AuraGroup() then
-        state.SetUnitKey(key)
-        if editMode.HUD and type(editMode.HUD.RefreshUnitSelector) == "function" then editMode.HUD.RefreshUnitSelector() end
-        if editMode.Focus and type(editMode.Focus.SetSelection) == "function" then
-            editMode.Focus.SetSelection(key, nil, nil, { source = "gamepad" })
-        end
+        SelectElement(editMode, key)
     end
     NudgeEditMode(dx, dy)
 end
@@ -107,8 +111,14 @@ local function Movable(control)
     return ElementKey(control) ~= nil or AuraGroup(control) ~= nil
 end
 
--- An open popup edits the element Edit Mode has selected.
+-- A popup moves the element it belongs to, also after another one was selected beside it. An aura popup closes with
+-- its selection, so it never stands beside another.
 local function NudgeEditPopup(_, _, dx, dy)
+    local editMode = EditMode()
+    local owner = editMode and editMode.State and editMode.Focus and editMode.Focus.GetPopupKey()
+    if owner and owner ~= editMode.State.GetUnitKey() and not (editMode.AuraPopup and editMode.AuraPopup.IsOpen()) then
+        SelectElement(editMode, owner)
+    end
     NudgeEditMode(dx, dy)
 end
 
