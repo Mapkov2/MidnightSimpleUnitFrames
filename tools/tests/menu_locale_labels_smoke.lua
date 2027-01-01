@@ -155,6 +155,9 @@ do
     SelectStatus("level", "Stufe")
 end
 
+-- The 180-unit Focus Target sample leaves 94 units before the health text.
+assert(M.Tr("Marked Add") == "Markiertes Add", "unexpected compact target sample")
+
 -- 2. The combat icon with crossed throwing weapons is called what it shows.
 local thrown
 M.editorUnitStatus = { unit = "player", value = "statusCombat" }
@@ -722,6 +725,19 @@ do
     assert(not custom:IsEnabled() and Listed(default, custom), "lost the custom name mode switch")
     Paint(custom, 0.125)
     assert(mw.env.MSUF_DB.general.nameColorMode == "CUSTOM" and mw.env.MSUF_DB.general.nameColorR == 0.125)
+end
+
+if client == "Forever" then
+    local target = Rows.Open(mw, "focustarget", "Whole frame")
+    target:RefreshSelection()
+    mw:RunTimers()
+    local box = assert(target.unitBox or target.previewBox)
+    World.FireScript(box.zoomOneButton, "OnClick", "LeftButton")
+    mw:RunTimers()
+    local body = box._unitScene:Frame()
+    assert(not box._unitSample.liveUnit and box._unitSample.name == "Marked Add", "expected fallback sample")
+    assert(body.nameText:IsShown() and body.nameText:GetText() == M.Tr("Marked Add"), "wrong Focus Target name")
+    assert(box.mock.hpText:IsShown() and (box.mock.hpText:GetText() or ""):find("%d"), "missing Focus Target health")
 end
 
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")
