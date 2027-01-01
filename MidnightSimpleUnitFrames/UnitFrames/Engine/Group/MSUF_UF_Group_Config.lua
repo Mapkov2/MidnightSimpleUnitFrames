@@ -1523,6 +1523,10 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     nameSide = ownSide and conf.nameClipSide ~= nil and conf.nameClipSide or (general.shortenNameClipSide or "LEFT")
     if ownDots and conf.nameNoEllipsis ~= nil then nameDots = conf.nameNoEllipsis ~= true
     else nameDots = general.shortenNameShowDots ~= false end
+  elseif not format and nameTextOptions.nameShorten == true and conf._msufLegacyNameAnchorToFrame ~= true then
+    -- Shortening switched on before there were name formats: the menu shows it as "Cut to length". The unit frames' clip
+    -- window does not fit a group name, which hangs between two points.
+    format = "CUT"
   end
   local healthLeft, healthCenter, healthRight = TextSlots(conf)
   local nameRightInset = Num(conf.nameRightInset, 0)
