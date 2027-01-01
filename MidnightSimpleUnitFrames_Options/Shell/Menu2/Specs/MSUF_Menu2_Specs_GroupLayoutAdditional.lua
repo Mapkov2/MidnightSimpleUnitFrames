@@ -121,19 +121,37 @@ local TARGET_COLOR_MODES = { { value = "GROUP", text = "Use group settings" }, {
 local function TargetColorModes() return TARGET_COLOR_MODES end
 -- Empty follows the party's bar texture (the group power bar texture rows' pattern).
 local function TargetTextures() return M.GlobalPage.TextureValues("Same as bar texture") end
--- Frames per row lays out the block only; the custom color waits for its mode.
-local function TargetsInBlock(scope) return TARGETS_ON(scope) and not Flag(scope:sub(4), "targetsAttach") end
+local function TargetsInBlock(scope)
+    local conf = MSUF.GF.GetConf(scope:sub(4))
+    return conf.targetsEnabled == true and conf.targetsAttach ~= true
+end
+local function TargetsAttached(scope)
+    local conf = MSUF.GF.GetConf(scope:sub(4))
+    return conf.targetsEnabled == true and conf.targetsAttach == true
+end
+-- The member fixes the shared edge. Missing or unknown sides attach on the right.
+local function TargetSize(height)
+    return function(scope)
+        local conf = MSUF.GF.GetConf(scope:sub(4))
+        if conf.targetsEnabled ~= true then return false end
+        local side = conf.targetsAttachPoint
+        return conf.targetsAttach ~= true or (side == "TOP" or side == "BOTTOM") == height
+    end
+end
+local function TargetsAttachReason(scope)
+    return M.Widgets.TurnOnReason("Attach to member frames", function() return not TargetsInBlock(scope) end)
+end
 local function TargetsDetachReason(scope)
-    return M.Widgets.TurnOffReason("Attach to member frames",
-        function() return not TARGETS_ON(scope) or not Flag(scope:sub(4), "targetsAttach") end)
+    return M.Widgets.TurnOffReason("Attach to member frames", function() return not TargetsAttached(scope) end)
 end
 local function TargetsCustom(scope) return TARGETS_ON(scope) and MSUF.GF.GetConf(scope:sub(4)).targetsColorMode == "CUSTOM" end
 
 -- Member targets, pets, allied bosses and healer mana: a frame of its own, sized and placed from the middle of the screen.
 local SECTIONS = {
-    { prefix = "targets", columns = true, inBlock = TargetsInBlock, { "toggle", "targetsIncludePlayer", false, "Include your own target" },
+    { prefix = "targets", columns = true, inBlock = TargetsInBlock, width = TargetSize(false), height = TargetSize(true),
+        { "toggle", "targetsIncludePlayer", false, "Include your own target" },
         { "toggle", "targetsAttach", false, "Attach to member frames" },
-        { "dropdown", "targetsAttachPoint", "RIGHT", "Side", values = SideValues },
+        { "dropdown", "targetsAttachPoint", "RIGHT", "Side", values = SideValues, enabled = TargetsAttached, reason = TargetsAttachReason },
         { "slider", "targetsSpacing", 2, "Gap", 0, 40, 1 },
         { "dropdown", "targetsBarTexture", "", "Bar texture", values = TargetTextures },
         { "dropdown", "targetsColorMode", "GROUP", "Bar color", values = TargetColorModes } },
@@ -147,18 +165,18 @@ local PLAIN = {}
 for _, section in ipairs(SECTIONS) do
     local prefix = section.prefix
     local master = prefix .. "Enabled"
-    local function Add(entry)
+    local function Add(entry, detachedOrFree)
+        if detachedOrFree then entry.enabled, entry.reason = detachedOrFree, TargetsDetachReason end
         entry.domain, entry.enabled = "rebuild", entry.enabled or On(master)
         PLAIN[#PLAIN + 1] = entry
     end
     for _, entry in ipairs(section) do Add(entry) end
-    Add({ "slider", prefix .. "Width", 100, "Width", 20, 500, 1 })
-    Add({ "slider", prefix .. "Height", 24, "Height", 10, 200, 1 })
-    Add({ "slider", prefix .. "X", 0, "Horizontal position", -2000, 2000, 1 })
-    Add({ "slider", prefix .. "Y", -220, "Vertical position", -2000, 2000, 1 })
+    Add({ "slider", prefix .. "Width", 100, "Width", 20, 500, 1 }, section.width)
+    Add({ "slider", prefix .. "Height", 24, "Height", 10, 200, 1 }, section.height)
+    Add({ "slider", prefix .. "X", 0, "Horizontal position", -2000, 2000, 1 }, section.inBlock)
+    Add({ "slider", prefix .. "Y", -220, "Vertical position", -2000, 2000, 1 }, section.inBlock)
     if section.columns then
-        Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1, enabled = section.inBlock,
-            reason = section.inBlock and TargetsDetachReason or nil })
+        Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1 }, section.inBlock)
     end
     Add({ "slider", prefix .. "TextSize", 11, "Text size", 7, 32, 1 })
 end

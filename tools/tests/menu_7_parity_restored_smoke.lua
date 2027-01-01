@@ -592,6 +592,55 @@ do
     service.RequestAuras = request
     assert(requests == 1, "an unchanged global border was applied twice")
 end
+-- Party member targets retain their block settings while attached to a member.
+do
+    local conf = mw.core.GF.GetConf("party")
+    conf.enabled, conf.targetsEnabled, conf.targetsAttach, conf.targetsAttachPoint = true, true, false, "RIGHT"
+    conf.targetsX, conf.targetsY, conf.targetsWidth, conf.targetsHeight = 13, 73, 145, 53
+    local ui = Editor("gf_party")
+    assert(ui:SelectPart("Member targets", true))
+    ui:RefreshSelection()
+    local function Check(attached, width, height)
+        World.OpenSections(ui)
+        mw:RunTimers()
+        local rows = {}
+        for _, entry in ipairs(ui.entries) do
+            local s = entry.setting
+            local key = s and s.savedKey:match("^gf_party%.targets(.+)$")
+            if key then rows[key] = ui.unitEditorWidgets[s.key] end
+        end
+        local function Gate(key, enabled)
+            local widget = assert(rows[key], key)
+            assert(widget:IsVisible() and widget:IsEnabled() == enabled, "member target layout gate: " .. key)
+            if not enabled then
+                local _, label, off = M.Widgets.DisabledReasonText(widget)
+                assert(label == "Attach to member frames" and (off == true) == attached, "member target reason: " .. key)
+            end
+        end
+        Gate("AttachPoint", attached)
+        Gate("Width", width)
+        Gate("Height", height)
+        Gate("X", not attached)
+        Gate("Y", not attached)
+        Gate("Columns", not attached)
+        Gate("Spacing", true)
+        Gate("Attach", true)
+        return rows
+    end
+    local rows = Check(false, true, true)
+    Click(rows.Attach)
+    rows = Check(true, true, false)
+    for _, side in ipairs({ "TOP", "LEFT", "BOTTOM" }) do
+        rows.AttachPoint._msuf2OnValueChanged(side)
+        mw:RunTimers()
+        assert(conf.targetsAttachPoint == side)
+        rows = Check(true, side == "LEFT", side ~= "LEFT")
+    end
+    Click(rows.Attach)
+    Check(false, true, true)
+    assert(conf.targetsAttach == false and conf.targetsAttachPoint == "BOTTOM")
+    assert(conf.targetsX == 13 and conf.targetsY == 73 and conf.targetsWidth == 145 and conf.targetsHeight == 53)
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")
