@@ -479,7 +479,7 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
                 if not entries[i].keep and entries[i].clickAction ~= "spell" then table.remove(entries, i) end
             end
         end
-        entries = AppendReminderEnchantPreviewEntries(unit, index, entries)
+        if reminder then entries = AppendReminderEnchantPreviewEntries(unit, index, entries) end
         if unit == "player" and index == PLAYER_DEFENSIVE_CONTAINER_INDEX then
             local out, seen = {}, {}
             local builtins = Model.PlayerDefensivePreviewEntries()

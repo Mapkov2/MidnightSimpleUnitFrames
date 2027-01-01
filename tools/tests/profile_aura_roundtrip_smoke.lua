@@ -79,6 +79,31 @@ local function ImportJob(w, text, name, legacyRetail)
     local done, ok, why = job:Step()
     assert(done and ok, why)
 end
+do -- An older string names no client, so its weapon reminders stay saved; previews show them only where they can appear.
+    local sender, mine = World("Mainline"), World(source)
+    local item = sender.core.MSUF_Auras3.MenuModel.CustomContainer("player", 1, true)
+    item.enabled, item.spellIDs, item.placed.reminderEnabled = true, "1459", true
+    item.reminderEnchantMainHand, item.reminderEnchantOffHand = true, true
+    local sent = assert(API(sender).MSUF_TryDecodeCompactString(Export(sender)))
+    sent.msuf6.auraClient = nil
+    ImportJob(mine, API(sender).MSUF_EncodeCompactTableMSUF3(sent))
+    local model = mine.core.MSUF_Auras3.MenuModel
+    item = model.CustomContainer("player", 1, false)
+    local function Preview()
+        local values = {}
+        for i, entry in ipairs(model.CustomContainerPreviewEntries("player", 1)) do values[i] = entry.value end
+        return table.concat(values, " ")
+    end
+    local hands = (source == "Mainline" or source == "Forever") and "enchant:MAINHAND enchant:OFFHAND" or ""
+    local shown = Preview()
+    assert(shown == (hands == "" and "1459" or "1459 " .. hands), source .. " weapon reminder preview: " .. shown)
+    assert(item.enabled and item.spellIDs == "1459" and item.placed.reminderEnabled == true
+        and item.reminderEnchantMainHand == true and item.reminderEnchantOffHand == true,
+        "untagged import or its preview lost saved weapon reminders")
+    item.spellIDs = ""
+    shown = Preview()
+    assert(shown == hands, source .. " weapon-only reminder preview: " .. shown)
+end
 -- An inspector revert must survive a returning profile with a parked aura rule.
 if source == "Mainline" then
     local home, away = World(source), World("Forever")
