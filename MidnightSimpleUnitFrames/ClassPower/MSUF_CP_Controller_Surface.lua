@@ -116,9 +116,8 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
     end
 
     local fontPath = GetFontPath()
-    local fontFlags = GetFontFlags()
+    local fontFlags = GetFontFlags() or "OUTLINE"
     if not fontPath or fontPath == "" then fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" end
-    if not fontFlags or fontFlags == "" then fontFlags = "OUTLINE" end
     local fontSize = tonumber(p and p.powerFontSize) or tonumber(general and general.powerFontSize) or 14
     if fontSize < 6 then fontSize = 6 elseif fontSize > 48 then fontSize = 48 end
     fontPath = ResolveSafeFontPath(fontPath, fontSize, fontFlags, general and general.fontKey) or fontPath

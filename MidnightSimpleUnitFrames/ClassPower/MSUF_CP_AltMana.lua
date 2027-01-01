@@ -137,7 +137,6 @@ local function ApplyTextFont(b)
     local fontPath = GetFontPath() or STANDARD_TEXT_FONT
     local fontFlags = GetFontFlags() or "OUTLINE"
     if not fontPath or fontPath == "" then fontPath = "Fonts\\FRIZQT__.TTF" end
-    if not fontFlags or fontFlags == "" then fontFlags = "OUTLINE" end
     fontPath = ResolveSafeFontPath(fontPath, size, fontFlags, general and general.fontKey)
     local stamp = tostring(fontPath) .. ":" .. size .. ":" .. tostring(fontFlags) .. ":" .. (tonumber(MSUF_FontApplyEpoch) or 0)
     if AM._textFontStamp == stamp then return end
