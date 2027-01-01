@@ -781,6 +781,66 @@ Case("focus-kick-supplied-state", function()
     assert(Required(flush, "pendingState") == nil)
 end)
 
+-- A druid in the real class resource graph; form nil is the caster, 1 is Cat Form.
+local SECRET = {}
+-- The client's rule: what a protected frame is parented or anchored to is protected itself.
+local function Protected(h, wanted)
+    local function Reaches(frame, seen)
+        if frame == wanted then return true end
+        if type(frame) ~= "table" or seen[frame] then return false end
+        seen[frame] = true
+        if Reaches(rawget(frame, "parent"), seen) or Reaches(rawget(frame, "allPoints"), seen) then return true end
+        for _, point in ipairs(rawget(frame, "points") or {}) do
+            for _, value in pairs(point) do if type(value) == "table" and Reaches(value, seen) then return true end end
+        end
+        return false
+    end
+    for _, frame in ipairs(h.widgets.frames) do
+        if rawget(frame, "protected") and Reaches(frame, {}) then return true end
+    end
+    return false
+end
+local function Druid(setup)
+    local s = {}
+    local h = World(false, function(h)
+        local e = h.env
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.UnitClassBase = function() return "DRUID" end
+        if e.C_SpecializationInfo then e.C_SpecializationInfo.GetSpecialization = function() return 2 end end
+        e.GetShapeshiftFormID = function() return s.form end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() if s.form then return 3, "ENERGY" end return 0, "MANA" end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 3 or 50 end
+        e.GetComboPoints = function() return 3 end
+        h.widgets.Methods.IsProtected = function(frame) return Protected(h, frame) end
+        local isSecret = e.issecretvalue
+        e.issecretvalue = function(value) return value == SECRET or isSecret(value) == true end
+        e.UnitHealth, e.UnitHealthMax = function() return 70 end, function() return 100 end
+    end)
+    s.h, s.bars, s.player = h, h.env.MSUF_DB.bars, h.env.MSUF_DB.player
+    if setup then setup(s) end
+    function s.Settle() h:RunDeferred(); h.widgets.now = h.widgets.now + 1 end
+    function s.Form(form)
+        s.form = form
+        h:Event("UPDATE_SHAPESHIFT_FORM"); h:Event("UNIT_DISPLAYPOWER", "player"); s.Settle()
+    end
+    function s.Apply() h.core.Require("MSUF_ClassPower_Apply", "test")({ full = true, cdm = true }); s.Settle() end
+    function s.Bar()
+        for _, frame in ipairs(h.widgets.frames) do
+            if frame:GetName() == "MSUF_ClassPowerContainer" then return frame end
+        end
+    end
+    function s.Place()
+        local bar = assert(s.Bar(), "no class resource")
+        assert(bar:GetNumPoints() == 1, "the class resource needs one point")
+        local _, anchor, _, x, y = bar:GetPoint(1)
+        return x, y, anchor, bar
+    end
+    function s.Login() h:Event("PLAYER_ENTERING_WORLD", true, false); s.Settle() end
+    return s
+end
+
 Case("player-hp-pending-hide", function()
     local h = World()
     local php = assert(h.UF.PlayerHP)
@@ -807,6 +867,46 @@ Case("player-hp-pending-hide", function()
     assert(hits > before and not php.State.pending and not driver.events.PLAYER_REGEN_ENABLED,
         "unchanged PlayerHP pending hide did not finish")
 end)
+
+Case("class-resource-moved-while-hidden", function()
+    local function Moved(s) s.bars.classPowerOffsetX, s.bars.classPowerOffsetY = 100, 50; s.Apply() end
+    local function At(s, x, y, why)
+        local gotX, gotY = s.Place()
+        assert(gotX == x and gotY == y, why .. ": " .. tostring(gotX) .. ", " .. tostring(gotY))
+    end
+    local s = Druid()
+    s.Login(); s.Form(1); s.Form(nil)
+    At(s, 0, -2, "starting place")
+    Moved(s)
+    local _, _, _, bar = s.Place()
+    assert(not bar:IsShown(), "moving it must not show the hidden class resource")
+    At(s, 100, 48, "the hidden class resource kept its old place")
+    s.h:EnterCombat(); s.Form(1)
+    assert(bar:IsShown(), "Cat Form in combat shows no class resource")
+    At(s, 100, 48, "Cat Form in combat")
+    -- Combat still freezes the place it found.
+    s.bars.classPowerOffsetX = 300; s.Apply()
+    At(s, 100, 48, "the place moved during combat")
+    s.Form(nil); s.Apply()
+    At(s, 100, 48, "the hidden place moved during combat")
+    s.h:LeaveCombat(); s.Settle(); s.Apply()
+    At(s, 300, 48, "the place after combat")
+    -- Off builds and places nothing.
+    s.bars.showClassPower, s.bars.classPowerOffsetX = false, 7
+    local writes, native = 0, bar.SetPoint
+    bar.SetPoint = function(...) writes = writes + 1; return native(...) end
+    s.Apply()
+    assert(writes == 0, "a switched off class resource was placed")
+    bar.SetPoint = nil
+    s.bars.showClassPower = true; s.Apply()
+    At(s, 7, 48, "switched on again outside Cat Form")
+    assert(#s.h.violations == 0, tostring(s.h.violations[1]))
+
+    s = Druid(); s.Login(); Moved(s)
+    assert(not s.Bar(), "a class resource that was never shown was built")
+    s.h:EnterCombat(); s.Form(1); At(s, 100, 48, "first Cat Form in combat")
+end)
+
 
 Case("rounded-pending-apply", function()
     local h = World()

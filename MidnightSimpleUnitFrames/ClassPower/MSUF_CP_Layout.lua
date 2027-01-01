@@ -607,6 +607,13 @@ builders.LAYOUT = function(E)
             Layout.ResolveWidth()
             return pass.userW
         end,
+        -- Size and place alone: showing the bar lays out its segments.
+        PlaceContainer = function(frame, count, height, power)
+            if not Layout.Gate(frame, count, height, power) then return end
+            Layout.Prepare()
+            Layout.ResolveWidth()
+            Layout.Position()
+        end,
     }
 
         CP, _cpDB, CPConst = E.CP, E._cpDB, E.CPConst

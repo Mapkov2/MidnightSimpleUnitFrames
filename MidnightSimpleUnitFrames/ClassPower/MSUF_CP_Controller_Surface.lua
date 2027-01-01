@@ -197,7 +197,13 @@ end
 local function CP_EnsureHiddenAnchorGeometry(playerFrame, cpHeight, forEditMode)
     if not (playerFrame and CP_Create and CP_EnsureBars and CP_Layout) then return false end
     local maintained = CP_ShouldMaintainHiddenAnchor(forEditMode)
-    if not maintained and not CP_IsPlaceFollowed() then return false end
+    if not maintained and not CP_IsPlaceFollowed() then
+        -- Combat keeps the place it finds, so a bar that was shown before takes a changed one while hidden.
+        if CP.container and (_cpDB.bars or {}).showClassPower ~= false and not CP.CDMWidthIsPositionLocked() then
+            CP.PlaceContainer(playerFrame, tonumber(CP.currentMax) or 5, cpHeight, CP.powerType)
+        end
+        return false
+    end
 
     CP_Create(playerFrame)
 

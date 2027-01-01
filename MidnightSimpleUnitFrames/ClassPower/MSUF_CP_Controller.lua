@@ -133,7 +133,7 @@ local CP_BuilderContracts = {
         .. "ResolveChargedColor ResolveChargedBgColor ResolveSlotColorMode ResolveSlotColor ResolveFullResourceColor",
     CONTROLLER_AURAS = "Get Rebuild ProcessUnitAuraUpdate RefreshActive bySpell:table",
     BUILD = "CP_EnsureBars CP_Create CP_EnsureRuneText CP_EnsureMainText",
-    LAYOUT = "CP_Layout",
+    LAYOUT = "CP_Layout PlaceContainer",
     PRESENTATION = "CDM_GetScaledWidth CP_ApplyFont CP_ApplyColors CP_RefreshTexture",
     CONTROLLER_SURFACE = "ClearAugCompositeState ApplyRuneSortOrder ResolveEbonHost GetEbonStyle EnsureHiddenAnchorGeometry",
     EBON_MIGHT = "ApplyTextStyle RefreshStyle SetActive",
@@ -560,6 +560,7 @@ do
             ResolveClassPowerBgColor = CPColors.ResolveClassPowerBgColor,
         })
     CP_Layout = layout.CP_Layout
+    CP.PlaceContainer = layout.PlaceContainer
 end
 
 --- Secret-safe value update + per-bar coloring (charged/empowered support)
