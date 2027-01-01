@@ -907,6 +907,76 @@ Case("class-resource-moved-while-hidden", function()
     s.h:EnterCombat(); s.Form(1); At(s, 100, 48, "first Cat Form in combat")
 end)
 
+Case("class-resource-hidden-repeat", function()
+    local viewer
+    local s = Druid(function(s)
+        local e = s.h.env
+        viewer = e.CreateFrame("Frame", "EssentialCooldownViewer", e.UIParent)
+        viewer:SetSize(300, 40); viewer:SetPoint("CENTER", 0, -100); viewer:Show()
+        e.EssentialCooldownViewer = viewer
+    end)
+    s.Login(); s.Form(1); s.Form(nil); s.Apply()
+    local _, _, _, bar = s.Place()
+    -- The client publishes frame names, this harness does not: the combat freeze finds the bar by its name.
+    s.h.env.MSUF_ClassPowerContainer = bar
+    local sizes, points = 0, 0
+    for _, name in ipairs({ "SetSize", "ClearAllPoints", "SetPoint" }) do
+        local native = bar[name]
+        bar[name] = function(...)
+            if name == "SetSize" then sizes = sizes + 1 else points = points + 1 end
+            return native(...)
+        end
+    end
+    local function Writes(wantSizes, wantPoints, why, action)
+        sizes, points = 0, 0
+        action()
+        assert(sizes == wantSizes and points == wantPoints, why .. ": " .. sizes .. " size and " .. points .. " point writes")
+    end
+    local function Unchanged(why) Writes(0, 0, why, function() s.Apply(); s.Apply() end) end
+    Unchanged("an unchanged hidden apply wrote the class resource")
+    Writes(0, 0, "a form change wrote the unchanged place", function() s.Form(1); s.Form(nil) end)
+    s.bars.classPowerOffsetX = 40
+    Writes(0, 2, "a new offset", s.Apply)
+    assert(s.Place() == 40, "the new offset is missing")
+    s.bars.classPowerHeight = (tonumber(s.bars.classPowerHeight) or 4) + 3
+    Writes(1, 0, "a new height", s.Apply)
+    local player = s.h.UF.frames.player
+    Writes(1, 0, "a wider player frame", function() player:SetWidth(player:GetWidth() + 30); s.Apply() end)
+    assert(bar:GetWidth() == player:GetWidth(), "the class resource kept the old player width")
+    -- Something else moved the bar, as the combat freeze does.
+    bar:ClearAllPoints(); bar:SetPoint("CENTER", s.h.env.UIParent, "CENTER", 5, 5)
+    s.Apply()
+    assert(s.Place() == 40 and select(3, s.Place()) == player, "a bar moved elsewhere did not come back")
+    bar:SetPoint("BOTTOM", s.h.env.UIParent, "BOTTOM", 0, 0)
+    s.Apply(); s.Place()
+    -- An unreadable place is written, not compared.
+    local native = bar.GetPoint
+    bar.GetPoint = function() return SECRET, SECRET, SECRET, SECRET, SECRET end
+    Writes(0, 2, "a secret place", s.Apply)
+    bar.GetPoint = native
+    Writes(1, 0, "a secret size", function() s.h.core.Util.SetSizeOnce(bar, SECRET, 4) end)
+    Writes(1, 0, "the readable size after it", s.Apply)
+
+    s.bars.classPowerAnchorToCooldown = true; s.Apply()
+    assert(select(3, s.Place()) == viewer, "the cooldown anchor is missing")
+    Unchanged("an unchanged cooldown anchor wrote the class resource")
+    s.h:EnterCombat()
+    local x, y, frozen = s.Place()
+    assert(frozen == s.h.env.UIParent, "combat kept the live cooldown anchor")
+    Unchanged("combat wrote the frozen hidden place")
+    s.Form(1); s.Form(nil)
+    local x2, y2, still = s.Place()
+    assert(x2 == x and y2 == y and still == frozen, "a form change in combat moved the frozen place")
+    s.h:LeaveCombat(); s.Settle()
+    assert(select(3, s.Place()) == viewer, "the hidden place stayed frozen after combat")
+    viewer:Hide(); viewer:SetSize(0, 0); s.Apply()
+    assert(select(3, s.Place()) ~= viewer, "a missing cooldown viewer stayed the anchor")
+    Unchanged("an unchanged last cooldown place wrote the class resource")
+    viewer:SetSize(300, 40); viewer:Show(); s.Apply()
+    assert(select(3, s.Place()) == viewer, "the cooldown viewer did not come back as the anchor")
+    assert(#s.h.violations == 0, tostring(s.h.violations[1]))
+end)
+
 Case("player-hp-combat-login", function()
     local s = Druid(function(s)
         s.bars.showClassPower, s.bars.playerHPBarEnabled = true, true

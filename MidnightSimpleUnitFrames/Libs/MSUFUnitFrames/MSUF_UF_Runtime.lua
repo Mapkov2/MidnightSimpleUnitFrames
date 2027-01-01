@@ -318,8 +318,7 @@ local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement, a
   local fx, fy = UF.Shared.PointFraction(relativePoint or point)
   cx = cx + (fx - 0.5) * (tonumber(cached.w) or 0)
   cy = cy + (fy - 0.5) * (tonumber(cached.h) or 0)
-  frame:ClearAllPoints()
-  frame:SetPoint(point, uiParent, "CENTER", cx * ratio + x, cy * ratio + y)
+  MSUF.Util.SetOnlyPoint(frame, point, uiParent, "CENTER", cx * ratio + x, cy * ratio + y)
   frame._msufHardLockedToUIParent = true
   frame._msufHardLockPoint = point
   frame._msufLoadedFromScreenCache = true

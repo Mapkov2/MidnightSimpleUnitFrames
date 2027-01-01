@@ -740,6 +740,27 @@ ExportPublic("MSUF_ClampToSlider", MSUF_ClampToSlider)
 MSUF.Util = MSUF.Util or {}
 local Util = MSUF.Util
 
+-- These two read the frame itself, for one that other code moves past a stamp.
+do
+    local function Same(a, b)
+        return not (IsSecretValue(a) or IsSecretValue(b)) and type(a) == "number" and type(b) == "number"
+            and math_abs(a - b) < 0.001
+    end
+    function Util.SetOnlyPoint(frame, point, relative, relativePoint, x, y)
+        local oldPoint, oldRelative, oldRelativePoint, oldX, oldY = frame:GetPoint(1)
+        if Same(oldX, x) and Same(oldY, y) and Same(frame:GetNumPoints(), 1)
+            and not (IsSecretValue(oldPoint) or IsSecretValue(oldRelative) or IsSecretValue(oldRelativePoint))
+            and oldPoint == point and oldRelative == relative and oldRelativePoint == relativePoint then return end
+        frame:ClearAllPoints()
+        frame:SetPoint(point, relative, relativePoint, x, y)
+    end
+    function Util.SetSizeOnce(frame, width, height)
+        local oldWidth, oldHeight = frame:GetSize()
+        if Same(oldWidth, width) and Same(oldHeight, height) then return end
+        frame:SetSize(width, height)
+    end
+end
+
 --- Run the full DB bootstrap only while MSUF_DB does not exist yet. The lookup
 --- stays late-bound because State/MSUF_Defaults.lua loads after this file: a
 --- call while the core is still loading, before Defaults, does nothing.

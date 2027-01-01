@@ -28,6 +28,7 @@ local ApplyPowerBarEmbedLayout = shared.ApplyPowerBarEmbedLayout
 local CP_ApplyRoundedSurface = shared.CP_ApplyRoundedSurface
 local CP_LevelOffset = shared.CP_LevelOffset
 local Snap = MSUF.Require("MSUF_Snap", "ClassPower/MSUF_CP_Layout.lua")
+local SetOnlyPoint, SetSizeOnce = MSUF.Util.SetOnlyPoint, MSUF.Util.SetSizeOnce
 local PixelSize = MSUF.Require("MSUF_GetPhysicalPixelSize", "ClassPower/MSUF_CP_Layout.lua")
 local GetCooldownAnchorScaledWidth = MSUF.Require("MSUF_GetCooldownAnchorScaledWidth", "ClassPower/MSUF_CP_Layout.lua")
 
@@ -191,7 +192,7 @@ builders.LAYOUT = function(E)
         --- frozen while internal segment/value layout continues to update.
         local positionFrozen = inLockdown
         local positionDeferred = false
-        CP.container:SetSize(userW, h)
+        SetSizeOnce(CP.container, userW, h)
         if inLockdown and CP.container._msufPositionInitialized ~= true
             and b.classPowerAnchorToCooldown == true then
             if ApplyCachedScreenPosition(CP.container, "classpower", "classpower") then
@@ -212,7 +213,6 @@ builders.LAYOUT = function(E)
             end
         end
 
-        if not positionFrozen then CP.container:ClearAllPoints() end
         if b.classPowerAnchorToCooldown == true and not positionFrozen then
             local ecv = not inLockdown and (
                 GetEffectiveCooldownFrame("EssentialCooldownViewer") or EssentialCooldownViewer
@@ -232,7 +232,7 @@ builders.LAYOUT = function(E)
                 elseif CP_CooldownAnchorStacksAbove(anchorFrame) then
                     lockPoint, anchorPoint = "BOTTOM", "TOP"
                 end
-                CP.container:SetPoint(lockPoint, anchorFrame, anchorPoint, oX, oY)
+                SetOnlyPoint(CP.container, lockPoint, anchorFrame, anchorPoint, oX, oY)
                 if CP.container:GetCenter() ~= nil then
                     --- The link stays live; the provider chain resolves to a
                     --- real rect, so the container renders and follows it.
@@ -241,8 +241,7 @@ builders.LAYOUT = function(E)
                     CP.container._msufStableExternalAnchor = anchorFrame
                     CacheScreenPosition(CP.container, "classpower", "classpower", lockPoint)
                 else
-                    CP.container:ClearAllPoints()
-                    CP.container:SetPoint("TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
+                    SetOnlyPoint(CP.container, "TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
                     CP.container._msufDirectCooldownAnchor = nil
                     CP.container._msufHardLockPoint = nil
                     CP.container._msufStableExternalAnchor = nil
@@ -253,7 +252,7 @@ builders.LAYOUT = function(E)
                     CP.container._msufHardLockPoint = IS_CLASSIC
                         and (CP.container._msufHardLockPoint or "TOP") or "BOTTOM"
                 else
-                    CP.container:SetPoint("TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
+                    SetOnlyPoint(CP.container, "TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
                     CP.container._msufDirectCooldownAnchor = nil
                     CP.container._msufHardLockPoint = nil
                 end
@@ -261,7 +260,7 @@ builders.LAYOUT = function(E)
             end
         else
             if not positionFrozen then
-                CP.container:SetPoint("TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
+                SetOnlyPoint(CP.container, "TOPLEFT", playerFrame, "TOPLEFT", insetX + oX, -(2 - oY))
                 CP.container._msufDirectCooldownAnchor = nil
                 CP.container._msufHardLockPoint = nil
                 CP.container._msufStableExternalAnchor = nil
