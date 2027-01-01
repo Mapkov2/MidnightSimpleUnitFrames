@@ -2205,10 +2205,17 @@ local function PaintNameBanner(frame, conf)
   local clip = frame._msufNameClipFrame
   local label = clip and clip:IsShown() and clip or frame.nameText
   local strip = banner.strip
-  -- Use saved, public colour settings only. Class and reaction names stay
-  -- readable on graphite without overwriting existing text settings.
-  local dark = conf.nameColorMode ~= "CUSTOM"
-    or .213 * (conf.nameColorR or 1) + .715 * (conf.nameColorG or 1) + .072 * (conf.nameColorB or 1) > .47
+  -- Use the profile's resolved custom colour, never live class or reaction colours.
+  local spec = frame.MSUFSpec
+  local text = spec and spec.text
+  local r, g, b
+  if text then
+    local color = text.nameCustomColor
+    if color then r, g, b = color.r, color.g, color.b end
+  else
+    r, g, b = select(4, UF.Config.ResolveNameColorFlags(MSUF_DB and MSUF_DB.general, conf))
+  end
+  local dark = not r or .213 * r + .715 * g + .072 * b > .47
   if dark ~= banner.dark then
     if dark then strip:SetVertexColor(.054, .081, .127, .87)
     else strip:SetVertexColor(1, 1, 1, 1) end

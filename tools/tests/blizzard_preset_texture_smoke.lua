@@ -224,4 +224,59 @@ Check(ResolveTexture(late) == lucent, "late registration retained the global pat
 Check(castbars.GetCastbarTexture() == lucent, "late registration retained the castbar foreground")
 Check(castbars.GetCastbarBackgroundTexture() == lucent, "late registration retained the castbar background")
 
+-- Inherited and local custom names need identical banner contrast.
+local target, unit = frames.target, db.target
+unit.showName, unit.texLayerEnabled, unit.texLayerNameBanner = true, true, true
+unit.texLayerAnchorTarget = "HEALTH_FIT"
+unit.fontStyle = { nameColorMode = false, nameClassColor = false }
+local function Custom(scope, value)
+    scope.nameColorMode = "CUSTOM"
+    scope.nameColorR, scope.nameColorG, scope.nameColorB = value, value, value
+end
+local function ExpectBanner(painted, white, label)
+    local banner = painted._msufNameBanner
+    Check(banner and banner:IsShown(), label .. " banner missing")
+    local r, g, b, a = banner.strip:GetVertexColor()
+    if white then
+        Check(r == 1 and g == 1 and b == 1 and a == 1, label .. " expected white banner")
+    else
+        Check(r == .054 and g == .081 and b == .127 and a == .87, label .. " expected graphite banner")
+    end
+end
+local function PaintBanner(label, value, white)
+    target.MSUFSpec = UF.Config.CompileSpec("target", {}, false, db)
+    if value then
+        mw.core.UFText.ApplyNameTextColor(target, "target")
+        local r, g, b = target.nameText:GetTextColor()
+        Check(r == value and g == value and b == value, label .. " wrong name colour")
+    end
+    Check(TextureLayer.RefreshPublic("target"), label .. " refresh failed")
+    ExpectBanner(target, white, label)
+    sample.MSUFSpec = target.MSUFSpec
+    TextureLayer.PaintSample(sample, "target", 80, 100, "MAGE", nil, true)
+    ExpectBanner(sample, white, label .. " sample")
+    sample.MSUFSpec = nil
+    TextureLayer.PaintSample(sample, "target", 80, 100, "MAGE", nil, true)
+    ExpectBanner(sample, white, label .. " without spec")
+end
+Custom(db.general, .05)
+PaintBanner("inherited dark", .05, true)
+local previewSpec = target.MSUFSpec
+Custom(db.general, .95)
+PaintBanner("inherited bright", .95, false)
+-- A preview may still use a different profile from the active DB.
+sample.MSUFSpec = previewSpec
+TextureLayer.PaintSample(sample, "target", 80, 100, "MAGE", unit, true)
+ExpectBanner(sample, true, "preview profile")
+unit.fontStyle.nameColorMode = true
+Custom(unit, .05)
+PaintBanner("local dark", .05, true)
+Custom(db.general, .05)
+Custom(unit, .95)
+PaintBanner("local bright", .95, false)
+unit.nameColorMode = "DEFAULT"
+PaintBanner("local default", nil, false)
+unit.fontStyle.nameColorMode, unit.fontStyle.nameClassColor, unit.nameClassColor = false, true, true
+PaintBanner("local class", nil, false)
+
 print("blizzard_preset_texture_smoke: " .. checks .. " checks passed (" .. flavor .. ")")
