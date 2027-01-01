@@ -1170,6 +1170,7 @@ do
             local open = Shown()
             for label, write in pairs({
                 ["an arrow key step"] = function() EM2.Nudge.By(1, 0) end,
+                ["a toolbar reset"] = function() EM2.HUD.ResetCurrentPosition() end,
                 ["an applied position"] = function() EM2.Util.ApplySettingsForKeySafe(key) end,
                 ["a full apply"] = function() EM2.Util.ApplyAllSettingsSafe() end,
             }) do
