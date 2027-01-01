@@ -7,10 +7,16 @@ local flavor = arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local Menu = dofile(root .. "/tools/tests/menu_core_world.lua")
 local reports, passed = {}, 0
+local zone = { instance = "none", warMode = false, flagged = false }
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     Menu.ApplyCoreTocMetadata(h.world)
     Menu.InstallNativeUnitInputs(h.world)
     h.env.MAX_BOSS_FRAMES = 5
+    h.env.IsInInstance = function() return zone.instance ~= "none", zone.instance end
+    h.env.C_PvP = { IsWarModeDesired = function() return zone.warMode end }
+    h.env.UnitIsPVP = function() return zone.flagged end
+    h.env.UnitIsPVPFreeForAll = function() return false end
+    h.env.UnitIsMercenary = function() return false end
     h.env.AbbreviateNumbers, h.env.AbbreviateLargeNumbers, h.env.BreakUpLargeNumbers = tostring, tostring, tostring
     h.env.geterrorhandler = function() return function(message) reports[#reports + 1] = tostring(message) end end
     if arg[3] and arg[3] ~= "-" then
@@ -190,6 +196,70 @@ Case("cooldown-width-timer-regen", function()
     assert(bar:GetWidth() == 417, "width timer wrote protected geometry in combat")
     Regen()
     assert(bar:GetWidth() == 451 and later:GetWidth() == 451, "combat-deferred batch did not drain on regen")
+end)
+
+Case("pvp-context-regen", function()
+    if arg[4] == "measure" then return end
+    local driver = UF.pvpIndicatorContextDriver
+    h.core.GF.GetConf("party").enabled = true
+    h.core.GF.InvalidateCompiledSpecs("party")
+    h.core.GF.RefreshHeaderLayout()
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    local member = assert(h.core.GF.FrameForUnit("party1"), "no party member frame")
+    local refresh, refreshes = UF.RefreshElements, 0
+    UF.RefreshElements = function(...)
+        refreshes = refreshes + 1
+        return refresh(...)
+    end
+    local function Move(instance)
+        zone.instance = instance
+        h:Event("PLAYER_ENTERING_WORLD", false, false)
+        h:Event("ZONE_CHANGED_NEW_AREA")
+        h:RunTimers()
+    end
+    local function Check(expected, when)
+        local player = UF.frames.player.pvpIndicatorIcon
+        assert((player ~= nil and player:IsShown() == true) == expected, when .. ": wrong player PvP icon")
+        local status = member._msufGFStatusRuntimeStatus
+        assert((status ~= nil and status.pvp.enabled == true) == expected, when .. ": wrong group PvP icon")
+    end
+    local function Armed() return driver.events.PLAYER_REGEN_ENABLED ~= nil end
+    zone.flagged = true
+    for _, case in ipairs({
+        { "none", "raid", true, true, false }, { "raid", "none", true, false, true },
+        { "none", "pvp", false, false, true }, { "arena", "none", false, true, false },
+    }) do
+        local from, to, before, after = case[1], case[2], case[4], case[5]
+        local label = from .. " to " .. to
+        zone.warMode = case[3]
+        h:Event("WAR_MODE_STATUS_UPDATE", zone.warMode)
+        Move(from)
+        Check(before, label .. ", start")
+        Move(to)
+        Check(after, label .. ", no combat")
+        Move(from)
+        assert(not Armed(), label .. ": the driver waits for a combat end without combat")
+        h.widgets:SetCombat(true)
+        refreshes = 0
+        Move(to)
+        Check(before, label .. ", in combat")
+        assert(refreshes == 0, label .. ": PvP specs were rebuilt in combat")
+        Regen()
+        Check(after, label .. ", combat end")
+        assert(refreshes == 1 and not Armed(), label .. ": combat end did not finish with one refresh")
+        Regen()
+        assert(refreshes == 1, label .. ": the next combat end refreshed again")
+    end
+    -- In and out again in one fight: nothing changed, so nothing is rebuilt.
+    h.widgets:SetCombat(true)
+    refreshes = 0
+    Move("raid")
+    Move("none")
+    Regen()
+    assert(refreshes == 0 and not Armed(), "an unchanged PvP context was rebuilt at combat end")
+    UF.RefreshElements = refresh
 end)
 
 print("PASS pending native writes: " .. passed .. " cases (" .. flavor .. ")")

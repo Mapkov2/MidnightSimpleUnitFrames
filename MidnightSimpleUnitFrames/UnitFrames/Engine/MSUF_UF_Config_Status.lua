@@ -298,12 +298,18 @@ end
 
 if not UF.pvpIndicatorContextDriver then
   local pvpDriver = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
-  pvpDriver:SetScript("OnEvent", function(_, event, arg1, arg2)
+  pvpDriver:SetScript("OnEvent", function(self, event, arg1, arg2)
     if TARGET_PVP_SCOPE_EVENTS[event] then RefreshTargetPVPScope() end
     -- This driver owns cold recompilation only. PvP textures already have their
     -- native per-frame event routing, so never query context or rebuild UF/GF
-    -- specs in combat.
+    -- specs in combat. One combat end catches up with a context that changed.
     if InCombatLockdown and InCombatLockdown() then
+      self:RegisterEvent("PLAYER_REGEN_ENABLED")
+      return
+    end
+    if event == "PLAYER_REGEN_ENABLED" then
+      self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+      UF.RefreshPVPIndicatorContext()
       return
     end
     if event == "PLAYER_FLAGS_CHANGED" then
