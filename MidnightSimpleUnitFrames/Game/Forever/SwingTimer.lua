@@ -408,6 +408,7 @@ local function RememberShot(speed)
     if Public(speed) then shotDuration = type(speed) == "number" and speed > 0 and speed or nil end
 end
 
+local StyleLaneSurface
 local function RefreshVisibility()
     local main, off, ranged = UnitAttackSpeed("player")
     equippedOff, equippedRanged = Equipped(off), Equipped(ranged)
@@ -431,7 +432,22 @@ local function RefreshVisibility()
         -- The off-hand lane draws the off-hand timer inside the main-hand bar.
         local lane = frame.hand == "off" and frames.main.config.offhandLane == true
             and frames.main.config.display == "bar" and frames.main.handlesSwings == true
-        if frame.Lane then frame.Lane:SetShown(lane and shown and frame.handlesSwings and frames.main:IsShown() or false) end
+        if frame.Lane then
+            local visible = lane and shown and frame.handlesSwings and frames.main:IsShown() or false
+            frame.Lane:SetShown(visible and not staged)
+            local sample = visible and staged or false
+            if sample and not frame.previewLaneStyled then
+                -- Keep the Fighting sample independent of the live duration driver.
+                if not frame.PreviewLane then frame.PreviewLane = CreateSurface(frames.main) end
+                StyleLaneSurface(frames.main, frame, frame.PreviewLane)
+                frame.PreviewLane:SetValue(frames.main.config.fill == "elapsed" and 0.35 or 0.65)
+                frame.previewLaneStyled = true
+            end
+            if sample ~= (frame.previewLaneShown == true) then
+                frame.PreviewLane:SetShown(sample)
+                frame.previewLaneShown = sample
+            end
+        end
         if lane then shown = false end
         frame:SetShown(shown == true)
         frame:EnableMouse(staged == true)
@@ -440,19 +456,20 @@ local function RefreshVisibility()
         frame.Bar:SetShown(barShown and not preview)
         if staged then
             frame.binding:SetEnabled(false)
-            if barShown and not frame.PreviewBar then
-                -- A static surface never inherits the live native duration driver.
-                frame.PreviewBar = CreateSurface(frame)
-                StyleSurface(frame.PreviewBar, cfg, frame.inset, frame.texture)
+            if barShown and not lane then
+                if not frame.PreviewBar then
+                    frame.PreviewBar = CreateSurface(frame)
+                    StyleSurface(frame.PreviewBar, cfg, frame.inset, frame.texture)
+                end
+                frame.PreviewBar:SetValue(cfg.fill == "remaining" and 0.35 or 0.65)
             end
-            if frame.PreviewBar then frame.PreviewBar:SetValue(cfg.fill == "remaining" and 0.35 or 0.65) end
             frame.Time:SetText("1.2")
         elseif frame.endsAt and frame.endsAt > GetTime() then
             BindTimer(frame)
         else
             Stop(frame)
         end
-        if frame.PreviewBar then frame.PreviewBar:SetShown(staged and barShown or false) end
+        if frame.PreviewBar then frame.PreviewBar:SetShown(staged and barShown and not lane or false) end
         if not shown then frame.binding:SetEnabled(false) end
     end
     -- Keep combat-only bars subscribed before their first swing reveals them.
@@ -734,14 +751,8 @@ local function SyncCueEvents()
 end
 -- The off-hand lane: a strip along the main-hand bar's far edge (its right
 -- side when vertical) in the off-hand bar's own colour.
-local function StyleLane(main, off)
-    local cfg = main.config
-    if not (cfg.offhandLane and cfg.display == "bar") then
-        if off.Lane then off.Lane:Hide() end
-        return
-    end
-    if not off.Lane then off.Lane = CreateSurface(main) end
-    local lane, inset = off.Lane, main.inset
+StyleLaneSurface = function(main, off, lane)
+    local cfg, inset = main.config, main.inset
     local vertical = cfg.direction == "UP" or cfg.direction == "DOWN"
     local innerSize = (vertical and cfg.width or cfg.height) - 2 * inset
     local thickness = math.min(innerSize / 2, math.max(2, math.floor(innerSize / 3 + 0.5)))
@@ -764,6 +775,16 @@ local function StyleLane(main, off)
     lane.Background:SetTexture(main.texture)
     lane.Background:SetVertexColor(0, 0, 0)
     lane.Background:SetAlpha(0.5)
+end
+
+local function StyleLane(main, off)
+    local cfg = main.config
+    if not (cfg.offhandLane and cfg.display == "bar") then
+        if off.Lane then off.Lane:Hide() end
+        return
+    end
+    if not off.Lane then off.Lane = CreateSurface(main) end
+    StyleLaneSurface(main, off, off.Lane)
 end
 
 local function StyleFonts(frame, cfg)
@@ -1008,6 +1029,7 @@ function Swing.Apply()
         local hand = HANDS[i]
         Style(frames[hand] or CreateBar(hand), cfg[hand])
     end
+    frames.off.previewLaneStyled = nil
     StyleLane(frames.main, frames.off)
     SuppressNative()
     ResolveCue()
@@ -1052,6 +1074,10 @@ local function Disable()
         end
         frame.rangeEnabled, frame.rangeFallback, frame.outside, frame.reachShown = false, false, false, nil
         if frame.Lane then frame.Lane:Hide() end
+        if frame.previewLaneShown then
+            frame.PreviewLane:Hide()
+            frame.previewLaneShown = false
+        end
     end
     if frames.main and frames.main.Cue then frames.main.Cue:Hide() end
     cueSpell, cueTitled = nil, false

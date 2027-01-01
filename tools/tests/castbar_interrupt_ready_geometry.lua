@@ -68,6 +68,55 @@ local function CorePath(world, suffix)
     end
 end
 
+-- The combined strip belongs to the main bar even when the off-hand frame is hidden.
+if not arg[2] or arg[2] == "Forever" then
+    local speed = 1.8
+    local world = World.New(root, { flavor = "Forever", setup = function(env)
+        env.UnitAttackSpeed = function() return 2.6, speed end
+    end })
+    local env, swing = world.env, world.core.SwingTimer
+    env.MSUF_DB = {}
+    assert(swing.SetEnabled(true))
+    local main = assert(world:Named("MSUF_SwingTimer_main"))
+    local off = assert(world:Named("MSUF_SwingTimer_off"))
+    assert(swing.SetPreview(true))
+    assert(off:IsShown() and off.PreviewBar:IsShown() and off.PreviewBar:GetValue() == 0.65)
+    assert(swing.SetPreview(false))
+    assert(swing.Set("main", "offhandLane", true))
+    local live = assert(off.Lane)
+    local function LiveSwing()
+        world:Broadcast("PLAYER_SWING", 1.8, env.Enum.PlayerSwingType.OffHand)
+        assert(live:IsShown() and live.timerDuration:IsActive() and not off:IsShown())
+    end
+    LiveSwing()
+    assert(swing.SetPreview(true))
+    local sample = off.PreviewLane
+    assert(sample and sample:IsShown() and sample:GetParent() == main and sample:GetValue() == 0.35,
+        "combined elapsed preview must show the Fighting off-hand strip on the main bar")
+    assert(not live:IsShown() and live.timerDuration:IsZero() and not off:IsShown())
+    assert(swing.Set("main", "offhandLane", false))
+    assert(off:IsShown() and off.PreviewBar:IsShown() and not sample:IsShown())
+    assert(swing.Set("main", "offhandLane", true))
+    assert(swing.Set("main", "fill", "remaining"))
+    world:Broadcast("WEAPON_SLOT_CHANGED")
+    assert(off.PreviewLane == sample and sample:IsShown() and sample:GetValue() == 0.65)
+    assert(swing.SetPreview(false))
+    assert(not sample:IsShown())
+    LiveSwing()
+    assert(swing.StartMove("main", function() end))
+    assert(main.dragging and sample:IsShown() and not live:IsShown() and sample:GetValue() == 0.65)
+    speed = nil
+    world:Broadcast("WEAPON_SLOT_CHANGED")
+    assert(not sample:IsShown() and not live:IsShown())
+    speed = 1.8
+    world:Broadcast("WEAPON_SLOT_CHANGED")
+    assert(sample:IsShown() and not live:IsShown())
+    swing.StopMove(true)
+    assert(not sample:IsShown())
+    LiveSwing()
+    assert(#world.errors == 0, table.concat(world.errors, " | "))
+end
+
 local function RunClient(flavor, ptr)
     local world = World.New(root, { flavor = flavor, setup = function(env)
         if flavor == "Mainline" then
