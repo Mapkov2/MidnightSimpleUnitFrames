@@ -23,7 +23,6 @@ function Providers.RequireFactory(key)
 end
 local CreateFrame = CreateFrame
 local UnitExists = UnitExists
-local UnitIsConnected = UnitIsConnected
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitHealthPercent = MSUF.Client.HealthAlpha or UnitHealthPercent
@@ -41,6 +40,7 @@ local type = type
 local CurveAPI = C_CurveUtil
 local LuaCurveType = Enum and Enum.LuaCurveType
 local ReadUnitExistsCached = UF.ReadUnitExistsCached
+local ReadConnectedCached = UF.ReadConnectedCached
 -- The saved overlay anchor modes (MSUF_UF_Shared.lua). The layout, clip and update
 -- paths compare the follow modes per event, so those two are plain upvalues.
 local ABSORB_ANCHOR = UF.Shared.ABSORB_ANCHOR
@@ -883,10 +883,30 @@ local function ClearPredictionCache(frame)
   ClearBarValueCache(frame.healAbsorbBar)
 end
 
+-- An offline unit shows no prediction until it is back, whichever event asks for a paint.
+local function HideOfflinePrediction(frame, unit)
+  if frame._msufPredictionConnectionUnit == unit
+    and frame._msufPredictionConnectionOnline == false
+    and (not frame.incomingHealBar or frame.incomingHealBar._msufShown == false)
+    and (not frame.absorbBar or frame.absorbBar._msufShown == false)
+    and (not frame.healAbsorbBar or frame.healAbsorbBar._msufShown == false) then
+    return
+  end
+  frame._msufPredictionConnectionUnit = unit
+  frame._msufPredictionConnectionOnline = false
+  HideBar(frame.incomingHealBar)
+  HideBar(frame.absorbBar)
+  HideBar(frame.healAbsorbBar)
+  HideOverAbsorbGlow(frame)
+  ClearPredictionCache(frame)
+end
+
 -- ClearPredictionCache rationale: docs/uf-responsibility-notes.md.
 local function FlushFlatPrediction(frame, mask)
   if type(mask) ~= "number" then mask = 7 end
   local unit = frame.MSUFUnitKey
+  -- This writer paints without a cache test, so an offline unit takes the path that asks for its connection.
+  if frame._msufPredictionConnectionOnline == false then return UpdateFull(frame, nil, unit, nil, nil, true) end
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
   local doHeal = (mask % 2) >= 1 and frame._msufPredictionHealActive == true and frame.incomingHealBar
   local doAbsorb = (mask % 4) >= 2 and frame._msufPredictionAbsorbActive == true and frame.absorbBar
@@ -1455,47 +1475,15 @@ function Prediction.UpdateConnectionState(frame, event, unit, seedHP, seedMaxHP)
     return UpdateFull(frame, event, unit, seedHP, seedMaxHP)
   end
 
-  local state = frame._msufUnitState
-  local connectedKnown = state
-    and state.ready == true
-    and issecretvalue(unit) ~= true
-    and state.unit == unit
-    and frame._msufDispatchActive == true
-    and state.dispatchToken == frame._msufDispatchToken
-    and state.connectedKnown == true
-  local connected
-  if connectedKnown then
-    connected = state.connected
-  elseif UnitIsConnected then
-    connected = UnitIsConnected(unit)
-    if issecretvalue(connected) == true or connected == nil then
-      connected = nil
-    else
-      connected = connected == true or connected == 1
-    end
+  local connected, known
+  if issecretvalue(unit) ~= true then connected, known = ReadConnectedCached(frame, unit) end
+  if known ~= true then
+    connected = nil
+  elseif connected == false then
+    return HideOfflinePrediction(frame, unit)
   end
 
   local connectionUnit = frame._msufPredictionConnectionUnit
-  if connected == false then
-    if issecretvalue(unit) ~= true
-      and connectionUnit == unit
-      and frame._msufPredictionConnectionOnline == false
-      and (not frame.incomingHealBar or frame.incomingHealBar._msufShown == false)
-      and (not frame.absorbBar or frame.absorbBar._msufShown == false)
-      and (not frame.healAbsorbBar or frame.healAbsorbBar._msufShown == false) then
-      return
-    end
-    frame._msufPredictionConnectionUnit = issecretvalue(unit) ~= true and unit or nil
-    frame._msufPredictionConnectionOnline = false
-    HideBar(frame.incomingHealBar)
-    HideBar(frame.absorbBar)
-    HideBar(frame.healAbsorbBar)
-    HideOverAbsorbGlow(frame)
-    ClearPredictionCache(frame)
-    return
-  end
-
-  connectionUnit = frame._msufPredictionConnectionUnit
   local cacheUnit = frame._msufPredictionCacheUnit
   if connected == true
     and issecretvalue(unit) ~= true
@@ -1838,6 +1826,11 @@ UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedA
   if not plan and event and GATED_PREDICTION_EVENTS[event] then return end
   plan = frame._msufPredictionFullPlan
   if not plan then return end
+  if unitSecret ~= true then
+    local connected, known = ReadConnectedCached(frame, unit)
+    if known == true and connected == false then return HideOfflinePrediction(frame, unit) end
+  end
+  if frame._msufPredictionConnectionOnline == false then frame._msufPredictionConnectionOnline = nil end
   -- Unit change, faction change or a cold cache: the one hostility decision.
   ResolveOverAbsorbOverlay(frame, cfg, unit, unitSecret)
   -- The token stays the same when the unit behind it changes, so its alpha is stale.

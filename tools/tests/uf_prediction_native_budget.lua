@@ -88,3 +88,91 @@ if arg[2] == "Mainline" then
     assert(w.group._msufPredictionMask == 2, "absorb-only test did not select its writer")
     NestedAbsorb(w.group)
 end
+
+-- An offline unit keeps its bars hidden whichever event or writer asks, until it is back.
+-- A repeated event then reads only the connection: no amount, no bar write.
+do
+    local World = dofile(root .. "/tools/tests/health_tick_world.lua")
+    local state, w = {}, nil
+    w = World.New(root, arg[2], { beforeFile = function(_, env)
+        env.UnitCanAttack = function() return false end
+        env.UnitGetTotalHealAbsorbs = function()
+            if state.w and state.w.S.secret then return state.w.Secrets.New("number") end
+            return 0.05 * World.MAX_HEALTH
+        end
+    end })
+    state.w = w
+    local S, BARS = w.S, { heal = "incomingHealBar", absorb = "absorbBar", healAbsorb = "healAbsorbBar" }
+    local DATA = { "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_MAXHEALTH" }
+    w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+    local function Case(frame, name, want)
+        local unit, cfg = frame.MSUFUnitKey, frame.MSUFSpec.prediction
+        for key, value in pairs(want) do cfg[key] = value end
+        w.core.UF.elements.Prediction.Apply(frame, frame.MSUFSpec)
+        local function Shown(expected, step)
+            for key, field in pairs(BARS) do
+                local bar = frame[field]
+                assert((bar and bar:IsShown() or false) == (expected and cfg[key] == true),
+                    ("%s %s%s: %s is %s"):format(arg[2], name, S.secret and " protected" or "", field, step))
+            end
+            local glow = frame.overAbsorbGlowBar
+            assert(expected or not (glow and glow:IsShown()), name .. ": the overflow edge is " .. step)
+        end
+        local function Connect(online)
+            S.connected = online
+            w:Fire(frame, unit, "UNIT_CONNECTION", online)
+        end
+        S.pct, S.absorb, S.incoming = 0.5, 0.2, 0.1
+        Connect(true)
+        w:Prime(frame, unit)
+        w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+        Shown(true, "hidden on an online unit")
+        for _, event in ipairs(DATA) do
+            Connect(false)
+            Shown(false, "shown after the disconnect")
+            S.absorb = S.absorb + 0.01
+            w:Fire(frame, unit, event)
+            Shown(false, "back on an offline unit after " .. event)
+            w:Fire(frame, unit, "UNIT_HEALTH")
+            w:StartCounting()
+            w:Fire(frame, unit, event)
+            local calls = w:StopCounting()
+            Shown(false, "back on an offline unit after another " .. event)
+            if event ~= "UNIT_MAXHEALTH" then
+                assert((calls.UnitIsConnected or 0) <= 1 and not calls.SetValue and not calls.SetShown
+                    and not calls.UnitGetTotalAbsorbs and not calls.UnitGetIncomingHeals, name .. ": offline " .. event .. " is not idle")
+            end
+            Connect(true)
+            Shown(true, "missing after the reconnect")
+        end
+        if unit == "target" then
+            S.connected = false
+            w:Fire(frame, nil, "PLAYER_TARGET_CHANGED")
+            Shown(false, "shown on an offline target")
+            w:Fire(frame, unit, "UNIT_ABSORB_AMOUNT_CHANGED")
+            Shown(false, "back on an offline target")
+            S.connected = true
+            w:Fire(frame, nil, "PLAYER_TARGET_CHANGED")
+            Shown(true, "missing on an online target")
+            w:Fire(frame, unit, "UNIT_ABSORB_AMOUNT_CHANGED")
+            Shown(true, "missing on an online target after its next shield")
+        end
+        -- The menu's test bars do not depend on the unit.
+        Connect(false)
+        cfg.test, cfg.healTest, cfg.absorbTest, cfg.healAbsorbTest = true, cfg.heal, cfg.absorb, cfg.healAbsorb
+        w.core.UF.elements.Prediction.Apply(frame, frame.MSUFSpec)
+        w.core.UF.elements.Prediction.Update(frame, "MSUF_APPLY", unit)
+        Shown(true, "missing in the test mode")
+        cfg.test, cfg.healTest, cfg.absorbTest, cfg.healAbsorbTest = false, nil, nil, nil
+        S.connected = true
+    end
+    for _, secret in ipairs(arg[2] == "Mainline" and { false, true } or { false }) do
+        S.secret = secret
+        for _, frame in ipairs({ w.single, w.group }) do
+            Case(frame, "all bars", { heal = true, absorb = true, healAbsorb = true, overAbsorbOverlay = true })
+            Case(frame, "plain bars", { heal = true, absorb = true, healAbsorb = true, overAbsorbOverlay = false })
+            Case(frame, "shield only", { heal = false, absorb = true, healAbsorb = false, overAbsorbOverlay = true })
+        end
+    end
+end
+print("PASS uf_prediction_native_budget offline: " .. arg[2])
