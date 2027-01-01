@@ -2010,11 +2010,6 @@ do
         if arg1 == addonName or arg1 == "MidnightSimpleUnitFrames" then
           UpdateSlantedBarState()
           RegisterRoundedModule()
-          if IsEnabled() then
-            -- Login must bind the Borders/Power callbacks as well as export
-            -- the global hooks; the module registry is not initialized here.
-            SetRoundedCallbacksActive(true)
-          end
           f:RegisterEvent("PLAYER_LOGIN")
           if f.UnregisterEvent then f:UnregisterEvent("ADDON_LOADED") end
         end
@@ -2032,6 +2027,12 @@ do
         end
       end
     end)
+    -- New frames seal their dispel shape at once. The bus hears PLAYER_LOGIN before the frame loaders do, and this
+    -- key after the profile variant: the callbacks follow the settings the frames are built with.
+    MSUF.EventBus:Register("PLAYER_LOGIN", "MSUF_UF_ROUNDED_LOGIN", function()
+      UpdateSlantedBarState()
+      if IsEnabled() then SetRoundedCallbacksActive(true) end
+    end, nil, true)
 end
 
 RegisterRoundedModule()

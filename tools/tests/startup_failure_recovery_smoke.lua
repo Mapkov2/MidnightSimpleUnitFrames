@@ -265,7 +265,96 @@ local function VersionCheck(saved)
     Toggle(false, "second OFF")
 end
 
+-- A native aura button seals its dispel regions when the frame is built at login: they need the shape of the variant
+-- that is active then, not the one of the base profile.
+local function VariantShape()
+    local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
+    local chunks = {}
+    local function Login(bars, target, context, patch)
+        local sealed = {}
+        local h = Harness.New(root, flavor, { compiledChunks = chunks, beforeBoot = function(h)
+            local w, env, M = h.world, h.env, h.widgets.Methods
+            Menu.ApplyCoreTocMetadata(w)
+            Menu.InstallNativeUnitInputs(w)
+            env.MAX_BOSS_FRAMES, env.TotemFrame = 5, false
+            env.INVSLOT_MAINHAND, env.INVSLOT_OFFHAND = 16, 17
+            env.UnitClass = function() return "Druid", "DRUID", 11 end
+            env.UnitCanAssist = function() return true end
+            env.IsInInstance = function() return false, "none" end
+            env.C_AddOns.IsAddOnLoaded = function() return true end
+            h:SetRoster({ "player", "party1" })
+            local function Noop() end
+            for _, name in ipairs({ "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
+                "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraGroup", "SetAuraSlotFilterString",
+                "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint",
+                "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize", "SetCancelAuraButtons", "UpdateAllAuras",
+                "SetIcon", "ClearIcon", "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar",
+                "SetDurationText", "ClearDurationText", "SetApplicationCount", "ClearApplicationCount", "SetDispelTypeText",
+                "ClearDispelTypeText", "ClearDispelTypeTextures" }) do
+                M[name] = Noop
+            end
+            function M:SetEnabled(enabled) self.nativeEnabled = enabled end
+            function M:IsEnabled() return self.nativeEnabled ~= false end
+            function M:SetUnit(unit) self.nativeUnit = unit end
+            function M:GetUnit() return self.nativeUnit end
+            function M:GetOnUpdateMode() return 1 end
+            -- Blizzard_CustomAuraContainer: AddAuraSlot builds the button at once and its regions are final afterwards.
+            function M:AddAuraSlot(_, _, slot) slot.initializeFrame(env.CreateFrame("Button", nil, self)) end
+            function M:AddDispelTypeTexture(region)
+                local sensor, owner = region:GetParent()._msufA3DispelSensor, self
+                while owner and not owner.MSUFUnitKey do owner = owner:GetParent() end
+                if owner and (sensor == "border" or sensor == "overlay") then
+                    sealed[(owner._msufIsGroupFrame and "group " or owner.MSUFUnitKey .. " ") .. sensor] =
+                        #region.masks > 0 and "masked" or tostring(region.texture):find("rounded", 1, true) and "rounded" or "square"
+                end
+            end
+            local boot, loadGraph = w.Boot, w.LoadGraph
+            function w:LoadGraph(name, ...) if name ~= options then return loadGraph(self, name, ...) end end
+            function w:Boot()
+                local result = boot(self)
+                target.unitDispelOverlayEnabled = true
+                local profile = { _msufProfileSchema = self.core.ProfilePolicy.CurrentSchema, bars = bars, target = target,
+                    general = { unitDispelOwnershipVersion = 1 }, gf_party = { enabled = true },
+                    profileVariants = patch and { version = 1, entries = {
+                        { name = "Shape", enabled = true, conditions = { context = context }, patch = patch } } } or nil }
+                rawset(env, "MSUF_GlobalDB", { profiles = { Default = profile },
+                    char = { [self.core.GetCharacterProfileKey(true)] = { activeProfile = "Default" } } })
+                return result
+            end
+        end })
+        local early = h.core.Public.RoundedUF_PrepareDispelOverlay ~= nil
+        h:RunTimers()
+        h:Event("PLAYER_ENTERING_WORLD", false, true)
+        h:Event("GROUP_ROSTER_UPDATE")
+        h:RunTimers()
+        h:RunDeferred()
+        return sealed, early, h
+    end
+    local function Check(want, hooked, label, ...)
+        local sealed, early, h = Login(...)
+        for key, shape in pairs(want) do
+            assert(sealed[key] == shape, ("%s, %s: the %s is %s, not %s"):format(flavor, label, key, tostring(sealed[key]), shape))
+        end
+        assert(early == hooked and (h.core.__msufRoundedUF_Hooked == true) == hooked,
+            flavor .. ", " .. label .. ": the shape callbacks do not match the active settings")
+    end
+    local function Round(value) return { { path = { "bars", "roundedFramesEnabled" }, value = value } } end
+    local round = { ["group border"] = "rounded", ["target border"] = "rounded", ["target overlay"] = "masked" }
+    local square = { ["group border"] = "square", ["target border"] = "square", ["target overlay"] = "square" }
+    local split = { ["target border"] = "square", ["target overlay"] = "masked" }
+    Check(round, true, "rounded in the profile", { roundedFramesEnabled = true }, {})
+    Check(split, true, "split health in the profile", {}, { healthTenths = "split" })
+    Check(round, true, "rounded by the variant", {}, {}, "world", Round(true))
+    Check(split, true, "split health by the variant", {}, {}, "world", { { path = { "target", "healthTenths" }, value = "split" } })
+    Check(square, false, "a variant for raids only", {}, {}, "raid", Round(true))
+    Check(square, false, "square by the variant", { roundedFramesEnabled = true }, {}, "world", Round(false))
+end
+
 local count = 0
+if (flavor == "Mainline" or flavor == "Forever") and (not only or only == "shape") then
+    VariantShape()
+    count = count + 1
+end
 if not only or only == "version" then
     VersionCheck()
     VersionCheck(false)
