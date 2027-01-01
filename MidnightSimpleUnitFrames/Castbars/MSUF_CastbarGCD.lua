@@ -129,8 +129,14 @@ local function CreateDetachedSurface(parent, name)
     frame.backgroundBar = background
     frame.castText = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY"))
     frame.castText:SetPoint("LEFT", bar, "LEFT", 3, 0)
+    frame.castText:SetJustifyH("LEFT")
+    frame.castText:SetWordWrap(false)
+    if frame.castText.SetMaxLines then frame.castText:SetMaxLines(1) end
     frame.timeText = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY"))
     frame.timeText:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    frame.timeText:SetJustifyH("RIGHT")
+    frame.timeText:SetWordWrap(false)
+    if frame.timeText.SetMaxLines then frame.timeText:SetMaxLines(1) end
     frame.icon = PixelLayoutRegion(bar:CreateTexture(nil, "ARTWORK"))
     frame.icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
     frame.icon:SetTexCoord(.07, .93, .07, .93)
@@ -165,6 +171,14 @@ function GCD.ApplyDetachedLayer(general)
     if detachedFrame then ns.UF.Layers.ApplyHUDLayer(detachedFrame, general.castbarGCDLayer) end
 end
 
+local function SetDetachedTextSpace(frame, showTime)
+    local room = showTime and frame._msufGCDNameWithTime or frame._msufGCDNameOnly
+    frame._msufGCDTimeShown = showTime
+    frame.timeText:SetShown(showTime)
+    frame.castText:SetWidth(math.max(1, room))
+    frame.castText:SetShown(room > 0)
+end
+
 local function LayoutDetached(frame, g, parent)
     if frame == detachedFrame then
         GCD.ApplyDetachedLayer(g)
@@ -177,7 +191,8 @@ local function LayoutDetached(frame, g, parent)
     end
     PaintGCDColor(frame, g)
     local height = math.max(4, math.min(50, tonumber(g.gcdBarHeight) or 12))
-    frame:SetSize(math.max(40, math.min(600, tonumber(g.gcdBarWidth) or 180)), height)
+    local width = math.max(40, math.min(600, tonumber(g.gcdBarWidth) or 180))
+    frame:SetSize(width, height)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", parent or UIParent, "CENTER", tonumber(g.gcdBarX) or 0, tonumber(g.gcdBarY) or -180)
     local baseAlpha = (tonumber(g.gcdBarOpacity) or 100) / 100
@@ -192,6 +207,26 @@ local function LayoutDetached(frame, g, parent)
     local size = math.min(12, math.max(8, height - 2))
     frame.castText:SetFont(font, size, flags)
     frame.timeText:SetFont(font, size, flags)
+    -- Cache both name widths so a failed or recovered binding only switches the text regions.
+    local inner = width - 6
+    local timer = math.ceil(size * 2.5)
+    local room = inner - timer - 3
+    frame._msufGCDNameOnly = inner
+    frame._msufGCDNameWithTime = room >= size and room or 0
+    frame.timeText:SetWidth(timer)
+    local showTime = g.showGCDBarTime ~= false
+    local wasRequested = frame._msufGCDTimeRequested
+    frame._msufGCDTimeRequested = showTime
+    if frame == detachedFrame and frame._msufGCDActive then
+        -- Only a change of setting needs to bind or disable a running GCD.
+        if showTime and wasRequested == false then
+            Castbars.Runtime:BindNativeTimeText(frame, frame.statusBar._msufTimerDuration, "CURRENT")
+        elseif not showTime and frame._msufNativeTimeBound then
+            Castbars.Runtime:DisableNativeTimeText(frame)
+        end
+        showTime = frame._msufNativeTimeBound == true
+    end
+    SetDetachedTextSpace(frame, showTime)
     frame._msufIdleState = nil
     frame._msufLaidOut = true
 end
@@ -629,8 +664,9 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
     if frame._msufPickupIconShown then frame._msufPickupIconShown = false end
     ApplyTexts(frame, nil, showSpell and spellName or "", nil)
 
+    local timeBound = false
     if (g == nil or g.showGCDBarTime ~= false) and frame.timeText then
-        runtime:BindNativeTimeText(frame, stable, "CURRENT")
+        timeBound = runtime:BindNativeTimeText(frame, stable, "CURRENT")
     else
         runtime:DisableNativeTimeText(frame)
         ApplyTexts(frame, nil, nil, "")
@@ -642,6 +678,9 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
     PaintGCDColor(frame, g)
 
     if frame._msufDetachedGCD then
+        if frame._msufGCDTimeShown ~= timeBound and frame._msufLaidOut then
+            SetDetachedTextSpace(frame, timeBound)
+        end
         RefreshDetached(nil, g)
     else
         -- What the cast before left on the attached bar.

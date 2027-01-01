@@ -372,6 +372,124 @@ do
     world.casting[unitKey] = nil
     world:Fire(focus, "UNIT_SPELLCAST_STOP", unitKey, nil, 133, 44)
 end
+-- The detached preview and live bar share the same one-line layout.
+do
+    local gcd = env.MSUF.Castbars.GCD
+    local frame = gcd.CreateSurface(env.UIParent, true)
+    local settings = { gcdBarHeight = 14, gcdBarWidth = 40 }
+    local function Layout(width, showTime)
+        settings.gcdBarWidth, settings.showGCDBarTime = width, showTime
+        gcd.LayoutSurface(frame, settings, env.UIParent)
+        local name, timer = frame.castText, frame.timeText
+        if showTime then
+            assert(timer:GetWidth() <= width - 6, "timer does not fit the detached bar")
+            assert(timer:IsShown() and timer:GetWidth() > 0, "missing detached countdown")
+            assert(not name:IsShown() or name:GetWidth() + timer:GetWidth() + 9 <= width, "name overlaps GCD time")
+        else
+            assert(not timer:IsShown() and name:IsShown() and name:GetWidth() == width - 6, "hidden timer kept its space")
+        end
+        return name:IsShown()
+    end
+    assert(not Layout(40, true))
+    assert(Layout(300, true))
+    assert(Layout(40, false))
+    assert(not Layout(40, true))
+
+    -- The budget world reuses spell metadata. Exercise the success handler and a live settings sync.
+    world.secretCooldowns, world.secretCasts = false, false
+    env.C_Spell.GetSpellInfo(21562).name = "Power Word: Fortitude"
+    local general = env.MSUF_DB.general
+    general.showGCDBar, general.gcdBarDetached, general.gcdBarCombatOnly = true, true, false
+    general.showGCDBarSpell, general.showGCDBarTime = true, true
+    general.gcdBarWidth, general.gcdBarHeight = 40, 14
+    gcd.GCDBar_RefreshLayout()
+    local live = assert(world:Named("MSUF_DetachedGCDBar"))
+    local name, timer = live.castText, live.timeText
+    local function StartInstant()
+        world.cooldowns[61304] = { startTime = world.clock, total = 1 }
+        world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 21562)
+        world:Advance(0.15)
+    end
+    local function SyncTime(enabled, width)
+        general.showGCDBarTime, general.gcdBarWidth = enabled, width
+        env.MSUF.Castbars.Config.Refresh()
+        gcd.GCDBar_SyncRegistration()
+    end
+    StartInstant()
+    assert(live._msufGCDActive and name:GetText() == "Power Word: Fortitude" and timer:GetText() == "1.0")
+    assert(timer:IsShown() and not name:IsShown(), "long spell covers the native timer")
+    SyncTime(false, 40)
+    assert(live._msufGCDActive and name:IsShown() and name:GetWidth() == 34 and not timer:IsShown(),
+        "active native timer remained in the reclaimed space")
+    SyncTime(true, 40)
+    assert(live._msufNativeTimeBound and timer:IsShown() and not name:IsShown())
+    SyncTime(true, 300)
+    assert(timer:IsShown() and name:IsShown() and name:GetWidth() + timer:GetWidth() + 9 <= live:GetWidth())
+    world:Advance(1)
+
+    SyncTime(false, 40)
+    StartInstant()
+    assert(live._msufGCDActive and not live._msufNativeTimeBound and timer:GetText() == ""
+        and name:IsShown() and name:GetText() == "Power Word: Fortitude")
+    local duration = live.statusBar._msufTimerDuration
+    SyncTime(true, 40)
+    assert(live._msufGCDActive and live._msufNativeTimeBound and timer:IsShown() and timer:GetText() == "1.0"
+        and not name:IsShown() and duration and live._msufDurationTextDuration == duration,
+        "enabling time during a name-only GCD hid the name without binding the countdown")
+    SyncTime(false, 40)
+    assert(live._msufGCDActive and not live._msufNativeTimeBound and not timer:IsShown()
+        and name:IsShown() and name:GetWidth() == 34)
+    world:Advance(1)
+    assert(not live._msufGCDActive and not live._msufNativeTimeBound)
+
+    -- A missing required method can fail a bind after the formatters have been built.
+    local binding = live._msufDurationTextBinding
+    local enable = binding.SetEnabled
+    binding.SetEnabled = nil
+    SyncTime(true, 40)
+    StartInstant()
+    assert(live._msufGCDActive and not timer:IsShown() and name:IsShown() and name:GetWidth() == 34,
+        "failed countdown binding hid the narrow spell name")
+    SyncTime(false, 40)
+    SyncTime(true, 40)
+    assert(live._msufGCDActive and not timer:IsShown() and name:IsShown() and name:GetWidth() == 34)
+    world:Advance(1)
+    binding.SetEnabled = enable
+    StartInstant()
+    assert(live._msufNativeTimeBound and timer:IsShown() and timer:GetText() == "1.0" and not name:IsShown(),
+        "next successful bind inherited the name-only layout")
+    world:Advance(1)
+end
+
+-- Some clients can drive the fill but have no duration text binding at boot.
+do
+    local w = SecretWorld.New(root, { budget = true, setup = function(e)
+        e.C_DurationUtil.CreateDurationTextBinding = nil
+    end })
+    w.core.Public.EnsureDB(true)
+    w:Advance(2)
+    w.secretCooldowns, w.secretCasts = false, false
+    local e = w.env
+    e.C_Spell.GetSpellInfo(21562).name = "Power Word: Fortitude"
+    local general = e.MSUF_DB.general
+    general.showGCDBar, general.gcdBarDetached, general.gcdBarCombatOnly = true, true, false
+    general.showGCDBarSpell, general.showGCDBarTime = true, true
+    general.gcdBarWidth, general.gcdBarHeight = 40, 14
+    e.MSUF.Castbars.GCD.GCDBar_RefreshLayout()
+    local live = assert(w:Named("MSUF_DetachedGCDBar"))
+    local driver = assert(w:Named("MSUF_GCDBarDriver"))
+    for i = 1, 2 do
+        w.cooldowns[61304] = { startTime = w.clock, total = 1 }
+        w:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 21562)
+        w:Advance(0.15)
+        assert(live._msufGCDActive and live.statusBar._msufTimerDuration and live.statusBar:IsShown())
+        assert(live.castText:IsShown() and live.castText:GetWidth() == 34
+            and live.castText:GetText() == "Power Word: Fortitude" and not live.timeText:IsShown(),
+            "a client without duration text lost the name during a working GCD fill")
+        w:Advance(1)
+        assert(not live._msufGCDActive)
+    end
+end
 -- The native text may count the whole queue, but the bar and completion
 -- driver must still follow the current craft. Start with a fresh player,
 -- independent of the preceding cooldown and secret-metadata budget runs.
