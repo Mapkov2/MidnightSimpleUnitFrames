@@ -1204,6 +1204,8 @@ end
 
 local function RangeFrameOnHide(self)
   if SetFrameDriverActive(self, false) then
+    -- Its castbar stays on the screen and would keep the fade of a unit that is long gone.
+    ApplyMul(self, nil)
     QueueVisibilityRuntime()
   end
 end

@@ -136,6 +136,56 @@ Fight("a moved frame, closed by combat", function(moment)
 end)
 Fight("closed by combat in the moment it opens", function() end)
 
+local function NextFrame()
+    h:RunTimers()
+    local driver = h.core.Scheduler.frame
+    local update = driver:GetScript("OnUpdate")
+    if update then update(driver, 1 / 60) end
+end
+-- A castbar stays on the screen when the load condition hides its frame: no fade of the unit it had then. Vanilla has no focus.
+h:EnterCombat()
+for _, unit in ipairs(flavor == "Vanilla" and { "target" } or { "target", "focus" }) do
+    local frame, bar = UF.frames[unit], assert(h.core.Castbars.Frames.Get(unit), "the fixture has no castbar for " .. unit)
+    local function Flip(shown)
+        h.RunSecure(shown and frame.Show or frame.Hide, frame)
+        frame:GetScript(shown and "OnShow" or "OnHide")(frame)
+        NextFrame()
+    end
+    local function Retarget(isFar)
+        far[unit] = isFar
+        h:Event(unit == "target" and "PLAYER_TARGET_CHANGED" or "PLAYER_FOCUS_CHANGED")
+        h.core.PublicGlobals.MSUF_UF_ApplyCastbarRangeAlpha(unit, nil, true)
+        NextFrame()
+    end
+    local function Seen(moment, wanted)
+        local seen = bar:GetAlpha()
+        assert(seen == wanted, ("%s: the %s castbar is at %s, not %s"):format(moment, unit, seen, wanted))
+    end
+    for _, isFar in ipairs({ true, false }) do
+        local first = isFar and "far" or "near"
+        Retarget(isFar)
+        Seen("frame shown, " .. first, isFar and OUT or 1)
+        Flip(false)
+        Seen("frame hidden while " .. first, 1)
+        Retarget(false)
+        Seen("frame hidden while " .. first .. ", next unit near", 1)
+        far[unit] = true
+        Flip(true)
+        Seen("frame back, unit far", OUT)
+        assert(frame:GetAlpha() == OUT, "the " .. unit .. " frame came back without its fade")
+        Retarget(false)
+        Seen("frame back, unit near", 1)
+    end
+    -- The range the client keeps to itself is painted by the client; hiding drops it as well.
+    assert(UF.ApplyRangeBoolean(frame, false, true))
+    Seen("protected range, frame shown", OUT)
+    Flip(false)
+    Seen("protected range, frame hidden", 1)
+    Flip(true)
+end
+h:LeaveCombat()
+NextFrame()
+
 db.general.useClassColors, db.general.darkMode = true, false
 local function Recolour(moment, unit, fill, change)
     local before = colours
