@@ -398,7 +398,17 @@ local function Resolve(env)
     local field, key = setting, setting.savedKey
     local meta = M.ControlMeta("frame_defaults", "shared", field.id, "setting", { historyScope = false })
     local row = { field.kind, field.id, field.initial, field.args, meta = meta, setting = key,
-        get = function() return Read(field) end, set = function(value) Project(field, value) end,
+        get = function() return Read(field) end, set = function(value)
+            Project(field, value)
+            if field.indicator then
+                local page = M.cache[M.activeKey]
+                local sample = page and page.editorUI and page.editorUI.sharedSample
+                if sample then
+                    sample.statusFocus = not field.groupOnly and field.indicator or nil
+                    sample:RequestRefresh()
+                end
+            end
+        end,
         customSetReason = "Propagates one default through the supported editors' native setters." }
     return { kind = field.kind, row = row, alwaysOn = true, switch = field.kind == "toggle",
         readLabel = field.readLabel, writeLabel = field.writeLabel,

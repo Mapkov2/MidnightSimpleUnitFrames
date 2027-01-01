@@ -1268,13 +1268,22 @@ Case("border-test-modes", function()
     local function Check(ok, message)
         if not ok and not failed then failed = message end
     end
-    for _, kind in ipairs({ "aggro", "dispel", "purge" }) do
-        local frame = kind == "purge" and assert(ns.UF.GetFrame("target")) or player
-        local _, mode = Widget("opt_bars", "menu2.opt.bars.global.highlight.border.mode." .. kind .. ".outline.mode")
+    local prefix = "menu2.opt.bars.global.highlight."
+    local kinds = { "aggro", "dispel", "purge" }
+    if ns.UF.IsManagedUnit("boss1") then kinds[4] = "bossTarget" end
+    for _, kind in ipairs(kinds) do
+        local boss = kind == "bossTarget"
+        local frame = boss and ns.UF.GetFrame("boss1") or kind == "purge" and assert(ns.UF.GetFrame("target")) or player
+        local _, mode = Widget("opt_bars", prefix .. (boss and "boss.target.mode" or "border.mode." .. kind .. ".outline.mode"))
         local previousMode = mode.get()
         mode.set(1)
         Settle()
-        local _, command = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview." .. kind)
+        local widget, _, ui = Rows.Show(mw, "all frames", function(row)
+            return row.control == prefix .. "preview." .. (boss and "boss_target" or kind)
+        end)
+        local command = widget._msuf2CommandAction
+        local sample = ui.sharedSample.unit:Frame()
+        local previous = sample._msufBorderVisualSource
         local before = { frame._msufBorderR, frame._msufBorderG, frame._msufBorderB }
         local source, shown = frame._msufBorderVisualSource, frame._msufBorderShown
         -- A test mode is a runtime flag and no setting: starting and stopping it recompiles no unit spec.
@@ -1283,17 +1292,25 @@ Case("border-test-modes", function()
         command.set(true)
         Settle()
         Check(command.get() == true, kind .. " test did not activate")
+        Check(sample._msufBorderVisualSource == kind and sample.MSUFBorderEdges.top:IsVisible(),
+            kind .. " missing on the All frames sample, saw " .. tostring(sample._msufBorderVisualSource))
+        if boss or kind == "purge" then
+            Check(player._msufBorderVisualSource ~= kind, kind .. " leaked to the live player")
+        end
         local visible = 0
         for _, edge in pairs(frame.MSUFBorderEdges or {}) do
             if edge:IsShown() then visible = visible + 1 end
         end
-        Check(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
-        Check(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
+        if not boss or frame ~= player then
+            Check(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
+            Check(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
+        end
         command.set(false)
         Settle()
         ns.UF.Config.Refresh = compile
         Check(compiles == 0, kind .. " test recompiled every unit spec " .. compiles .. " times")
         Check(command.get() == false, kind .. " test did not stop")
+        Check(sample._msufBorderVisualSource == previous, kind .. " stayed on the All frames sample")
         Check(frame._msufBorderVisualSource == source and frame._msufBorderShown == shown,
             kind .. " test did not restore border ownership/visibility")
         Check(frame._msufBorderR == before[1] and frame._msufBorderG == before[2] and frame._msufBorderB == before[3],
@@ -2207,6 +2224,178 @@ Case("party-health-texture-inheritance", function()
         Pick("party", "gf_party.gfBarMode", mode)
         Check(mode, true)
     end
+end)
+Case("all-frames-looks", function()
+    local db = env.MSUF_DB
+    local g = db.general
+    local before = {}
+    local function Set(t, key, value)
+        before[#before + 1] = { t, key, t[key] }
+        t[key] = value
+    end
+    Set(db.gf_party, "enabled", true)
+    Set(g, "groupFramesOff", false)
+    Set(g, "castbarPlayerBackend", "MSUF")
+    Set(g, "castbarTargetBackend", "MSUF")
+    Set(g, "enablePlayerCastbar", true)
+    Set(g, "enableTargetCastbar", true)
+    Set(g, "castbarFillDirection", "RTL")
+    Set(g, "castbarOpositeDirectionTarget", true)
+    Set(g, "playerCastbarOverrideEnabled", true)
+    Set(g, "playerCastbarOverrideMode", "CUSTOM")
+    Set(g, "playerCastbarOverrideR", .23)
+    Set(g, "playerCastbarOverrideG", .45)
+    Set(g, "playerCastbarOverrideB", .67)
+    local function Open(kind)
+        local ui = assert(M.LooksPage.Select(kind))
+        Settle()
+        assert(ui.customize:IsVisible() and ui.preview.scene:IsVisible(), kind .. " lost its shared preview")
+        return ui.preview
+    end
+    local view = Open("units")
+    local cells = view.cells
+    assert(cells.party:IsVisible() and #cells.party.pictures == 4, "missing party stack")
+    local playerCast, targetCast = cells.player.pictures[1].cast, cells.target.pictures[1].cast
+    assert(playerCast:IsVisible() and targetCast:IsVisible(), "missing castbar preview")
+    local r, green, b = playerCast:GetStatusBarColor()
+    assert(r == .23 and green == .45 and b == .67, "player castbar ignored custom color")
+    assert(playerCast:GetReverseFill() and not targetCast:GetReverseFill(), "wrong castbar direction")
+    g.groupFramesOff, g.castbarPlayerBackend, g.castbarTargetBackend = true, "FORCE_OFF", "HIDE"
+    view.Refresh()
+    assert(not cells.party:IsVisible(), "disabled Group Frames left a clickable Party stack")
+    assert(not playerCast:IsVisible() and not targetCast:IsVisible(), "legacy switches overrode hidden castbars")
+    g.groupFramesOff, g.castbarPlayerBackend, g.castbarTargetBackend = false, "MSUF", "MSUF"
+    g.castbarFillDirection = "LTR"
+    local groups = Open("groups")
+    for _, scope in ipairs({ "party", "raid", "mythicraid", "priority" }) do
+        if M.SupportsFrameScope(scope) then
+            assert(groups.cells[scope].pictures[1]:IsVisible(), "missing group sample " .. scope)
+        end
+    end
+    local again = Open("units").cells
+    assert(again.party:IsVisible() and not again.player.pictures[1].cast:GetReverseFill()
+        and again.target.pictures[1].cast:GetReverseFill(), "cached overview did not repaint")
+    for _, field in ipairs(before) do field[1][field[2]] = field[3] end
+end)
+Case("all-frames-sample", function()
+    local ui = Rows.Open(mw, "all frames")
+    local sample = assert(ui.sharedSample)
+    local frame = sample.unit:Frame()
+    for _, home in ipairs(M.FrameDefaultsStepsData.homes) do
+        M.UnitEditorHomes.Open(ui, home.key)
+        Settle()
+        assert(ui.homeKey == home.key and sample.host:IsVisible() and frame:IsVisible(), home.key .. " has no sample")
+        if home.key == "Aura icons" then
+            for _, aura in ipairs(sample.auras) do
+                assert(aura.bench.buttons[1]:IsVisible(), "missing " .. aura.kind .. " aura")
+            end
+        end
+        if sample.hasDetail then
+            assert(ui.castPreview.editorHost:IsVisible() and ui.castPreview.frame:IsVisible(), "missing Castbar detail")
+        else
+            assert(sample.cast:Frame():IsVisible() and #sample.groupTiles == 2, home.key .. " lost the shared strip")
+            for _, tile in ipairs(sample.groupTiles) do assert(tile:Frame():IsVisible(), home.key .. " lost a group frame") end
+        end
+    end
+    local function Write(id, value)
+        local widget = Rows.Show(mw, "all frames", function(row) return row.control == "menu2." .. id end)
+        widget._msuf2CommandAction.set(value)
+        Settle()
+    end
+    Write("opt.bars.global.temp.max.health.enabled", true)
+    assert(frame.tempMaxHealthBar:IsVisible() and frame.tempMaxHealthBar:GetValue() > 0, "missing maximum-health loss")
+    Write("opt.bars.global.temp.max.health.enabled", false)
+    local prefix = "opt.bars.global.highlight."
+    Write(prefix .. "border.mode.dispel.outline.mode", 1)
+    Write(prefix .. "border.mode.aggro.outline.mode", 1)
+    Write(prefix .. "border.mode.purge.outline.mode", 1)
+    if ns.UF.IsManagedUnit("boss1") then Write(prefix .. "boss.target.mode", 1) end
+    Write(prefix .. "priority.enabled", true)
+    local order = Rows.Show(mw, "all frames", function(row) return row.control == "menu2." .. prefix .. "priority.order.order" end)
+    local holder = order:GetParent()
+    local nextKey = holder.rows[2].key
+    assert(frame._msufBorderVisualSource == holder.rows[1].key, "priority sample did not show the first active highlight")
+    local moving = holder.rows[2].frame
+    local center = moving.GetCenter
+    moving.GetCenter = function() return 0, holder:GetTop() - 11 end
+    MenuWorld.FireScript(moving, "OnDragStart", "LeftButton")
+    MenuWorld.FireScript(moving, "OnDragStop", "LeftButton")
+    moving.GetCenter = center
+    local winner = env.MSUF_DB.general.hlPrioOrder[1]
+    Settle()
+    assert(winner == nextKey, "priority drag did not move the second row")
+    assert(frame._msufBorderVisualSource == winner, "priority drag did not repaint the sample")
+    local _, row = Rows.Find(ui, function(item) return item.control == "menu2.opt.bars.global.outline.thickness" end)
+    M.EditorSpecs.RowAccess(row, "all frames").write(4)
+    Settle()
+    assert(frame._msufBorderVisualSource == "normal" and frame._msufBorderVisualThickness == 4, "priority hid outline edit")
+    Write(prefix .. "priority.enabled", true)
+    sample:FocusSection(nil, false)
+    Settle()
+    assert(frame._msufBorderVisualSource == "normal", "priority still covers the outline after collapse")
+    local general = env.MSUF_DB.general
+    local previousStyle = general.bossTargetHighlightStyle
+    if ns.UF.IsManagedUnit("boss1") then
+        general.bossTargetHighlightStyle = "BORDER_ARROW"
+        Write(prefix .. "boss.target.mode", 1)
+        Write(prefix .. "preview.boss_target", true)
+        assert(frame._msufBossTargetIndicator and frame._msufBossTargetIndicator:IsVisible(), "missing Boss Target arrow")
+    end
+    Write(prefix .. "preview.dispel", true)
+    Write(prefix .. "preview.purge", true)
+    sample:FocusSection({ homeSection = ui.homes.byKey[ui.homeKey].byName["Purge border"] }, false)
+    Settle()
+    assert(frame._msufBorderVisualSource == "purge" and not sample.outline:IsShown(), "previous preview hid Purge")
+    if ns.UF.IsManagedUnit("boss1") then assert(frame._msufBossTargetIndicator:IsVisible(), "another border displaced the Boss Target arrow") end
+    general.bossTargetHighlightStyle = previousStyle
+    local shared = "frame.defaults.shared."
+    Write(shared .. "status.dead.text.enabled", true)
+    assert(frame._msufScene_statusText and frame._msufScene_statusText:IsVisible(), "missing Dead text")
+    assert(frame._msufBorderVisualSource == "normal" and not env.MSUF_DispelBorderTestMode
+        and not env.MSUF_PurgeBorderTestMode, "border outlived its step")
+    Write(shared .. "status.afktext.enabled", true)
+    assert(frame._msufScene_statusAFKText:IsVisible() and not frame._msufScene_statusText:IsShown(), "AFK overlaps Dead")
+    local focused
+    for _, entry in ipairs(ui.entries) do
+        if entry.homeSection and entry.homeSection.name == "Dead / Offline Text" then
+            focused = true
+            sample:FocusSection(entry, false)
+            Settle()
+            assert(frame._msufScene_statusAFKText:IsVisible(), "unrelated fold cleared AFK")
+            sample:FocusSection(entry, true)
+            M.UnitEditorHomes.Focus(ui, entry.focusPart, entry)
+            Settle()
+            assert(frame._msufScene_statusText:IsVisible() and not frame._msufScene_statusAFKText:IsShown(), "lost status focus")
+            sample:FocusSection(entry, false)
+            Settle()
+            assert(not frame._msufScene_statusText:IsShown(), "status remained after fold")
+            break
+        end
+    end
+    assert(focused, "no status section to focus")
+    if ns.UF.IsManagedUnit("boss1") then
+        Write(shared .. "show.boss.number.indicator", true)
+        assert(frame.bossNumberText:IsVisible() and frame.bossNumberText:GetText() == "1", "missing Boss number")
+    end
+    if ns.Client.SupportsThreatText then
+        Write(shared .. "show.threat.indicator", true)
+        assert(frame.threatIndicatorText:IsVisible(), "missing Threat sample")
+    end
+    if ns.Client.SupportsPetHappiness then
+        Write(shared .. "show.pet.happiness.indicator", true)
+        assert(frame.petHappinessIndicatorIcon:IsVisible(), "missing Pet Happiness sample")
+    end
+    Write(shared .. "text.right", "PERCENT")
+    assert(not frame._msufScene_statusAFKText:IsShown() and sample.unit.unit == "player", "status outlived its step")
+    for i, unit in ipairs({ sample.unit, sample.groupTiles[1], sample.groupTiles[2] }) do
+        local text = unit:Frame().hpText
+        local expected = ({ "72%", "84%", "62%" })[i]
+        assert(text:IsVisible() and text:GetText() == expected, "expected " .. expected .. ", saw " .. tostring(text:GetText()))
+    end
+    Write(shared .. "hp.text.right.hide.percent.symbol", true)
+    assert(frame.hpText:GetText() == "72", "Hide percent symbol did not repaint")
+    Write(shared .. "text.right", "NONE")
+    assert(not frame.hpText:IsShown() or frame.hpText:GetText() == "", "hidden health slot still has a label")
 end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))

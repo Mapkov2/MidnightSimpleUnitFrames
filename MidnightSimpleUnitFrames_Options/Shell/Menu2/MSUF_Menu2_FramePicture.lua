@@ -137,9 +137,10 @@ local function PictureSpec(scope, db, leftName)
 end
 
 local function CastbarShown(scope, db)
-    local fields = M.UnitPage.CASTBAR_FIELDS[scope]
-    local general = Profile(db).general
-    return fields ~= nil and general ~= nil and general[fields.enable] ~= false
+    if not M.UnitPage.CASTBAR_FIELDS[scope] then return false end
+    local profile = Profile(db)
+    local disabled = scope == "player" and profile.player and profile.player.enabled == false
+    return profile.general and MSUF.Castbars.Backend.Resolve(scope, profile.general, disabled) == "MSUF"
 end
 
 --- Size including the castbar, height without it, and a read-only spec. Nil for an unsupported frame.
@@ -260,6 +261,20 @@ local function SceneFor(self, scope)
     return scene
 end
 
+local function CastColor(scope, general, class)
+    if scope == "player" and general.playerCastbarOverrideEnabled then
+        local r, g, b
+        if general.playerCastbarOverrideMode == "CUSTOM" then
+            r, g, b = tonumber(general.playerCastbarOverrideR), tonumber(general.playerCastbarOverrideG),
+                tonumber(general.playerCastbarOverrideB)
+        elseif class then
+            r, g, b = MSUF.Require("MSUF_GetClassBarColor", FILE)(class)
+        end
+        if r and g and b then return r, g, b end
+    end
+    return MSUF.Castbars.Utils.ResolveCastbarColors(scope, general)
+end
+
 local function PaintCastbar(self, scope, db, frame)
     local cast = self.cast
     if not CastbarShown(scope, db) then
@@ -268,8 +283,12 @@ local function PaintCastbar(self, scope, db, frame)
     end
     local general = Profile(db).general
     cast:SetStatusBarTexture(MSUF.Require("MSUF_GetCastbarTexture", FILE)(general))
-    local r, g, b = MSUF.Castbars.Utils.GetInterruptibleCastColor(general)
-    cast:SetStatusBarColor(r or 0, g or 0.9, b or 0.8, 1)
+    -- Pictures can use another profile while the live castbar cache still belongs to the active one.
+    local reverse = general.castbarFillDirection == "RTL"
+    if scope == "target" and general.castbarOpositeDirectionTarget == true then reverse = not reverse end
+    cast:SetReverseFill(reverse)
+    local r, g, b = CastColor(scope, general, frame._msufPortraitSampleClass)
+    cast:SetStatusBarColor(r, g, b, 1)
     cast:ClearAllPoints()
     cast:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -CAST_GAP)
     cast:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -CAST_GAP)

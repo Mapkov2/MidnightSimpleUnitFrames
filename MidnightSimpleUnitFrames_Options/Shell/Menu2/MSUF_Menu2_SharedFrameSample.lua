@@ -37,7 +37,10 @@ end
 local function DummyWidth(self)
     local frame = self.unit:Frame()
     local portrait = frame.MSUFPortraitHolder
-    return frame:GetWidth() + (portrait and portrait:IsShown() and 2 * portrait:GetWidth() or 0)
+    local outside = portrait and portrait:IsShown() and portrait:GetWidth() or 0
+    local marker = frame._msufBossTargetIndicator
+    if marker and marker:IsShown() then outside = math.max(outside, math.abs(marker._x)) end
+    return frame:GetWidth() + 2 * outside
 end
 -- The frame, its aura strip, its cast and the compact Party/Raid sample strip scale as one, so their gaps hold.
 -- Only a new host size, another detail mode or another dummy width (its portrait) changes the fit; any other repaint skips it.
@@ -147,7 +150,7 @@ function Sample:PreviewNewIcons()
     end
 end
 local function Highlight(sample)
-    if sample.hasDetail or sample._msuf2HideSelectionHighlight then
+    if sample.hasDetail or sample._msuf2HideSelectionHighlight or sample.unit.sharedBorderPreview then
         sample.outline:Hide()
         return
     end
@@ -362,6 +365,23 @@ local function CreateAuras(sample)
             bench = MSUF.MSUF_Auras3.MockAuraPainter.NewWorkbench(host) }
     end
 end
+-- The status texts share a centre anchor. Show the one being edited, with a matching
+-- sample unit for indicators that the player cannot have.
+local statusUnits = { bossNumber = "boss1", statusThreat = "target", statusPetHappiness = "pet" }
+local function PrepareStatus(self)
+    local scene, selection = self.unit, self.statusFocus
+    local data = scene.sample
+    if data.statusSelection == selection then return end
+    local frame = scene:Frame()
+    if not selection and scene.spec then
+        MSUF.UFStatusRuntime.PaintSceneStatus(frame, scene.spec.status, nil, data)
+    end
+    data.statusSelection = selection
+    local unit = statusUnits[selection] or "player"
+    if unit ~= scene.unit then
+        scene.unit, frame._msufSceneUnit, scene.stale = unit, unit, true
+    end
+end
 -- The editor's OnShow can already have painted the four samples before the
 -- page refreshers run. Reuse that visible scene only for a page rebind. A
 -- direct paint, a pending write or a deactivated root must still run.
@@ -382,6 +402,7 @@ function Sample:Refresh(pageRebind)
         and (not self.groupTiles or not self.groupTiles[1]
             or self.groupTiles[1]._tileShape == SharedShapeSig(db, ResolveSharedGroupShape())) then return end
     self.paintedStamp = nil
+    PrepareStatus(self)
     if self.hasDetail and self.cast.want then self.cast:Hide() end
     if self.modeHint then self.modeHint:SetShown(not self.hasDetail) end
     if self.groupStrip then self.groupStrip:SetShown(not self.hasDetail) end
@@ -426,15 +447,55 @@ function Sample:RequestRefresh()
     if queued and queued.active or not self.host:IsVisible() or self.ui.scope ~= "all frames" then return end
     self.paintTask = M.MenuTimer.After(0, self.paintPending)
 end
+function Sample:FocusSection(entry, opening)
+    local field = entry and (entry.switch or entry.first)
+    local section = entry and entry.homeSection
+    if self.ui.homeKey == "Status icons" then
+        local indicator = field and not field.groupOnly and field.indicator or nil
+        if entry and not opening and indicator ~= self.statusFocus then return end
+        self.statusFocus = opening and indicator or nil
+    elseif self.ui.homeKey == "Border and shape" then
+        local priority = section and section.name == "Highlights"
+        if opening and priority then self.unit.highlightFocus = "priority"
+        elseif self.unit.highlightFocus == "priority" and (opening or priority or not entry) then self.unit.highlightFocus = nil
+        else return end
+    else return end
+    self:RequestRefresh()
+end
+-- Virtualized controls can have disappeared while the step was still open.
+-- End the step's tests before the next scene paints, even without another row OnHide.
+local function LeaveBorders(self)
+    if not self.unit.sharedBorderPreview then return end
+    self.unit.sharedBorderPreview, self.unit.highlightFocus = false, nil
+    for _, mode in pairs(M.GlobalBarsParts.Rows.testModes) do mode.stop(false) end
+end
 function Sample:ShowPart(part)
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
     local timerDetail, wasTimerDetail = part == "GCD bar", self.isTimerDetail
     local home, stale = SampledStep(self.ui), false
     self.part, self.hasDetail, self.isTimerDetail = part, detail, timerDetail
+    local borders = self.ui.homeKey == "Border and shape"
+    local loss = self.ui.homeKey == "Bar color" and 0.15 or nil
+    if self.unit.sample.reducedMax ~= loss then self.unit.sample.reducedMax, stale = loss, true end
+    local setting = self.ui.inspectedSetting
+    if not borders then self.unit.highlightFocus = nil
+    elseif setting and setting ~= self.lastSetting then
+        if setting.control and setting.control:find(".highlight.priority.", 1, true) then self.unit.highlightFocus = "priority"
+        elseif self.unit.highlightFocus == "priority" then self.unit.highlightFocus = nil end
+        stale = true
+    end
+    if self.ui.homeKey ~= "Status icons" then self.statusFocus = nil
+    elseif setting and setting ~= self.lastSetting then self.statusFocus = not setting.groupOnly and setting.indicator or nil end
+    self.lastSetting = setting
+    if self.statusFocus ~= self.unit.sample.statusSelection then stale = true end
+    if self.unit.sharedBorderPreview ~= borders then
+        if not borders then LeaveBorders(self) end
+        self.unit.sharedBorderPreview, stale = borders, true
+    end
     -- Another step lists other rows: the scenes whose values it changes are painted again.
     if self.home ~= home then
         self.home = home
-        stale = Stale(self)
+        stale = Stale(self) or stale
     end
     if detail and not self.ui.castPreview then
         self.ui.castPreview = M.GlobalPage.BuildEditorCastbarPreview(self.detail, self.ui, self.castSlot)
@@ -484,6 +545,7 @@ function Sample:Learned()
     if Stale(self) then self:RequestRefresh() end
 end
 function Sample:Hide()
+    LeaveBorders(self)
     if self.ui.castPreview then self.ui.castPreview.editorHost:Hide() end
     self.host:Hide()
     self.root:Deactivate()
@@ -535,7 +597,7 @@ function Sample.Attach(parent, ui)
     hint:SetScript("OnSizeChanged", function(self) self:SetHeight(math.max(24, (hintText:GetStringHeight() or 0) + 10)) end)
     sample.modeHint, sample.modeHintText = hint, hintText
     sample.root = MSUF.GF.NewPreviewScene(body)
-    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, incomingRes = true } })
+    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, incomingRes = true, assist = true } })
     -- Compile only the dummy geometry over the active shared profile. Player overrides never enter the sample.
     local meta = {}
     local profile = setmetatable({ player = {
@@ -549,6 +611,7 @@ function Sample.Attach(parent, ui)
         showLevelIndicator = false, showIncomingResIndicator = false, showStatusText = false,
     } }, meta)
     sample.unit.conf, sample.unit.base = profile.player, M.DeepCopy(profile.player)
+    profile.boss, profile.pet, profile.target = profile.player, profile.player, profile.player
     function sample.unit:Compile()
         local db = sample._msuf2ChoiceProfile or MSUF.UF.Config.GetDB()
         local apply, history = MSUF.ApplyService, MSUF.History
@@ -569,7 +632,7 @@ function Sample.Attach(parent, ui)
         meta.__index = db
         self._unitStamp, self._unitDB, self._unitSerial, self._unitShape = stamp, db, serial, sig
         -- The four shared aura workbenches own their paint. Skip private player aura configuration.
-        self.spec = MSUF.UF.Config.CompileSpec("player", self.spec, true, profile)
+        self.spec = MSUF.UF.Config.CompileSpec(self.unit, self.spec, true, profile)
         MSUF.UF.UnitScene.ShowConfiguredIcons(self.spec)
         return self.spec
     end

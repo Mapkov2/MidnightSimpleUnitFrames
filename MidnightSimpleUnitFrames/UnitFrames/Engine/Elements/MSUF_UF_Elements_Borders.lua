@@ -787,7 +787,8 @@ end
 local function PurgeTestApplies(frame)
   return PublicGlobals.MSUF_BorderTestModesActive == true
     and MSUF_PurgeBorderTestMode == true
-    and IsPurgeBorderUnit(frame)
+    and (IsPurgeBorderUnit(frame) or frame and not frame._msufRUFScopeGroup
+      and (frame._msufSceneUnit == "target" or frame._msufSceneUnit == "focus"))
     and TestScopeApplies(frame, MSUF_PurgeBorderTestScope)
 end
 
@@ -1251,7 +1252,7 @@ end
 
 local function ApplyHighlightBorder(frame, cfg, key, testActive, threatKnown, threat)
   if key == "dispel" then
-    if testActive and DispelTestApplies(frame) then
+    if testActive and (testActive == "sample" or DispelTestApplies(frame)) then
       local r, g, b, a = DispelTestColor(frame)
       return ApplyResolvedBorder(frame, cfg, key, RuntimeHighlightBorderLevel(frame, cfg, key),
         frame._msufBorderRuntimeHighlightThickness, r, g, b, a)
@@ -1265,7 +1266,7 @@ local function ApplyHighlightBorder(frame, cfg, key, testActive, threatKnown, th
         frame._msufA3DispelA or 1)
     end
   elseif key == "aggro" then
-    local active = testActive and AggroTestApplies(frame)
+    local active = testActive and (testActive == "sample" or AggroTestApplies(frame))
     if not active and cfg.aggro then
       if threatKnown == true then
         -- The compiled group-threat route has already proved scope/event
@@ -1280,18 +1281,47 @@ local function ApplyHighlightBorder(frame, cfg, key, testActive, threatKnown, th
         frame._msufBorderRuntimeHighlightThickness, AggroColor(cfg))
     end
   elseif key == "purge" then
-    if (testActive and PurgeTestApplies(frame))
+    if (testActive and (testActive == "sample" or PurgeTestApplies(frame)))
       or (IS_CLASSIC and cfg.purge == true and frame._msufA3PurgeActive == true) then
       return ApplyResolvedBorder(frame, cfg, key, RuntimeHighlightBorderLevel(frame, cfg, key),
         frame._msufBorderRuntimeHighlightThickness, PurgeColor(cfg))
     end
   elseif key == "bossTarget" then
     if BossIndicator and not BossIndicator.HasBorder(cfg) then return false end
-    if (testActive and BossTargetTestApplies(frame)) or BossTargetState(frame, cfg) then
+    if (testActive and (testActive == "sample" or BossTargetTestApplies(frame))) or BossTargetState(frame, cfg) then
       return ApplyBossTargetBorder(frame, cfg)
     end
   end
   return false
+end
+
+-- All frames has one example for every unit. While editing priority, compare
+-- enabled borders. Otherwise show the latest explicit test, then any remaining tests.
+local function SharedTestActive(frame, key)
+  if key == "aggro" then return AggroTestApplies(frame) end
+  if key == "dispel" then return DispelTestApplies(frame) end
+  if key == "purge" then return MSUF_PurgeBorderTestMode and MSUF_PurgeBorderTestScope == "shared" end
+  return key == "bossTarget" and MSUF_BossTargetBorderTestMode
+end
+local function PaintSharedBorders(frame, cfg, scene)
+  local testing = PublicGlobals.MSUF_BorderTestModesActive == true
+  local demo = scene.highlightFocus == "priority" and cfg.prioEnabled
+  local boss = demo and cfg.bossTarget or testing and MSUF_BossTargetBorderTestMode
+  if boss and BossIndicator then
+    local marker = BossIndicator.Apply(frame, cfg, 1)
+    if marker then marker:Show() end
+  end
+  -- Trying a second border must show that border even if an earlier test is still checked.
+  local focus = scene.highlightFocus
+  if testing and focus and SharedTestActive(frame, focus) and ApplyHighlightBorder(frame, cfg, focus, "sample") then return end
+  local priority = HighlightPriorityOrder(cfg)
+  for i = 1, #priority do
+    local key = priority[i]
+    if testing and SharedTestActive(frame, key) or demo and cfg[key] then
+      if ApplyHighlightBorder(frame, cfg, key, "sample") then return end
+    end
+  end
+  ApplyNormalBorder(frame, cfg)
 end
 
 -- A menu's boss-target sample paints the configured highlight through the live border/marker painters.
@@ -1353,7 +1383,9 @@ function Borders.Apply(frame, spec)
     if frame._msufBorderRuntimeBossUnit or bossPresenceFrames[frame] then ConfigureBossPresence(frame, cfg) end
   end
   -- PaintScene owns the sample after auras. Only shaped bands need its color during preparation.
-  if bossSample and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then
+  if frame._msufPreviewScene and frame._msufPreviewScene.sharedBorderPreview and cfg then
+    PaintSharedBorders(frame, cfg, frame._msufPreviewScene)
+  elseif bossSample and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then
     if roundedVisualCallback then ApplyBossTargetBorder(frame, cfg) end
   elseif not (frame and (frame._msufBorderRuntimeNormal or frame._msufBorderRuntimeHighlight)) then
     LayoutBorder(frame, 1)
@@ -1388,7 +1420,8 @@ end
 
 function Borders.IsEnabled(frame, spec)
   local cfg = spec and spec.border
-  return BorderNormalEnabled(cfg) or BorderHighlightEnabled(frame, cfg) or false
+  return BorderNormalEnabled(cfg) or BorderHighlightEnabled(frame, cfg)
+    or frame and frame._msufPreviewScene and frame._msufPreviewScene.sharedBorderPreview or false
 end
 
 function Borders.GetActiveVisual(frame)
@@ -1396,7 +1429,9 @@ function Borders.GetActiveVisual(frame)
   local cfg = frame._msufBorderRuntimeCfg
   if cfg == nil and frame.MSUFSpec then cfg = frame.MSUFSpec.border end
   local source = "normal"
-  if cfg then
+  if frame._msufPreviewScene and frame._msufPreviewScene.sharedBorderPreview then
+    source = frame._msufBorderVisualSource
+  elseif cfg then
     local testActive = PublicGlobals.MSUF_BorderTestModesActive == true
     local priority = HighlightPriorityOrder(cfg)
     for i = 1, #priority do

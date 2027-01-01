@@ -1271,14 +1271,21 @@ local PREDICTION_PREVIEWS = { heal = true, absorb = true, healAbsorb = true }
 -- Aggro stays on the player frame: at the combat edge the group runtime holds a border repaint until combat ends.
 local BORDER_PREVIEWS = { aggro = { "MSUF_SetAggroBorderTestMode", "player" }, purge = { "MSUF_SetPurgeBorderTestMode", "shared" } }
 local RUNTIME_PREVIEW_FILE = "Shell/Menu2/MSUF_Menu2_ContextColorPicker.lua"
-local runtimePreview, runtimePreviewEvents
+local runtimePreview, runtimePreviewEvents, borrowedBorder
 local function RunRuntimePreview(kind, on)
     if PREDICTION_PREVIEWS[kind] then
         MSUF.Require("MSUF_SetAbsorbTextureTestMode", RUNTIME_PREVIEW_FILE)(on, "shared", kind)
         MSUF.Require("MSUF_RefreshPredictionBars", RUNTIME_PREVIEW_FILE)("shared", "MSUF2_COLOR_RUNTIME_PREVIEW")
     else
         local border = BORDER_PREVIEWS[kind]
-        MSUF.Require(border[1], RUNTIME_PREVIEW_FILE)(on, border[2])
+        local rows = M.GlobalBarsParts and M.GlobalBarsParts.Rows
+        -- A checked preview belongs to its row. Closing the picker must leave it running.
+        if on then borrowedBorder = rows and rows.testModes[kind].flag() end
+        if not borrowedBorder then
+            if rows then rows.SetTest(kind, on, border[2])
+            else MSUF.Require(border[1], RUNTIME_PREVIEW_FILE)(on, border[2]) end
+        end
+        if not on then borrowedBorder = nil end
     end
 end
 function Picker.SetRuntimePreview(kind)

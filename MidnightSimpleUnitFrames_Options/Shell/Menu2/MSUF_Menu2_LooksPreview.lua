@@ -142,7 +142,10 @@ local function PaintCells(view)
     for _, column in ipairs(COLUMNS[view.kind]) do
         local y, columnW, left = TOP, 0, 0
         for _, scope in ipairs(column) do
-            local width, height, frameH, spec = M.FramePicture.Size(scope)
+            local width, height, frameH, spec
+            if view.kind ~= "units" or not GROUPS[scope] or not M.LooksPage.Off("groups") then
+                width, height, frameH, spec = M.FramePicture.Size(scope)
+            end
             local cell = view.cells[scope]
             -- A unit frame that is off has no place among all frames (only active frames show, as in the picture).
             local supported = width and M.SupportsFrameScope(scope)

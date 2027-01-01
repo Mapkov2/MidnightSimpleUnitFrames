@@ -369,6 +369,14 @@ local function ParseHighlightOrder(value)
     if #order ~= #HIGHLIGHT_ORDER_KEYS then return nil end
     return order
 end
+local function PreviewHighlightPriority(active)
+    local page = M.cache[M.activeKey]
+    local sample = page and page.editorUI and page.editorUI.sharedSample
+    if sample and (active or sample.unit.highlightFocus == "priority") then
+        sample.unit.highlightFocus = active and "priority" or nil
+        sample:RequestRefresh()
+    end
+end
 local HIGHLIGHT_ORDER_COMMAND = {
     kind = "dragrow",
     source = "global/highlight/priority/order",
@@ -384,6 +392,7 @@ local HIGHLIGHT_ORDER_COMMAND = {
         if CurrentBarsScope() == "shared" then
             G().hlPrioOrder = order
             G().highlightPrioOrder = order
+            PreviewHighlightPriority(true)
         end
         return true
     end,
@@ -470,11 +479,15 @@ Rows.applyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
 local function RequestApply(method, reason, scope)
     return Rows.applyService[method](reason, scope)
 end
-local function RequestOutlineRuntime() return RequestApply("RequestBarOutline", "MSUF2_BAR_OUTLINE", CurrentBarsScope()) end
+local function RequestOutlineRuntime()
+    if SharedScope() then PreviewHighlightPriority(false) end
+    return RequestApply("RequestBarOutline", "MSUF2_BAR_OUTLINE", CurrentBarsScope())
+end
 local function RequestAggroBorderRuntime() return RequestApply("RequestAggroBorder", "MSUF2_AGGRO_BORDER_RUNTIME", CurrentBarsScope()) end
 local function RequestGroupAggroRoleRuntime() return RequestApply("RequestGroupAggroRole", "MSUF2_GROUP_AGGRO_ROLE_RUNTIME", CurrentBarsScope()) end
 local function RequestBossTargetBorderRuntime() return RequestApply("RequestBossTargetBorder", "MSUF2_BOSS_TARGET_BORDER_RUNTIME", "boss") end
 local function RequestHighlightPriorityRuntime(reason)
+    if SharedScope() then PreviewHighlightPriority(true) end
     return RequestApply("RequestHighlightPriority", reason or "MSUF2_HIGHLIGHT_PRIORITY_RUNTIME", CurrentBarsScope())
 end
 local function RequestAllHighlightBorderRuntime()
@@ -512,11 +525,13 @@ function Rows.SetTest(kind, active, scope)
     local setter = Rows.TestSetter(kind)
     if not setter then return end
     setter(active, scope)
-    if kind ~= "aggro" then return end
     local page = M.cache[M.activeKey]
     local ui = page and page.editorUI
-    if ui and ui.unitBox then ui.unitBox:RequestRefresh("MSUF2_AGGRO_BORDER_PREVIEW")
-    elseif ui and ui.sharedSample then ui.sharedSample:RequestRefresh() end
+    if ui and ui.scope == "all frames" and ui.sharedSample then
+        local scene = ui.sharedSample.unit
+        if active or scene.highlightFocus == kind then scene.highlightFocus = active and kind or nil end
+        ui.sharedSample:RequestRefresh()
+    elseif ui and ui.unitBox then ui.unitBox:RequestRefresh("MSUF2_BORDER_PREVIEW") end
 end
 function Rows.StopRunning(kind) Rows.SetTest(kind, false) end
 function Rows.RetargetTest(kind)

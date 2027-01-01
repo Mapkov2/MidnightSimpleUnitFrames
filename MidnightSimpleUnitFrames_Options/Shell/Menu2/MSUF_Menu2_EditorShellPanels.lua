@@ -2017,6 +2017,7 @@ local function SnapSections(ui, header)
         if entry.disclosure then open[entry.heading] = not any end
         if header and entry == header.entry then at = tops[index + 1] - scroll:GetVerticalScroll() end
     end
+    if ui.sharedSample then ui.sharedSample:FocusSection(nil, false) end
     local fold = ui.sectionFold
     if fold and fold.heading then
         fold.heading = nil
@@ -2057,6 +2058,7 @@ local function ToggleSection(self)
     if IsShiftKeyDown and IsShiftKeyDown() then return SnapSections(ui, self) end
     -- A section folded by default has no saved state yet. Use its visible state.
     local opening = not self.entry.expanded
+    if ui.sharedSample then ui.sharedSample:FocusSection(self.entry, opening) end
     -- In a home, focus the part that owns the section and refresh its preview on open.
     if ui.homes then M.UnitEditorHomes.Focus(ui, self.entry.focusPart, opening and self.entry.homeSection) end
     local open, fold = ui.currentRows.openDetails, ui.sectionFold
