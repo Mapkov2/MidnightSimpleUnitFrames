@@ -108,7 +108,8 @@ local function BlizzardFrameTip(unit)
     local tooltip = M.Format("Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. " ..
         "Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required.")
     if unit == "player" and MSUF.Client.IsRetail and not MSUF.Client.IsForever then
-        tooltip = tooltip .. " " .. M.Format("A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame.")
+        tooltip = tooltip .. " " .. M.Format(
+            "A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame.")
     elseif unit == "targettarget" then
         tooltip = tooltip .. " " .. M.Format("Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active.")
     elseif unit == "focustarget" then

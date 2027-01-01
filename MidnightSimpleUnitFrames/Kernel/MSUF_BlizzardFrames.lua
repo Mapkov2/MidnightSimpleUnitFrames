@@ -531,7 +531,7 @@ end
 local RETAIL_CASTBAR_LAYOUT = MSUF.Client.IsRetail and not IS_FOREVER
 local function NativePlayerCastbar()
     if not RETAIL_CASTBAR_LAYOUT then return end
-    local bar = _G.PlayerCastingBarFrame
+    local bar = ResolveFrame("PlayerCastingBarFrame")
     if not (bar and bar.GetParent) then return end
     -- Profiles reach suppression before the bridge commits the new frame setting.
     local db = _G.MSUF_DB
@@ -547,7 +547,7 @@ local function ApplyBlizzardPlayerFrame(event)
         MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_CASTBAR_PlayerLayout", ApplyBlizzardPlayerFrame, nil, true)
         return
     end
-    local player = _G.PlayerFrame
+    local player = ResolveFrame("PlayerFrame")
     local bar = hidePlayer and NativePlayerCastbar() or nil
     if watchedCastbar ~= bar then
         watchedCastbar = bar
@@ -569,8 +569,8 @@ local function ApplyBlizzardPlayerFrame(event)
     -- Both native layout branches set attachedToPlayerFrame, including false on detach.
     if bar and ((bar.IsInitialized and not bar:IsInitialized())
         or (bar.ApplySystemAnchor and bar.attachedToPlayerFrame == nil)) then return end
-    local pet = _G.PetFrame
-    if not ShouldHideBlizzardUnitFrame("pet") and pet and pet.IsInDefaultPosition then
+    local pet = not ShouldHideBlizzardUnitFrame("pet") and ResolveFrame("PetFrame")
+    if pet and pet.IsInDefaultPosition then
         -- The default pet needs PlayerFrame even before summon. Only a custom layout detaches it.
         if pet:IsInDefaultPosition() then return end
         -- Before the first layout IsInDefaultPosition also returns false.
@@ -598,7 +598,7 @@ local function DisableBlizzardFrames()
     -- Provider changes may reconcile the host only after the factory takes ownership.
     if RETAIL_CASTBAR_LAYOUT then UF.ApplyBlizzardPlayerFrame = ApplyBlizzardPlayerFrame end
     ApplyBlizzardPlayerFrame()
-    if ShouldHideBlizzardUnitFrame("pet") then HandleFrame(_G.PetFrame, nil, "pet") end
+    if ShouldHideBlizzardUnitFrame("pet") then HandleFrame("PetFrame", nil, "pet") end
 
     -- Blizzard Target-of-Target and Focus-Target are children of their parent
     -- frames. Keeping either child therefore also keeps its Blizzard parent.
