@@ -247,6 +247,84 @@ Mode("gradient")
 Recolour("falling health", "target", FILL, Fall)
 Mode("dark")
 Recolour("the colour page", "target", FILL, function() UF.elements.Health.RefreshColor("target") end)
+-- A new shield or heal absorb colour keeps the opacity of its bar, also while "Health only" fades it by range.
+-- A frame that keeps these bars visible has them opaque. The second unit has no opacity of its own: only the range writes its bars.
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+-- After SetAlphaFromBoolean, 12.2 answers GetAlpha with a secret that has no Color capability, and SetAlpha refuses that one.
+local function Protect(fill, methods)
+    local restricted = Secrets.New("number")
+    fill.sends = 0
+    function fill.GetAlpha() return restricted end
+    function fill:SetAlpha(value)
+        assert(not Secrets.IsSecret(value), "SetAlpha received a secret without the Color capability")
+        self.last = "number"
+        return methods.SetAlpha(self, value)
+    end
+    function fill:SetAlphaFromBoolean(value, yes, no)
+        methods.SetAlphaFromBoolean(self, value, yes, no)
+        self.sends, self.last, self.value, self.yes, self.no = self.sends + 1, "range", value, yes, no
+    end
+end
+local function Release(fill) fill.GetAlpha, fill.SetAlpha, fill.SetAlphaFromBoolean = nil, nil, nil end
+
+local general, PREDICTION = db.general, { "absorbBar", "healAbsorbBar" }
+for _, scope in ipairs({ general, db.player, db.target, db[second] }) do
+    scope.enableAbsorbBar, scope.absorbTextMode, scope.healAbsorbEnabled = true, 2, true
+end
+db.target.alphaExcludePredictionBars, db.player.alphaExcludePredictionBars = false, true
+local function RecolourPrediction(moment, blue, targetFill, secondFill)
+    general.absorbBarColorR, general.absorbBarColorG, general.absorbBarColorB = 0, 0, blue
+    general.healAbsorbBarColorR, general.healAbsorbBarColorG, general.healAbsorbBarColorB = blue, 0, 0
+    local before = colours
+    UF.RefreshColors()
+    assert(colours > before, moment .. ": the fixture painted no colour")
+    for unit, fill in pairs({ target = targetFill, player = 1, [second] = secondFill or 1 }) do
+        for _, key in ipairs(PREDICTION) do
+            local bar = assert(UF.frames[unit][key], "the fixture has no " .. key .. " on " .. unit)
+            local seen = h.widgets.Methods.GetAlpha(bar:GetStatusBarTexture())
+            assert(bar.color[key == "absorbBar" and 3 or 1] == blue, moment .. ": " .. unit .. " " .. key .. " kept its old colour")
+            assert(math.abs(seen - fill) < 1e-6, ("%s: the %s %s is at %d %% opacity, not %d %%"):format(moment, unit, key, seen * 100, fill * 100))
+        end
+    end
+end
+UF.Config.dirty = true
+UF.Config.Refresh()
+UF.Apply()
+h:RunTimers()
+RecolourPrediction("new prediction colours", 0.9, FILL)
+local fill = target.absorbBar:GetStatusBarTexture()
+function fill.SetAlpha() error("the same colours wrote the shield's opacity again") end
+RecolourPrediction("the same colours again", 0.9, FILL)
+fill.SetAlpha = nil
+local ranged = UF.frames[second]
+db.target.rangeFadeLayerMode, db[second].rangeFadeLayerMode = "health", "health"
+UF.Config.Refresh()
+UF.Apply("target")
+UF.Apply(second)
+h:RunTimers()
+assert(not ranged._msufActiveElements.Alpha, "the fixture gave the " .. second .. " an opacity of its own")
+UF.ApplyRangeModifier(target, OUT)
+UF.ApplyRangeModifier(ranged, OUT)
+RecolourPrediction("new prediction colours out of range", 0.6, FILL * OUT, OUT)
+if UF.ApplyRangeBoolean(target, false, true) and UF.ApplyRangeBoolean(ranged, false, true) then
+    local fills = {}
+    for _, frame in ipairs({ target, ranged }) do
+        for _, key in ipairs(PREDICTION) do
+            fills[#fills + 1] = frame[key]:GetStatusBarTexture()
+            Protect(fills[#fills], h.widgets.Methods)
+        end
+    end
+    for pass, moment in ipairs({ "new prediction colours", "the same colours" }) do
+        RecolourPrediction(moment .. ", the range is protected", 0.5, FILL * OUT, OUT)
+        for _, fill in ipairs(fills) do
+            assert(fill.sends == 1, ("%s: %d range writes on one fill"):format(moment, fill.sends))
+            if pass == 2 then Release(fill) end
+        end
+    end
+end
+UF.ApplyRangeModifier(target, 1)
+UF.ApplyRangeModifier(ranged, 1)
+RecolourPrediction("new prediction colours in range", 0.3, FILL)
 -- The samples of the group preview carry the fill opacity too: the menu's own scene and the frames on the screen.
 h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
 local scene = GF.NewPreviewScene(h.env.CreateFrame("Frame", nil, h.env.UIParent))
@@ -260,7 +338,6 @@ for place, sample in pairs({ menu = cell:Frames()[1], screen = GF._previewFrames
 end
 assert(#h.eventErrors == 0, h.eventErrors[1])
 -- A loss band created while already distant also needs the current HP range multiplier.
-local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 for _, native in ipairs({ true, false }) do
     local near = true
     local world = Harness.New(root, flavor, { beforeBoot = function(w)
@@ -272,12 +349,15 @@ for _, native in ipairs({ true, false }) do
         w.env.UnitPhaseReason = function() return nil end
         w.env.UnitInRange = function(unit) return unit ~= "party1" or near, true end
         w.widgets.Methods.SetAlphaFromBoolean = native and h.widgets.Methods.SetAlphaFromBoolean or nil
+        w.widgets.Methods.SetStatusBarColor = h.widgets.Methods.SetStatusBarColor
     end })
     local group = world.GF
     group.EnsureDB()
     local cfg = group.GetConf("party")
     cfg.enabled, cfg.rangeFadeEnabled, cfg.rangeFadeLayerMode, cfg.rangeFadeAlpha = true, true, "health", OUT
     cfg.targetIndicator, cfg.healthFadeEnabled = true, false
+    local colors = world.UF.Config.GetDB().general
+    for _, scope in ipairs({ colors, cfg }) do scope.enableAbsorbBar, scope.absorbTextMode, scope.healAbsorbEnabled = true, 2, true end
     group.InvalidateConfCache()
     group.RefreshHeaderLayout()
     world:SetRoster({ "player", "party1" })
@@ -319,6 +399,58 @@ for _, native in ipairs({ true, false }) do
         Move(false)
         assert(member.hpBar:GetAlpha() == OUT and loss:GetAlpha() == OUT, "far after opaque range")
     end
+    -- This member has no opacity of its own: only the range writes its prediction bars, and a new colour keeps that.
+    local methods = world.widgets.Methods
+    local function RecolourMember(moment, blue, expected)
+        colors.absorbBarColorR, colors.absorbBarColorG, colors.absorbBarColorB = 0, 0, blue
+        colors.healAbsorbBarColorR, colors.healAbsorbBarColorG, colors.healAbsorbBarColorB = blue, 0, 0
+        group.RefreshColors("party")
+        world:RunDeferred()
+        for _, key in ipairs(PREDICTION) do
+            local bar = assert(member[key], "the party member has no " .. key)
+            assert(bar.color[key == "absorbBar" and 3 or 1] == blue, moment .. ": the member's " .. key .. " kept its old colour")
+            local seen = methods.GetAlpha(bar:GetStatusBarTexture())
+            assert(seen == expected, ("%s: the member's %s is at %s, not %s"):format(moment, key, seen, expected))
+        end
+    end
+    assert(not member._msufActiveElements.Alpha, "the fixture gave the member an opacity of its own")
+    RecolourMember("member out of range", 0.9, OUT)
+    Move(true)
+    RecolourMember("member in range", 0.8, 1)
+    if native then
+        local protected = Secrets.New("boolean")
+        Move(protected)
+        for _, key in ipairs(PREDICTION) do Protect(member[key]:GetStatusBarTexture(), methods) end
+        for pass, moment in ipairs({ "new colours", "the same colours" }) do
+            -- The stub reads any secret as in range; the client gets the boolean and both alphas.
+            RecolourMember(moment .. ", protected member range", 0.7, 1)
+            for _, key in ipairs(PREDICTION) do
+                local fill = member[key]:GetStatusBarTexture()
+                assert(fill.sends == 1 and fill.last == "range" and rawequal(fill.value, protected) and fill.yes == 1 and fill.no == OUT,
+                    ("%s: the member's %s got %d range writes, the last one a %s"):format(moment, key, fill.sends, tostring(fill.last)))
+                if pass == 2 then Release(fill) end
+            end
+        end
+    else
+        -- Without a boolean setter and without any group visual, the fade is a plain number.
+        local VISUALS, saved = { "targetIndicator", "hlFocusEnabled", "deadBgEnabled", "debuffStripeEnabled", "nameBarEnabled" }, {}
+        for _, key in ipairs(VISUALS) do saved[key] = cfg[key] end
+        local function Indicator(enabled)
+            for _, key in ipairs(VISUALS) do
+                if enabled then cfg[key] = saved[key] else cfg[key] = false end
+            end
+            group.InvalidateConfCache()
+            group.RefreshAll()
+            world:RunDeferred()
+        end
+        Indicator(false)
+        assert(not member._msufActiveElements.GroupVisuals, "the member still has group visuals")
+        Move(false)
+        assert(member._msufGFRangeHealthAlpha == OUT, "the member's range is no plain number")
+        RecolourMember("member out of range by a number", 0.6, OUT)
+        Indicator(true)
+    end
+    Move(false)
     local writes, setAlpha = 0, loss.SetAlpha
     function loss:SetAlpha(alpha)
         writes = writes + 1
@@ -349,6 +481,109 @@ for _, native in ipairs({ true, false }) do
     Reactivate(true, 1)
     assert(member:GetAlpha() == 1 and loss:GetEffectiveAlpha() == 1, "frame range after reactivation")
     assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
+-- Prediction bars that were off at the login are made when they are switched on. While the unit is far they start with the
+-- fade. The target keeps these bars out of its own opacity, the player does not and has no range.
+do
+    local function Off()
+        return { enableAbsorbBar = false, absorbTextMode = 1, healAbsorbEnabled = false, healPredEnabled = false, overAbsorbOverlay = false }
+    end
+    local world = Harness.New(root, flavor, { beforeBoot = function(w)
+        MenuWorld.InstallNativeUnitInputs(w.world)
+        w.env.MAX_BOSS_FRAMES = 5
+        w.env.issecretvalue = Secrets.IsSecret
+        w.env.UnitIsVisible = function() return true end
+        w.env.UnitIsConnected = function() return true end
+        w.env.UnitPhaseReason = function() return nil end
+        w.env.UnitInRange = function() return true, true end
+        w.widgets.Methods.SetAlphaFromBoolean = h.widgets.Methods.SetAlphaFromBoolean
+        w.widgets.Methods.SetStatusBarColor = h.widgets.Methods.SetStatusBarColor
+        w.env.MSUF_DB = { general = Off(), player = Off(), target = Off(), [second] = Off() }
+    end })
+    local UF, db, methods = world.UF, world.UF.Config.GetDB(), world.widgets.Methods
+    local scopes, UNITS = { db.general, db.player, db.target, db[second] }, { "player", "target", second }
+    for _, scope in ipairs(scopes) do for key, value in pairs(Off()) do scope[key] = value end end
+    for _, unit in ipairs({ "target", second }) do
+        db[unit].enabled, db[unit].rangeFadeEnabled, db[unit].rangeFadeLayerMode, db[unit].rangeFadeAlpha = true, true, "health", OUT
+    end
+    db.target.hpBarAlpha, db.target.alphaExcludePredictionBars = FILL, true
+    db.player.enabled, db.player.hpBarAlpha, db.player.alphaExcludePredictionBars = true, FILL, false
+    UF.Config.dirty = true
+    UF.Config.Refresh()
+    assert(UF.Factory.SpawnAll(), "the second login spawned no frames")
+    UF.Apply()
+    world:RunTimers()
+    local function Part(unit, key)
+        local part = UF.frames[unit][key]
+        -- The glow is a plain frame, the bars carry their opacity on the fill.
+        if key == "_msufOverAbsorbFade" then return part end
+        return part and part:GetStatusBarTexture()
+    end
+    local PARTS = { "absorbBar", "_msufOverAbsorbFade", "healAbsorbBar", "incomingHealBar" }
+    local function Switch(...)
+        for _, scope in ipairs(scopes) do
+            for _, key in ipairs({ ... }) do scope[key] = true end
+            scope.absorbTextMode = scope.enableAbsorbBar and 2 or 1
+        end
+        -- What the menu switch of one frame asks for, then a colour refresh, which leaves each frame's own opacity alone.
+        world.core.History.RequestGeneralDomains("MSUF2_ABSORB_ENABLED", { preview = true, applyAll = false, bars = true, barsScope = second })
+        world.core.ApplyService.Flush()
+        UF.RefreshColors()
+    end
+    local function Made(range, ...)
+        for _, key in ipairs({ ... }) do
+            for unit, want in pairs({ player = FILL, target = OUT, [second] = OUT }) do
+                local seen = methods.GetAlpha(assert(Part(unit, key), unit .. " got no " .. key))
+                assert(math.abs(seen - want) < 1e-6,
+                    ("%s: the %s %s made late is at %d %% opacity, not %d %%"):format(range, unit, key, seen * 100, want * 100))
+            end
+        end
+    end
+    -- The opacity writes on the parts that exist while change runs.
+    local function Writes(change)
+        local parts, writes = {}, 0
+        for _, unit in ipairs(UNITS) do
+            for _, key in ipairs(PARTS) do
+                local part = Part(unit, key)
+                if part then
+                    parts[#parts + 1] = part
+                    function part:SetAlpha(value) writes = writes + 1 return methods.SetAlpha(self, value) end
+                end
+            end
+        end
+        change()
+        for _, part in ipairs(parts) do part.SetAlpha = nil end
+        return writes, #parts
+    end
+    local function None(moment)
+        for _, unit in ipairs(UNITS) do
+            for _, key in ipairs(PARTS) do assert(not Part(unit, key), moment .. ": " .. unit .. " has a switched-off " .. key) end
+        end
+    end
+    None("login")
+    UF.ApplyRangeModifier(UF.frames.target, OUT)
+    UF.ApplyRangeModifier(UF.frames[second], OUT)
+    Switch()
+    None("refresh while off")
+    Switch("enableAbsorbBar", "overAbsorbOverlay")
+    Made("far by a number", "absorbBar", "_msufOverAbsorbFade")
+    for unit, want in pairs({ player = FILL, target = OUT, [second] = OUT }) do
+        local stripes = UF.frames[unit].absorbBar._msufFillOverlay
+        assert(math.abs(stripes:GetAlpha() - want) < 1e-6, "the late shield stripes on " .. unit .. " missed the fade")
+    end
+    local writes, parts = Writes(Switch)
+    assert(writes == 0 and parts == 6, ("the same settings again: %d opacity writes on %d parts"):format(writes, parts))
+    for _, unit in ipairs({ "target", second }) do assert(UF.ApplyRangeBoolean(UF.frames[unit], false, true)) end
+    writes, parts = Writes(function() Switch("healAbsorbEnabled", "healPredEnabled") end)
+    assert(writes == 0 and parts == 6, ("new bars: %d opacity writes on the %d parts beside them"):format(writes, parts))
+    Made("far by the client's own answer", unpack(PARTS))
+    writes, parts = Writes(Switch)
+    assert(writes == 0 and parts == 12, ("the same settings once more: %d opacity writes on %d parts"):format(writes, parts))
+    for _, unit in ipairs({ "target", second }) do UF.ApplyRangeModifier(UF.frames[unit], 1) end
+    for _, unit in ipairs({ "target", second }) do
+        for _, key in ipairs(PARTS) do assert(methods.GetAlpha(Part(unit, key)) == 1, unit .. " " .. key .. " stayed faded in range") end
+    end
 end
 
 print("PASS " .. flavor .. ": frames are visible while Edit Mode is open and keep their own opacity outside it")

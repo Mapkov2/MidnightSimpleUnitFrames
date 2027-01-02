@@ -955,12 +955,19 @@ local function PredictionBaseAlpha(frame)
   return tonumber(frame and frame._msufAlphaLastPrediction) or 1
 end
 
+local function SetPredictionRangeFill(bar, alpha, force)
+  if not bar then return end
+  -- A later colour write carries this opacity along (SetFillColor in MSUF_UF_Elements_BarsCommon.lua).
+  bar._msufFillAlpha = alpha
+  SetTextureAlpha(StatusTexture(bar), alpha, "_msufGFRangePredict", force)
+end
+
 local function ApplyPredictionRangeAlpha(frame, alpha, force)
   alpha = PredictionBaseAlpha(frame) * (tonumber(alpha) or 1)
-  SetTextureAlpha(StatusTexture(frame.incomingHealBar), alpha, "_msufGFRangePredict", force)
-  SetTextureAlpha(StatusTexture(frame.absorbBar), alpha, "_msufGFRangePredict", force)
+  SetPredictionRangeFill(frame.incomingHealBar, alpha, force)
+  SetPredictionRangeFill(frame.absorbBar, alpha, force)
   SetTextureAlpha(AbsorbStripes(frame), alpha, "_msufGFRangePredict", force)
-  SetTextureAlpha(StatusTexture(frame.healAbsorbBar), alpha, "_msufGFRangePredict", force)
+  SetPredictionRangeFill(frame.healAbsorbBar, alpha, force)
   SetAlphaCached(frame._msufOverAbsorbFade, alpha, "_msufGFRangePredict", force)
 end
 
@@ -1060,6 +1067,15 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
     frame._msufGFRangeHealthBoolOut = nil
   end
   return applied
+end
+
+-- One prediction fill just got a new colour, which replaced the opacity the client chose for it.
+function GroupRangeFade.RepeatPredictionFill(frame, bar)
+  local value, base = frame._msufGFRangeHealthBool, PredictionBaseAlpha(frame)
+  local inAlpha, outAlpha = base * frame._msufGFRangeHealthBoolIn, base * frame._msufGFRangeHealthBoolOut
+  if SetTextureAlphaFromBoolean(StatusTexture(bar), value, inAlpha, outAlpha) then return end
+  local safe = SafeBool(value)
+  if safe ~= nil then SetPredictionRangeFill(bar, safe and inAlpha or outAlpha, true) end
 end
 
 -- Prediction replaces fills and color refreshes also repaint health change effects.

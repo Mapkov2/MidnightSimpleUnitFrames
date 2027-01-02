@@ -21,6 +21,7 @@ local function EnsureOverAbsorbGlow(frame)
   -- (MSUF_UF_Elements_Alpha.lua, MSUF_UF_Group_RangeFade.lua) go to this frame around them.
   local fade = PixelLayoutRegion(CreateFrame("Frame", nil, frame._msufHealthVisualRoot or frame))
   frame._msufOverAbsorbFade = fade
+  if hpBar._msufFillAlpha then MSUF.UF.StartPredictionFillAlpha(frame, nil, fade) end
   holder = PixelLayoutRegion(CreateFrame("StatusBar", nil, fade))
   if holder.EnableMouse then holder:EnableMouse(false) end
   holder:SetMinMaxValues(0, 1)

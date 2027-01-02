@@ -381,14 +381,21 @@ local function ApplyCoreHealthFillAlpha(frame, alpha, force)
   end
 end
 
+-- Like the health fill, each bar keeps the opacity set last: a later colour write carries it along.
+local function SetPredictionFillAlpha(bar, alpha, force)
+  if not bar then return end
+  bar._msufFillAlpha, bar._msufFillRangeFrame = alpha, nil
+  SetStatusBarFillAlpha(bar, alpha, "_msufAlphaPrediction", force)
+end
+
 local function ApplyPredictionFillAlpha(frame, alpha, force, hpAlpha)
   -- A color refresh paints these layers without running the group range element again.
   if hpAlpha and frame._msufGFRangeHealthBoolOut then
     return UF.elements.GroupRangeFade.RecomposePredictionAlpha(frame, hpAlpha, alpha)
   end
-  SetStatusBarFillAlpha(frame.incomingHealBar, alpha, "_msufAlphaPrediction", force)
-  SetStatusBarFillAlpha(frame.absorbBar, alpha, "_msufAlphaPrediction", force)
-  SetStatusBarFillAlpha(frame.healAbsorbBar, alpha, "_msufAlphaPrediction", force)
+  SetPredictionFillAlpha(frame.incomingHealBar, alpha, force)
+  SetPredictionFillAlpha(frame.absorbBar, alpha, force)
+  SetPredictionFillAlpha(frame.healAbsorbBar, alpha, force)
   SetAlphaCached(frame._msufOverAbsorbFade, alpha, "_msufAlphaPrediction", force)
 end
 
@@ -479,10 +486,16 @@ function UF.RepeatHealthFxAlpha(frame)
   if frame._msufUpdateGroupRangeConnection then UF.elements.GroupRangeFade.RepeatHealthFxAlpha(frame) end
 end
 
+local function SetPredictionFillRangeBoolean(bar, frame, alpha)
+  if not bar then return end
+  bar._msufFillAlpha, bar._msufFillRangeFrame = alpha, frame
+  SetStatusBarFillRangeBoolean(bar, frame, alpha, "_msufAlphaPrediction")
+end
+
 local function ApplyPredictionFillRangeBoolean(frame, alpha)
-  SetStatusBarFillRangeBoolean(frame.incomingHealBar, frame, alpha, "_msufAlphaPrediction")
-  SetStatusBarFillRangeBoolean(frame.absorbBar, frame, alpha, "_msufAlphaPrediction")
-  SetStatusBarFillRangeBoolean(frame.healAbsorbBar, frame, alpha, "_msufAlphaPrediction")
+  SetPredictionFillRangeBoolean(frame.incomingHealBar, frame, alpha)
+  SetPredictionFillRangeBoolean(frame.absorbBar, frame, alpha)
+  SetPredictionFillRangeBoolean(frame.healAbsorbBar, frame, alpha)
   SetRangeBooleanAlpha(frame._msufOverAbsorbFade, frame, alpha, alpha * frame._msufRangeBooleanOutAlpha, "_msufAlphaPrediction")
 end
 
@@ -494,6 +507,22 @@ local function ConfiguredHPAlpha(cfg)
   return hp
 end
 Alpha.ConfiguredHPAlpha = ConfiguredHPAlpha
+
+-- A bar or glow made after the last range change starts with the opacity its neighbours have: the range will not write again.
+function UF.StartPredictionFillAlpha(frame, bar, glow)
+  local cfg = frame._msufAlphaRuntimeCfg
+  local alpha = cfg and cfg.excludePredictionBars == true and 1 or ConfiguredHPAlpha(cfg)
+  if not RangeFadesWholeFrame(frame) then
+    if frame._msufRangeBooleanActive == true then
+      SetPredictionFillRangeBoolean(bar, frame, alpha)
+      SetRangeBooleanAlpha(glow, frame, alpha, alpha * frame._msufRangeBooleanOutAlpha, "_msufAlphaPrediction")
+      return
+    end
+    alpha = alpha * RangeMul(frame)
+  end
+  SetPredictionFillAlpha(bar, alpha)
+  SetAlphaCached(glow, alpha, "_msufAlphaPrediction")
+end
 
 local function ResetFrameLayers(frame, force)
   if not frame then

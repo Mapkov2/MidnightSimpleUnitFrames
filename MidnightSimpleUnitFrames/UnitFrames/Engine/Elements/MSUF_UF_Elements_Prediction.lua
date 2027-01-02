@@ -211,8 +211,12 @@ local function SetColorCached(bar, r, g, b, a)
   r, g, b, a = r or 1, g or 1, b or 1, a or 1
   if not bar then return end
   if bar._msufR ~= r or bar._msufG ~= g or bar._msufB ~= b then
-    bar:SetStatusBarColor(r, g, b, 1)
+    -- The colour carries the opacity the Alpha element or the range fade set. Never read it back: it can be protected.
+    MSUF.UFBarTextCommon.SetFillColor(bar, r, g, b)
     bar._msufR, bar._msufG, bar._msufB = r, g, b
+    -- A group range the client keeps to itself has no number a colour could carry: its owner writes it again.
+    local frame = bar._msufPredictionFrame
+    if frame and frame._msufGFRangeHealthBoolOut then UF.elements.GroupRangeFade.RepeatPredictionFill(frame, bar) end
   end
   if bar._msufA ~= a then
     bar:SetAlpha(a)
@@ -456,7 +460,9 @@ local function EnsureBar(frame, key, levelOffset)
   end
   -- Created with the bar so the rounded/slanted mask pass finds it.
   if key == "absorbBar" then CreateShieldStripes(bar) end
+  if hpBar and hpBar._msufFillAlpha then UF.StartPredictionFillAlpha(frame, bar) end
   bar:Hide()
+  bar._msufPredictionFrame = frame
   frame[key] = bar
   return bar
 end
