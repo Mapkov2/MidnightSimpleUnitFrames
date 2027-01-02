@@ -409,7 +409,7 @@ if mode == nil and (flavor == "Mainline" or flavor == "Forever") then
     Choose("selected.placed.type", "none")
     assert(Saved().placed == false and not TabToSpell(), "previously selected icon remained interactive")
 end
--- The Resources sample must stay inside its button when the player's bar sits below health.
+-- Exercise the Colors page through the same tab buttons as the user.
 if mode == nil then
     local menu = MenuWorld.Open(root, flavor, { open = false, clientScriptBindings = true,
         nativeButtonLifecycle = true, tocMetadata = true, beforeCore = MenuWorld.InstallNativeUnitInputs })
@@ -419,7 +419,7 @@ if mode == nil then
             if #menu.world.widgets.timers == 0 then return end
             menu:RunTimers(500)
         end
-        error("Resources preview did not settle")
+        error("Colors preview did not settle")
     end
     local function Upvalue(fn, key)
         for i = 1, 60 do
@@ -433,9 +433,42 @@ if mode == nil then
     assert(menu:OpenNativePage("opt_colors") ~= false)
     Settle()
     local previous = colors.colorsPainterCategory
+    local painter = Upvalue(colors.ColorsSetPainterCategory, "state")
+    local tabs = {}
+    for _, button in ipairs(painter.categoryBar.buttons) do tabs[button._msuf2Value] = button end
+    local function Visible(frame)
+        -- The widget fixture's IsVisible does not check every ancestor.
+        if not frame then return false end
+        while frame do
+            if not frame:IsShown() then return false end
+            frame = frame:GetParent()
+        end
+        return true
+    end
+    local function CheckTab(key)
+        local cast = key == "cast"
+        assert(painter.categoryBar:GetValue() == key and tabs[key]._msuf2Active, "wrong Colors tab: " .. key)
+        assert(Visible(painter.castBox) == cast and Visible(painter.groupBox) ~= cast, "wrong Colors preview: " .. key)
+        local sections = colors.cache.opt_colors.sections
+        for _, id in ipairs({ "colors_group_frames", "colors_group_frames_background", "colors_group_frames_state",
+            "colors_group_frames_highlights", "colors_group_frames_healer_mana", "colors_castbar", "colors_castbar_text" }) do
+            local isCast = id == "colors_castbar" or id == "colors_castbar_text"
+            local section = sections[id]
+            local shown = section ~= nil and Visible(section._msuf2CollapsibleEntry.header)
+            assert(shown == (isCast == cast), key .. " has wrong accordion visibility for " .. id)
+        end
+    end
+    -- Check the first lazy build as well as a return to the cached category.
+    for _, key in ipairs({ "group", "cast", "group", "cast" }) do
+        tabs[key]:Click("LeftButton")
+        CheckTab(key)
+        Settle()
+        CheckTab(key)
+    end
+    -- The Resources sample must stay inside its button when the player's bar sits below health.
     colors.ColorsSetPainterCategory("resources")
     Settle()
-    local strip = assert(Upvalue(colors.ColorsSetPainterCategory, "state").resourcesStrip)
+    local strip = assert(painter.resourcesStrip)
     local row = strip:GetChildren()
     local surface = Upvalue(strip.Update, "powerSurface")
     -- Resolve the actual anchors in button coordinates. The stub stores points, not screen rectangles.
