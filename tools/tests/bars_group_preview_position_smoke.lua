@@ -299,6 +299,53 @@ local function Run(preserveRaidGroups)
     At("a new UI scale without a group", Mover(), x, y)
     state.Exit("test")
     At("a new UI scale before the raid", Strip(), x, y)
+
+    -- An arrow moves its own axis by exactly its step: the opposite arrow and Undo lead back to the saved place.
+    SetRoster(nil, { "player" })
+    local em = core.PublicGlobals.MSUF_EM2
+    for _, case in ipairs({ { "party", "offsetX", "offsetY" }, { "raid", "tier40X", "tier40Y" }, { "priority", "offsetX", "offsetY" } }) do
+        local kind, xKey, yKey = unpack(case)
+        local function Saved(label, wantX, wantY)
+            local conf = kind == "priority" and gf.GetPriorityConf() or gf.GetConf(kind)
+            assert(conf[xKey] == wantX and conf[yKey] == wantY, ("%s frames %s: saved %s/%s, not %s/%s"):format(
+                kind, label, tostring(conf[xKey]), tostring(conf[yKey]), wantX, wantY))
+        end
+        for _, place in ipairs({ { 100, 22 }, { 100.5, 22.5 }, { -281.75, -65.25 } }) do
+            local startX, startY = place[1], place[2]
+            for _, conf in ipairs({ gf.GetConf("party"), gf.GetConf("raid"), gf.GetPriorityConf() }) do
+                conf.screenPositionMode, conf.screenPositionHeight = nil, nil
+                conf.anchorPoint, conf.point, conf.relativePoint = "CENTER", "CENTER", nil
+            end
+            local conf = kind == "priority" and gf.GetPriorityConf() or gf.GetConf(kind)
+            conf[xKey], conf[yKey] = startX, startY
+            assert(state.Enter("gf_" .. kind))
+            Settle()
+            assert(M.SyncExternalHistoryState())
+            Saved(("at %s/%s before the first arrow"):format(startX, startY), startX, startY)
+            local frame = assert(em.Registry.Get("gf_" .. kind).getFrame())
+            local left, bottom = frame:GetRect()
+            for _, step in ipairs({ { 1, 0 }, { 0, 1 }, { 5, 0 }, { 0, -10 } }) do
+                local dx, dy = step[1], step[2]
+                local label = ("at %s/%s, arrow %d/%d"):format(startX, startY, dx, dy)
+                assert(em.Nudge.By(dx, dy), label .. ": nothing moved")
+                Settle()
+                Saved(label, startX + dx, startY + dy)
+                local newLeft, newBottom = frame:GetRect()
+                assert(math.abs(newLeft - left - dx) < .01 and math.abs(newBottom - bottom - dy) < .01,
+                    ("%s frames %s: the block moved by %g/%g"):format(kind, label, newLeft - left, newBottom - bottom))
+                assert(em.Nudge.By(-dx, -dy))
+                Settle()
+                Saved(label .. " and back", startX, startY)
+            end
+            assert(em.Nudge.By(1, 0))
+            Settle()
+            assert(em.Undo.DoUndo())
+            Settle()
+            Saved(("at %s/%s after Undo"):format(startX, startY), startX, startY)
+            state.Exit("test")
+            Settle()
+        end
+    end
 end
 
 Run(true)

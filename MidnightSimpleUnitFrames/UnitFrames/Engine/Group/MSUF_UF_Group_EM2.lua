@@ -1152,8 +1152,9 @@ local function NudgePreviewKind(kind, dx, dy)
 
   local defX, defY = GetDefaultCenter(kind)
   local xKey, yKey = PositionKeys(kind, conf)
-  conf[xKey] = floor(((tonumber(conf[xKey]) or defX) + (tonumber(dx) or 0)) + 0.5)
-  conf[yKey] = floor(((tonumber(conf[yKey]) or defY) + (tonumber(dy) or 0)) + 0.5)
+  -- Match the popup's steps and leave the other axis at its exact saved offset.
+  if dx ~= 0 then conf[xKey] = (tonumber(conf[xKey]) or defX) + dx end
+  if dy ~= 0 then conf[yKey] = (tonumber(conf[yKey]) or defY) + dy end
   conf.positionMode = STABLE_GRID_POSITION_MODE
 
   SyncContainer(kind)

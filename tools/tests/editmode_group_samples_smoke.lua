@@ -525,6 +525,72 @@ do
   Settle()
 end
 
+-- "Only show this" keeps the element its popup belongs to, also after another frame was dragged beside the open popup.
+do
+  local em, env, api = core.PublicGlobals.MSUF_EM2, h.env, core.EditModeAPI
+  local priority = GF.GetPriorityConf()
+  local wasEnabled = priority.enabled
+  EditMode(false)
+  priority.enabled = true
+  local box, at = env.CreateFrame("Frame", nil, env.UIParent), { x = 0, y = 0 }
+  box:SetSize(120, 40)
+  box:SetPoint("CENTER", env.UIParent, "CENTER", -300, 200)
+  local function Put(x, y) at.x, at.y = x, y end
+  assert(api.RegisterElement("Probe", { id = "box", label = "Box", getFrame = function() return box end,
+    getPosition = function() return at.x, at.y end, setPosition = Put,
+    captureState = function() return { x = at.x, y = at.y } end, restoreState = function(to) Put(to.x, to.y) end }))
+  EditMode(true)
+  local function OnlyThis()
+    for _, frame in ipairs(h.widgets.frames) do
+      local button = frame._onlyThisBtn
+      if button and frame:IsShown() then
+        button:GetScript("OnClick")(button, "LeftButton")
+        return Settle()
+      end
+    end
+    error("no popup is open")
+  end
+  local keys = { "player", "castbar_player", "gf_party", "gf_raid", "gf_priority", "external:probe:box" }
+  if mythic then keys[#keys + 1] = "gf_mythicraid" end
+  local target = assert(em.Movers.Get("target"))
+  for _, key in ipairs(keys) do
+    em.State.SetUnitKey(key)
+    Settle()
+    local owner = assert(em.Movers.Get(key), key .. " has no mover")
+    assert(em.Popups.Open(key, owner), key .. ": the popup did not open")
+    -- A drag closes the popup of another castbar, the gamepad's selection leaves it open.
+    if key == "castbar_player" then em.State.SetUnitKey("target")
+    else em.Movers.SelectDragged("target", em.Registry.Get("target")) end
+    Settle()
+    assert(em.Popups.IsAnyOpen() and em.Focus.GetPopupKey() == key and em.State.GetUnitKey() == "target",
+      key .. ": the new selection did not leave the popup open beside the target")
+    em.Movers.SetSelectionOnly(true)
+    Check(target:IsShown() and not owner:IsShown(), key .. ": the toolbar does not show the dragged target alone")
+    em.Movers.SetSelectionOnly(false)
+    OnlyThis()
+    Check(owner:IsShown() and not target:IsShown() and em.State.GetUnitKey() == key,
+      key .. ": Only show this does not show the popup's own element alone")
+    OnlyThis()
+    Check(owner:IsShown() and target:IsShown(), key .. ": Only show this does not bring the other frames back")
+    em.Popups.CloseAll()
+  end
+  -- An aura popup's key names the unit: taking it over would drop the selected aura group.
+  em.State.SetUnitKey("player")
+  local group = env.CreateFrame("Frame", nil, env.UIParent)
+  group._msufA3MoverKind, group._msufA3Unit = "buff", "player"
+  core.PublicGlobals.MSUF_OpenAuras3PositionPopup("player", group)
+  Settle()
+  assert(em.AuraPopup.IsOpen(), "the aura popup did not open")
+  local unitKey, selection = em.State.GetUnitKey(), em.Focus.GetSelection()
+  OnlyThis()
+  Check(em.AuraPopup.IsOpen() and em.Movers.SelectionOnly() and em.State.GetUnitKey() == unitKey
+    and em.Focus.GetSelection() == selection, "Only show this changed the selection of the aura popup")
+  EditMode(false)
+  api.UnregisterElement("Probe", "box")
+  priority.enabled = wasEnabled
+  EditMode(true)
+end
+
 -- Group Frames switched off (Modules page): a player in a party gets no group block to drag, whether Edit Mode is open or opens later.
 -- The switch holds for the whole session, so this block stays the last one.
 do

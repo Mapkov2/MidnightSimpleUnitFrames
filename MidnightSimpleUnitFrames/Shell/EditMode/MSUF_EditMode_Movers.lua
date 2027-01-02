@@ -961,7 +961,8 @@ end
 function Movers.SetSelectionOnly(on, whilePopupOpen)
     if IsConfigCombatLocked() or EM2.Ticker and EM2.Ticker.IsDragging() then return end
     -- After a drag the footer still acts on the popup owner, the toolbar on the selection.
-    if on == true and whilePopupOpen and (EM2.UnitPopup.IsOpen() or EM2.ResourcePopup.IsOpen()) then
+    -- An aura popup closes with its selection, and its key names the unit, not the selected group.
+    if on == true and whilePopupOpen and not EM2.AuraPopup.IsOpen() then
         local key = EM2.Focus.GetPopupKey()
         if key and key ~= selectionKey then EM2.State.SetUnitKey(key) end
     end
