@@ -89,7 +89,7 @@ local function MarkerSetting(scope, row, suffix, spec)
     local setting = { key = row.control .. "\031" .. spec.value, control = row.control,
         page = row.page, section = row.section, group = descriptor[3], status = spec.value,
         savedKey = scope .. "." .. spec[field], prepareKind = "unitStatus", prepareValue = spec.value,
-        kind = row.kind, label = label, localizedLabel = true, previewSize = field == "size",
+        kind = row.kind, label = label, marker = spec.text, localizedLabel = true, previewSize = field == "size",
         layer = field == "layer", basics = field == "show" }
     if suffix == "selected.reset" then
         setting.aliases = { "menu2." .. row.page .. ".unit.status.advanced.reset" }

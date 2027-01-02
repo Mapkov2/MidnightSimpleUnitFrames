@@ -491,7 +491,7 @@ local function Reset(ui, hand, geometry, profile)
     return true
 end
 function adapter.HeaderSecondaryAction(hand, ui)
-    return { label = M.Format("Reset %s", M.Tr(LABELS[hand])), localizedLabel = true, role = "reset", minWidth = 100,
+    return { label = M.Format("Reset %s (button)", M.Tr(LABELS[hand])), localizedLabel = true, role = "reset", minWidth = 100,
         click = function()
             if ui ~= Active() or ui.scope ~= hand or M.BlockCombatAction() then return end
             local profile = M.EnsureDB()

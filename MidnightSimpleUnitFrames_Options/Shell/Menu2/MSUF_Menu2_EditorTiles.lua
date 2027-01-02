@@ -1114,12 +1114,12 @@ end
 -- "Icon". A merged tile (Leader / Assist) keeps each marker's icon and Reset: they name the marker ("Leader icon"), and Reset is a
 -- compact button, not a full-width bar.
 local function DetailRow(entry, setting, id, merged)
-    local marker = merged and setting.label:match("^(.-) %- ")
-    marker = marker and marker:sub(1, 1) .. marker:sub(2):lower()
+    local name = merged and setting.marker and M.UnitEditorSections.Sentence(setting.marker)
+    local marker = name and M.Tr(name)
     if id:match("%.selected%.customicon$") and entry.widget._msuf2Title then
         T.SetTranslatedText(entry.widget._msuf2Title, marker or M.Tr("Icon"))
     elseif marker and id:match("%.selected%.reset$") then
-        entry.widget:SetText(M.Format("Reset %s", marker:lower()))
+        entry.widget:SetText(M.Format("Reset %s (button)", marker == name and marker:lower() or marker))
         T.FitButtonWidth(entry.widget, 88)
     end
 end
