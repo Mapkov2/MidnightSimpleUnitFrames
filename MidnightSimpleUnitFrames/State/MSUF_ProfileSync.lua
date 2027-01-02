@@ -4,6 +4,20 @@ local _, MSUF = ...
 local Fields, Variants, Sync = MSUF.ProfileFields, MSUF.ProfileVariants, {}
 MSUF.ProfileSync = Sync
 local baseline, activeName, logoutFrame
+-- Settings an import or a restored version brought stay in this profile: localNow knows, for each, what the members have
+-- instead. That belongs to the state of the settings, as the order of the marks does, so the history keeps and restores it
+-- (syncLocal) and no way back or forth over an import is an edit for the members. localSent belongs to the baseline.
+-- A state never changes and is a function, so snapshots share it instead of copying it.
+local localNow, localSent, localEpoch = nil, nil, 0
+local function LocalState(fields, edited, marks)
+    local db, epoch = MSUF_DB, localEpoch
+    return function()
+        if db == MSUF_DB and epoch == localEpoch then return fields, edited, marks end
+    end
+end
+local function ReadLocal(state)
+    if state then return state() end
+end
 Sync.Modules = { "unitframes", "groupframes", "castbars", "colors", "auras", "resources", "gameplay" }
 local modules = {}
 for _,id in ipairs(Sync.Modules) do modules[id]=true end
@@ -317,20 +331,23 @@ local function MarkExtent(marks, live)
     end
     return last, count, kept
 end
-local function SetBaseline(snapshot, name, sameRows)
-    baseline, activeName = snapshot, name
-    if sameRows then return end
+local function SetMarkSlots(marks, live)
     markSlots = nil
-    local marks = ResourceMarks(snapshot)
     local last, count = MarkExtent(marks)
     if count == 0 then return end
-    local live = BaseMarks()
+    live = live or BaseMarks()
     markSlots = { last = last, count = count }
     for index in pairs(marks) do
         local mark = live and live[index]
         if type(index) == "number" and index > 0 and type(mark) == "table" then markSlots[MarkID(mark)] = index end
     end
 end
+-- live: the rows that hold the identity of the snapshot's marks, without it the ones of the profile.
+local function SetBaseline(snapshot, name, sameRows, live)
+    baseline, activeName, localSent = snapshot, name, localNow
+    if not sameRows then SetMarkSlots(ResourceMarks(snapshot), live) end
+end
+local ShareMarks
 local function HasResourceMarkExclusion(group)
     for _, path in ipairs(group and group.exclude or {}) do
         if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks" then return true end
@@ -380,6 +397,7 @@ local function ChangeParked(name, replacement)
 end
 function Sync.Activate(force)
     CheckStore()
+    if localNow and not localNow() then localNow, localSent = nil, nil end
     local name=MSUF_ActiveProfile
     if force or name~=activeName or not baseline then
         local groups = Groups()
@@ -387,7 +405,8 @@ function Sync.Activate(force)
         if enabled then FillLazyDefaults() end
         local saved = not force and parked[name]
         ChangeParked(name)
-        SetBaseline(enabled and Variants.BaseSnapshot(MSUF_DB,true) or nil, name)
+        local snapshot = enabled and Variants.BaseSnapshot(MSUF_DB,true) or nil
+        SetBaseline(snapshot, name, nil, snapshot and ShareMarks(snapshot))
         if saved and markSlots and Fields.Equal(saved.marks, ResourceMarks(baseline)) then
             markSlots.bound = KeepShared(saved.bound, name, groups)
         end
@@ -440,6 +459,19 @@ local DETACHED_SCREEN_PLACE = {
 local function ScreenPlaceFamily(key)
     if DETACHED_SCREEN_PLACE[key] then return "detached" end
     if Fields.ScreenPlace[key] then return "frame" end
+end
+local function ScaledPlace(adapted, root, key, from, to, sourceHeight, targetHeight, uiScale)
+    local scale
+    if from and from.screenPositionWidth and to and to.screenPositionWidth then
+        adapted.screenPositionHeight, adapted.screenPositionWidth = sourceHeight, from.screenPositionWidth
+        if not root:find("^gf_") then
+            adapted.width, adapted.height = from.width or from.frameWidth, from.height or from.frameHeight
+            adapted.point, adapted.relativePoint = from.point, from.relativePoint
+            scale = tonumber(uiScale) or 1
+        end
+    end
+    Fields.ScaleScreenPlace(adapted, targetHeight / sourceHeight, to and to.screenPositionWidth, scale)
+    return adapted[key]
 end
 local function ScaleScreenPositionChanges(changes, group, source, target, member)
     local scaled, variantPlaceRoot, blockedReferenceRoot = nil, {}, {}
@@ -506,9 +538,11 @@ local function ScaleScreenPositionChanges(changes, group, source, target, member
             scaled[index] = false
         elseif #path == 2 and Fields.ScreenPlace[key] and type(value) == "number" then
             local root = path[1]
-            local sourceMode = Fields.Read(source, { root, "screenPositionMode" })
+            -- A value from before an import counts in the reference of that time.
+            local origin = field.from and { [root] = field.from, general = field.from } or source
+            local sourceMode = Fields.Read(origin, { root, "screenPositionMode" })
             local targetMode = Fields.Read(target, { root, "screenPositionMode" })
-            local sourceHeight = Fields.Read(source, { root, "screenPositionHeight" })
+            local sourceHeight = Fields.Read(origin, { root, "screenPositionHeight" })
             local targetHeight = Fields.Read(target, { root, "screenPositionHeight" })
             if (not member or blockedReferenceRoot[root])
                 and sourceMode == "relativeHeight" and targetMode == "relativeHeight"
@@ -519,23 +553,13 @@ local function ScaleScreenPositionChanges(changes, group, source, target, member
                 if key == "detachedPowerBarOffsetX" or key == "detachedPowerBarOffsetY" then
                     local originPath = { root, "detachedPowerBarOriginX" }
                     local anchorPath = { root, "detachedPowerBarAnchorToClassPower" }
-                    local originDB = Excluded(originPath, group, source, target) and target or source
-                    local anchorDB = Excluded(anchorPath, group, source, target) and target or source
+                    local originDB = Excluded(originPath, group, source, target) and target or origin
+                    local anchorDB = Excluded(anchorPath, group, source, target) and target or origin
                     adapted.detachedPowerBarOriginX = Fields.Read(originDB, originPath)
                     adapted.detachedPowerBarAnchorToClassPower = Fields.Read(anchorDB, anchorPath)
                 end
-                local from, to = source[root], target[root]
-                local scale
-                if from and from.screenPositionWidth and to and to.screenPositionWidth then
-                    adapted.screenPositionHeight, adapted.screenPositionWidth = sourceHeight, from.screenPositionWidth
-                    if not root:find("^gf_") then
-                        adapted.width, adapted.height = from.width or from.frameWidth, from.height or from.frameHeight
-                        adapted.point, adapted.relativePoint = from.point, from.relativePoint
-                        scale = tonumber(source.general and source.general.msufUiScale) or 1
-                    end
-                end
-                Fields.ScaleScreenPlace(adapted, targetHeight / sourceHeight, to and to.screenPositionWidth, scale)
-                value = adapted[key]
+                value = ScaledPlace(adapted, root, key, origin[root], target[root], sourceHeight, targetHeight,
+                    origin.general and origin.general.msufUiScale)
             end
             if value ~= field.value then
                 BeginCopy(index)
@@ -577,10 +601,10 @@ local function AlignMarks(marks, layout)
     for old, slot in pairs(layout.mapped) do rows[slot] = marks[old] end
     return rows
 end
-local function SourceMarkLayout(source)
+local function SourceMarkLayout(source, live)
     if not markSlots or activeName ~= MSUF_ActiveProfile then return end
     local current = ResourceMarks(source)
-    local before, live = markSlots.last, BaseMarks()
+    local before = markSlots.last
     local after, count, kept = MarkExtent(current, live)
     if kept == count and kept == markSlots.count then return nil, true end
     local mapped, append = {}, kept == markSlots.count
@@ -1193,6 +1217,151 @@ local function ApplyMemberChanges(profile, group, source, changes, pending, layo
     return restored, nil, plan, wroteMarks
 end
 
+local PLACE_KEYS = { "screenPositionMode", "screenPositionHeight", "screenPositionWidth", "width", "frameWidth", "height",
+    "frameHeight", "point", "relativePoint", "detachedPowerBarOriginX", "detachedPowerBarAnchorToClassPower" }
+-- What the offsets of a frame count in.
+local function PlaceReference(db, root, places)
+    local place, conf = places[root], db[root]
+    if not place then
+        place = { msufUiScale = db.general and db.general.msufUiScale }
+        for _, key in ipairs(PLACE_KEYS) do place[key] = type(conf) == "table" and conf[key] or nil end
+        places[root] = place
+    end
+    return place
+end
+local function IsPlace(path) return #path == 2 and Fields.ScreenPlace[path[2]] end
+-- A frame converts an imported place to this screen when it first shows. That is not an edit.
+local function IsLocal(field, value, db)
+    if Fields.Equal(value, field.value) then return true end
+    local root, key = field.path[1], field.path[2]
+    local from, to = field.at, db[root]
+    if not from or type(to) ~= "table" or type(value) ~= "number" or type(field.value) ~= "number"
+        or from.screenPositionMode ~= "relativeHeight" or to.screenPositionMode ~= "relativeHeight" then return false end
+    local before, after = tonumber(from.screenPositionHeight), tonumber(to.screenPositionHeight)
+    if not before or not after or before <= 0 then return false end
+    local adapted = { [key] = field.value, detachedPowerBarAnchorToClassPower = from.detachedPowerBarAnchorToClassPower }
+    adapted.detachedPowerBarOriginX = adapted.detachedPowerBarOriginX or from.detachedPowerBarOriginX
+    if to.screenPositionWidth and not from.screenPositionWidth then
+        -- Config.AdaptScreenPosition took the same aspect ratio for a place without a width.
+        from = setmetatable({ screenPositionWidth = to.screenPositionWidth * before / after }, { __index = from })
+    end
+    return math.abs(ScaledPlace(adapted, root, key, from, to, before, after, from.msufUiScale) - value) < .01
+end
+-- The second value is the reference of a place the members have instead.
+local function MemberValue(fields, edited, key, path, db)
+    local value = Fields.Read(db, path)
+    local field = fields and not (edited and edited[key]) and fields[key]
+    if field and IsLocal(field, value, db) then return field.shared, field.was end
+    return value
+end
+-- The same number in another reference is another place.
+local function SamePlace(path, before, after)
+    if not IsPlace(path) or type(before) ~= "table" or type(after) ~= "table" then return true end
+    for _, key in ipairs({ "screenPositionHeight", "screenPositionWidth" }) do
+        if type(before[key]) == "number" and type(after[key]) == "number" and before[key] ~= after[key] then return false end
+    end
+    return true
+end
+-- Compares what the members have with what they are to have, for the settings that were local at the baseline or are now.
+local function WithoutLocal(changes, source)
+    local was, wasEdited = ReadLocal(localSent)
+    local now, nowEdited = ReadLocal(localNow)
+    if not was and not now then return changes end
+    local seen, out = {}, {}
+    for _, fields in pairs({ was or now, now }) do
+        for key, field in pairs(fields) do
+            if not seen[key] then
+                seen[key] = true
+                local root = field.path[1]
+                local old, oldPlace = MemberValue(was, wasEdited, key, field.path, baseline)
+                local value, place = MemberValue(now, nowEdited, key, field.path, source)
+                if not Fields.Equal(old, value) or not SamePlace(field.path, oldPlace or baseline[root], place or source[root]) then
+                    out[#out + 1] = { path = field.path, value = value, remove = value == nil, from = place }
+                end
+            end
+        end
+    end
+    for _, change in ipairs(changes) do
+        if IsResourceMarkField(change) or not seen[Fields.ID(change.path)] then out[#out + 1] = change end
+    end
+    return out
+end
+-- A copy of the rows with their identity.
+local function CopyMarks(marks)
+    local copy = Fields.CopySnapshot(marks or {}) or {}
+    for index, row in pairs(copy) do rowIDs[row] = MarkID(marks[index]) end
+    return copy
+end
+-- Marks sync by rows, so the state of an import keeps three things: its rows, the shared rows the members have instead, and
+-- links from the one to the other. An edit of an imported row reaches the shared row behind it, or adds the row if there
+-- is none. Every other shared row stays as it was. Returns the shared rows with the edits since, and their links.
+local function MemberMarks()
+    local _, _, marks = ReadLocal(localNow)
+    local live = BaseMarks()
+    if not marks then return live end
+    local rows, slots, last = CopyMarks(marks.shared), {}, 0
+    for _, index in ipairs(SortedMarkIndices(rows)) do slots[rowIDs[rows[index]]], last = index, index end
+    local imported, links, gone = {}, {}, nil
+    for _, row in pairs(marks.rows) do imported[rowIDs[row]] = row end
+    for _, index in ipairs(SortedMarkIndices(live or {})) do
+        local row = live[index]
+        local id = MarkID(row)
+        local link, old = marks.links[id], imported[id]
+        local slot = link and slots[link]
+        local changes = old and Changes({ old }, { row }, false, true)
+        imported[id] = nil
+        if slot then
+            links[id] = link
+            for _, change in ipairs(changes or {}) do
+                change.path[3] = slot
+                Fields.WriteInRoot({ resourceMarks = rows }, change.path, (Fields.CopySnapshot(change.value)))
+            end
+        elseif not changes or changes[1] then
+            last = last + 1
+            rows[last], links[id] = CopyMarks({ row })[1], id
+        end
+    end
+    -- Deleting an imported row takes the shared one along only if both were the same mark.
+    for id, row in pairs(imported) do
+        local slot = slots[marks.links[id]]
+        if slot and SameMark(rows[slot], row) then
+            gone = gone or {}
+            gone[slot] = true
+        end
+    end
+    if gone then
+        local left, shift = {}, 0
+        for _, index in ipairs(SortedMarkIndices(rows)) do
+            if gone[index] then shift = shift + 1 else left[index - shift] = rows[index] end
+        end
+        rows = left
+    end
+    return rows, links
+end
+-- Puts what the members are to have in place of imported marks. Returns the rows with the identity of the snapshot's marks.
+-- A full copy gives the members the imported rows: each takes the place of the one behind it.
+ShareMarks = function(snapshot, full)
+    local rows, links = MemberMarks()
+    if not links then return rows end
+    if full then
+        local live, marks = BaseMarks(), ResourceMarks(snapshot)
+        for index, row in pairs(marks or {}) do rowIDs[row] = links[rowIDs[live[index]]] or rowIDs[live[index]] end
+        return marks, true
+    end
+    if type(snapshot.bars) ~= "table" then snapshot.bars = {} end
+    snapshot.bars.resourceMarks = rows
+    return rows
+end
+-- The rows an import brought, each linked to the same mark of the members, else to the one in its place.
+local function ImportedMarks(shared)
+    local rows, links = CopyMarks(BaseMarks()), {}
+    local own, used = MatchResourceMarks(shared, rows, nil, (MarkExtent(rows)), SortedMarkIndices(rows))
+    for index, row in pairs(shared) do
+        local imported = rows[own[index] or not used[index] and index]
+        if imported then links[rowIDs[imported]] = rowIDs[row] end
+    end
+    return { rows = rows, shared = shared, links = links }
+end
 function Sync.Flush(full, incoming)
     CheckStore()
     if activeName then parked[activeName] = nil end
@@ -1205,6 +1374,7 @@ function Sync.Flush(full, incoming)
     end
     local source,why=Variants.BaseSnapshot(MSUF_DB,true)
     if not source then return false,why end
+    local live, relinked = ShareMarks(source, full)
     local changes, pending, errorText
     if full then
         -- Check every member before replacing any settings.
@@ -1212,11 +1382,12 @@ function Sync.Flush(full, incoming)
     elseif activeName==MSUF_ActiveProfile and baseline then
         changes,errorText=Changes(baseline,source)
         if not changes then return false,errorText end
+        changes=WithoutLocal(changes,source)
     else
-        SetBaseline(source, MSUF_ActiveProfile)
+        SetBaseline(source, MSUF_ActiveProfile, nil, live)
         return true
     end
-    local layout, sameRows = SourceMarkLayout(source)
+    local layout, sameRows = SourceMarkLayout(source, live)
     if layout and not full then
         layout.changes, errorText = AlignedChanges(layout, source, changes)
         if not layout.changes then return false, errorText end
@@ -1309,7 +1480,9 @@ function Sync.Flush(full, incoming)
     if touched then
         for name in pairs(touched) do ChangeParked(name) end
     end
-    SetBaseline(source, MSUF_ActiveProfile, sameRows)
+    -- A full copy gave the members the local settings too.
+    if full then localEpoch = localEpoch + 1 end
+    SetBaseline(source, MSUF_ActiveProfile, sameRows and not relinked, not relinked and live or nil)
     if bindings and markSlots then
         if layout and not sameRows then
             -- Members first aligned together share the same snapshot of surviving rows.
@@ -1336,6 +1509,111 @@ function Sync.Flush(full, incoming)
         if bound then parked[activeName] = { marks = ResourceMarks(source), bound = bound } end
     end
     return true
+end
+function Sync.CaptureLocal() return localNow end
+local function LocalSnapshot()
+    return activeName == MSUF_ActiveProfile and baseline or Variants.BaseSnapshot(MSUF_DB, true)
+end
+-- Before an import or a restored version replaces settings of the active profile. Edits that wait reach the members first.
+-- The returned function runs after the replacement. Both work without a sync group: one can be made before the Undo.
+function Sync.BeginLocal()
+    local bound = Sync.Flush() and markSlots and markSlots.bound
+    local before, rows, shared = LocalSnapshot(), CopyMarks(BaseMarks()), CopyMarks((MemberMarks()))
+    return function()
+        local after = LocalSnapshot()
+        local changes = before and after and Changes(before, after)
+        if not changes then return end
+        local fields, edited, marks = ReadLocal(localNow)
+        local live, was, at = BaseMarks() or {}, {}, {}
+        local changed = not Fields.Equal(rows, live)
+        if changed then marks = ImportedMarks(shared)
+        else for index, row in pairs(live) do rowIDs[row] = rowIDs[rows[index]] end end
+        local kept = {}
+        for key, field in pairs(fields or {}) do
+            if not (edited and edited[key]) then kept[key] = field end
+        end
+        local function Keep(path, value)
+            local key, place = Fields.ID(path), IsPlace(path)
+            local member, reference = MemberValue(fields, edited, key, path, before)
+            kept[key] = { path = path, value = value, shared = member,
+                was = place and (reference or PlaceReference(before, path[1], was)) or nil,
+                at = place and PlaceReference(after, path[1], at) or nil }
+        end
+        for _, change in ipairs(changes) do
+            local path = change.path
+            if not IsResourceMarkField(change) then
+                changed = true
+                Keep(path, change.value)
+                -- The same offset in another reference is a new place, too.
+                if #path == 2 and SCREEN_PLACE_MEMBER[path[2]] and type(after[path[1]]) == "table" then
+                    for key in pairs(Fields.ScreenPlace) do
+                        local value = after[path[1]][key]
+                        if type(value) == "number" then Keep({ path[1], key }, value) end
+                    end
+                end
+            end
+        end
+        if changed then
+            localNow = LocalState(kept, nil, marks)
+            localSent = localNow
+        end
+        if baseline and activeName == MSUF_ActiveProfile then
+            local sharedRows = ShareMarks(baseline)
+            SetMarkSlots(ResourceMarks(baseline), sharedRows)
+            if markSlots then markSlots.bound = bound or nil end
+        end
+    end
+end
+-- The history put the settings of this state back.
+function Sync.RestoreLocal(state) localNow = state end
+-- A step of the history: a local setting it edits goes to the members from now on, and its Undo makes it local again.
+-- Returns that as one more change of the step (an import brings its own) and the table this state holds besides the older ones.
+function Sync.EditLocal(diff)
+    local fields, edited, marks = ReadLocal(localNow)
+    if not fields then return end
+    local before, after, external = {}, {}, false
+    for _, change in ipairs(diff) do
+        local path = change.path
+        if path[1] == "syncLocal" then return nil, { fields, marks } end
+        if path[1] == "profileDB" and path[2] then
+            local inner = { unpack(path, 2) }
+            Fields.Write(before, inner, change.before)
+            Fields.Write(after, inner, change.after)
+        end
+        external = external or path[1] == "externalProviders"
+    end
+    local hit, newMarks
+    local function Edit(key)
+        if edited and edited[key] or hit and hit[key] then return end
+        if not hit then
+            hit = {}
+            for old in pairs(edited or {}) do hit[old] = true end
+        end
+        hit[key] = true
+    end
+    for _, change in ipairs(Changes(before, after) or {}) do
+        local key = Fields.ID(change.path)
+        local field, conf = fields[key], after[change.path[1]]
+        local converted = field and field.at and type(conf) == "table" and conf.screenPositionHeight
+            and IsLocal(field, change.value, MSUF_DB)
+        if field and not converted then Edit(key) end
+        if marks and not newMarks and IsResourceMarkField(change) then
+            local shared, links = MemberMarks()
+            newMarks = { rows = CopyMarks(BaseMarks()), shared = shared, links = links }
+        end
+    end
+    -- A provider's step has paths of its own, and an overlay of a variant is no edit.
+    local db = external and MSUF_DB
+    if db and Variants.IsMaterialized(db) then db = Variants.BaseSnapshot(db, true) end
+    if db then
+        for key, field in pairs(fields) do
+            if Fields.IsExternal(field.path[1]) and not Fields.Equal(Fields.Read(db, field.path), field.value) then Edit(key) end
+        end
+    end
+    if not hit and not newMarks then return end
+    local old = localNow
+    localNow = LocalState(fields, hit or edited, newMarks or marks)
+    return { path = { "syncLocal" }, before = old, after = localNow }, { hit, newMarks }
 end
 function Sync.RegisterModule(id,label)
     if modules[id] then return end

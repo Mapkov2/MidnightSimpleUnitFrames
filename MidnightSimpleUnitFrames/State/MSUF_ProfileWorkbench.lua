@@ -402,9 +402,10 @@ function W.ApplySnapshot(snapshot, label)
     local newLayout = normalized.general and normalized.general.blizzardEditModeSnapshot
     local applyLayout = MSUF.Client.SupportsBlizzardEditMode and type(newLayout) == "table"
         and not Fields.Equal(oldLayout, newLayout)
+    local keepLocal
     local function Apply()
         -- Pending edits reach the sync members before a provider writes; the restored settings stay in this profile.
-        MSUF.ProfileSync.Flush()
+        keepLocal = MSUF.ProfileSync.BeginLocal()
         local restored, restoreWhy = RestoreProviders(candidate, normalized.profileVariants)
         if not restored then failure = restoreWhy return end
         local committed
@@ -423,10 +424,12 @@ function W.ApplySnapshot(snapshot, label)
         if nativeAttempted then
             rollback = MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot() and rollback
         end
+        if keepLocal then keepLocal() end
         if not rollback then return false, "Profile provider rollback failed. Use the saved restore point." end
         undoCheckpoint(pointCount)
         return false, failure or "Profile provider failed."
     end
+    keepLocal()
     MSUF.History.CommitPreparedHistory(prepared)
     return true
 end

@@ -301,6 +301,7 @@ local function SnapshotDB(view, keys)
         _msuf2HistoryState = true,
         profileDB = profileDB,
         resourceMarkOrder = MSUF.ProfileSync.CaptureMarkOrder(profileDB),
+        syncLocal = MSUF.ProfileSync.CaptureLocal(),
         profileRouting = SnapshotProfileRouting(),
         externalEditMode = externalState,
         externalProviders = externalProviders,
@@ -864,6 +865,11 @@ local function RecordHistoryStep(label, source, before, diff)
     elseif label ~= nil then
         label = tostring(label)
     end
+    local edited, kept = MSUF.ProfileSync.EditLocal(diff)
+    if edited then
+        diff[#diff + 1] = edited
+        if historySessionActive and historySessionSnapshot then ApplyChanges(historySessionSnapshot, { edited }, "after") end
+    end
     local stack, redo = EnsureHistoryStacks()
     historyStepSerial = historyStepSerial + 1
     local entry = {
@@ -872,6 +878,7 @@ local function RecordHistoryStep(label, source, before, diff)
         details = details, reverseDetails = reverseDetails,
         source = source,
         diff = diff,
+        kept = kept, -- what its syncLocal holds: here it counts for the byte budget
     }
     entry.bytes = TableBytes(entry, {})
     entry.seq = historyStepSerial
@@ -1541,6 +1548,7 @@ local function RestoreHistoryState(snapshot, reason, source, restoreAll, element
         or not RestoreHistoryProfile(M.EnsureDB(), profileDB, reason or "MSUF2_HISTORY", plan.roots, snapshot.resourceMarkOrder) then
         return false
     end
+    MSUF.ProfileSync.RestoreLocal(snapshot.syncLocal)
     RestoreProfileRouting(snapshot)
     local externalAPI = MSUF.EditModeAPI
     local restored = true
@@ -2168,7 +2176,7 @@ function M.GetHistorySessionAreas()
             for root, child in pairs(node.kids or {}) do
                 if PointDiffers({ kids = { [root] = child } }, profile) then areas[root] = true end
             end
-        elseif PointDiffers({ kids = { [owner] = node } }, cursor) then
+        elseif owner ~= "syncLocal" and PointDiffers({ kids = { [owner] = node } }, cursor) then
             areas[owner == "resourceMarkOrder" and "bars" or owner] = true
         end
     end
