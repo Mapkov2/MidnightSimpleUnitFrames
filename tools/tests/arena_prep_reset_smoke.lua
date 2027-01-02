@@ -127,10 +127,21 @@ core.ExportPublic("MSUF_GF_PredictionSync", true)
 Settle()
 local F = core.UF.frames
 
+-- The colour last given to the bar and its texture.
+local function Paint(frame)
+    local bar, out = frame.hpBar, {}
+    for _, color in ipairs({ bar.color or {}, bar:GetStatusBarTexture().vertexColor or {} }) do
+        for i = 1, 3 do out[#out + 1] = secrets.IsSecret(color[i]) and "secret" or tostring(color[i]) end
+    end
+    return table.concat(out, "/")
+end
+local prepPaint
 local function Prep()
     state, specs = 2, 3
     if retail then world:FireEvent("PVP_MATCH_STATE_CHANGED") end
     world:FireEvent("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+    -- The class colour as the event paints it: the passes that a login or reload still has open run in Settle.
+    if F.arena1._msufArenaPrepLabel then prepPaint = Paint(F.arena1) end
     Settle()
 end
 -- What a player sees: the region and every parent above it are shown.
@@ -175,6 +186,7 @@ local function CheckPrep(round)
         local label = frame._msufArenaPrepLabel
         assert(label and label.shown and tostring(label.text):find("^Spec"), round .. ": arena" .. i .. " shows no spec")
         assert(Values(frame) == "", ("%s: arena%d shows a value text without an opponent: %s"):format(round, i, Values(frame)))
+        assert(Paint(frame) == prepPaint, ("%s: the bar of arena%d lost its class colour: %s, was %s"):format(round, i, Paint(frame), prepPaint))
         assert(frame.hpBar.minimum == 0 and frame.hpBar.maximum == 1 and frame.hpBar.value == 1, round .. ": arena" .. i .. " is not full")
     end
 end
@@ -191,6 +203,10 @@ local function CheckLive(round, slots)
         CheckValues(round, frame)
         assert(Visible(frame.nameText), round .. ": arena" .. i .. " shows no name")
     end
+    if env.InCombatLockdown() then return end
+    local before = Paint(F.arena1)
+    ApplyArena()
+    assert(Paint(F.arena1) == before, ("%s: the live colour was %s, an apply makes it %s"):format(round, before, Paint(F.arena1)))
 end
 inArena = true
 world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
@@ -229,6 +245,9 @@ local function InRoom(what, change)
 end
 InRoom("apply in the room")
 InRoom("power text on", function() db.arena.showPowerText = true end)
+for _, mode in ipairs({ "dark", "gradient", "class" }) do
+    InRoom(mode .. " bars", function() db.general.barMode = mode end)
+end
 InRoom("health text off", function() db.arena.showHP = false end)
 world:FireEvent("PLAYER_ENTERING_WORLD", false, true)
 Settle()

@@ -523,12 +523,18 @@ function Health.Apply(frame, spec)
   if ApplyBarGradient then ApplyBarGradient(frame, frame.hpBar, h and h.barGradient, "hpGradients") end
   local gloss = h and h.barGloss
   if frame.hpGloss or (gloss and gloss.enabled) then C.ApplyBarGloss(frame, frame.hpBar, gloss, "hpGloss") end
-  SetColor(frame, true)
+  local prep = frame._msufArenaPrepLabel and not UF.ReadUnitExistsCached(frame, frame.MSUFUnitKey)
+  if prep then
+    -- The preparation display owns the fill colour; a gradient background must not reuse an earlier sample.
+    frame._msufGradStashAt = nil
+  else
+    SetColor(frame, true)
+  end
   -- Apply is the authoritative cold path. A secure show/startup transition can
   -- reset the live texture while leaving our last-value cache intact, so never
   -- let that cache suppress the saved background opacity here.
   if ApplyBackgrounds then ApplyBackgrounds(frame, true, false, true) end
-  ApplyRuntimeColor(frame, "MSUF_COLOR_CHANGE", frame.MSUFUnitKey, nil, nil, true)
+  if not prep then ApplyRuntimeColor(frame, "MSUF_COLOR_CHANGE", frame.MSUFUnitKey, nil, nil, true) end
   -- UnitFrames/Engine/MSUF_UF_Factory.lua owns the boss bar geometry and loads
   -- after the elements; a spec applies only once the core has loaded.
   MSUF.Require("ApplyBossPhysicalBarGeometry", "UnitFrames/Engine/Elements/MSUF_UF_Elements_Health.lua", MSUF.UF.Factory)(frame)
