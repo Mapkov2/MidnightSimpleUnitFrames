@@ -131,12 +131,18 @@ local function SetAlphaCached(obj, alpha, field, force)
   if not (obj and obj.SetAlpha) then
     return
   end
-  alpha = Clamp01(alpha, 1)
-  field = field or "_msufAlpha"
-  if force or obj[field] == nil or AlphaDiffers(obj[field], alpha) then
-    obj:SetAlpha(alpha)
-    obj[field] = alpha
+  -- Public layer opacity is usually already normalized, even on a forced show.
+  -- Protected range selections go directly to SetAlphaFromBoolean instead.
+  if alpha ~= 1 and (type(alpha) ~= "number" or alpha < 0 or alpha > 1) then
+    alpha = Clamp01(alpha, 1)
   end
+  field = field or "_msufAlpha"
+  if not force then
+    local previous = obj[field]
+    if previous == alpha or (previous ~= nil and not AlphaDiffers(previous, alpha)) then return end
+  end
+  obj:SetAlpha(alpha)
+  obj[field] = alpha
 end
 
 local function ReadGroupRole(frame, unit)

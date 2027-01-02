@@ -95,6 +95,18 @@ end })
 apply(lazy, 0.3)
 assert(table.concat(seen, ",") == table.concat(fields, ","), "field lookup order changed")
 assert(lazy.levelText.value == 0.3, "lazy field creation lost")
+-- Only public, normalized opacity can use the short path. Keep the shared
+-- writer's conversion, clamp, default field and forced restoration semantics.
+local probe = Region("probe")
+write(probe, "0.375")
+assert(probe.value == 0.375 and probe._msufAlpha == 0.375)
+write(probe, -0.5)
+assert(probe.value == 0)
+write(probe, nil)
+assert(probe.value == 1)
+probe.value = 0.125
+write(probe, 2, nil, true)
+assert(probe.value == 1 and probe._msufAlpha == 1)
 apply(nil, 1)
 apply(false, 1)
 assert(#fields == 22, "text field inventory changed; review coverage")
@@ -161,6 +173,51 @@ for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do
     assert(body.levelText:GetAlpha() == 0.7, flavor .. ": real late text missed forced refresh")
     w.UF.ApplyRangeBoolean(body, true, true, true)
     assert(body.nameText:GetAlpha() == 1, flavor .. ": boolean range changed excluded text")
+    if body == w.single and flavor == "Mainline" then
+      -- A target can reappear with unchanged alpha stamps but reset regions.
+      -- Use live element functions and the world widget counters on both trees.
+      w.UF.CompileAlphaRuntime(body, { alpha = cfg, range = { active = true } })
+      body._msufRangeOutAlpha = 0.3
+      local bar = assert(body.hpBar or body.Health)
+      bar._msufFillOverlay = nil
+      assert(w.UF.ApplyRangeBoolean(body, true, true, true))
+      local fill = assert(bar._msufAlphaStatusTextureObject)
+      fill:SetAlpha(0.1)
+      body.nameText:SetAlpha(0.2)
+      local secret = w.Secrets.New("boolean")
+      local writer, clampFn = w.core.UFVisuals.SetAlphaCached, w.UF.Clamp01
+      local vm, emptyFills, clamps, writers = 0, 0, 0, 0
+      w:StartCounting()
+      debug.sethook(function(event)
+        if event == "count" then vm = vm + 1; return end
+        local fn = debug.getinfo(2, "f").func
+        if fn == writer then
+          writers = writers + 1
+          local _, region = debug.getlocal(2, 1)
+          if not region and debug.getinfo(3, "n").name == "SetStatusBarFillAlpha" then
+            emptyFills = emptyFills + 1
+          end
+        elseif fn == clampFn and debug.getinfo(3, "f").func == writer then
+          clamps = clamps + 1
+        end
+      end, "c", 1)
+      w.UF.ApplyRangeBoolean(body, secret, true, true)
+      debug.sethook()
+      local calls = w:StopCounting()
+      assert(fill:GetAlpha() == 0.6 and body.nameText:GetAlpha() == 1, "forced show left stale layers")
+      assert(rawequal(body.alphaBoolean, secret), "protected range did not reach the native sink")
+      assert(writers > 0 and calls.SetAlpha and calls.SetAlphaFromBoolean)
+      print(("forced target show: VM=%d writers=%d absentFills=%d clamps=%d SetAlpha=%d boolean=%d")
+        :format(vm, writers, emptyFills, clamps, calls.SetAlpha, calls.SetAlphaFromBoolean))
+      if not measure then
+        assert(emptyFills == 0 and clamps == 0, "redundant fill dispatch or normalized layer clamp")
+      end
+      local overlay = body:CreateTexture(nil, "OVERLAY")
+      bar._msufFillOverlay = overlay
+      w.UF.ApplyRangeBoolean(body, false, true, true)
+      assert(overlay:GetAlpha() == 0.6 and body.alphaBoolean == false, "late overlay or fresh range lost")
+      bar._msufFillOverlay = nil
+    end
     w.UF.ApplyRangeModifier(body, 1, true)
     element.Disable(body)
     assert(body.nameText:GetAlpha() == 1 and body.statusIndicatorText:GetAlpha() == 0.25,

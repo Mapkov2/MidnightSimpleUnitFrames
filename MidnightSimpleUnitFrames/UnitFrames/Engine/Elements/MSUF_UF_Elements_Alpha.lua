@@ -327,10 +327,11 @@ local function SetStatusBarFillAlpha(bar, alpha, field, force)
   if not bar then
     return
   end
-  field = field or "_msufAlphaStatusTexture"
-  SetAlphaCached(StatusBarTexture(bar), alpha, field, force)
-  -- A layer drawn over the fill (the absorb bar's shield stripes) fades with it.
-  SetAlphaCached(bar._msufFillOverlay, alpha, field, force)
+  local texture = StatusBarTexture(bar)
+  if texture then SetAlphaCached(texture, alpha, field, force) end
+  -- The shield stripes may be created by the fill write. Read them afterwards.
+  local overlay = bar._msufFillOverlay
+  if overlay then SetAlphaCached(overlay, alpha, field, force) end
 end
 
 local function SetTextLayerAlpha(frame, alpha, force)
@@ -386,7 +387,8 @@ local function ApplyCoreHealthFillAlpha(frame, alpha, force)
   local gradients = frame.hpGradients
   if gradients then
     for i = 1, #HEALTH_GRADIENT_FIELDS do
-      SetAlphaCached(gradients[HEALTH_GRADIENT_FIELDS[i]], alpha, "_msufAlphaHealthGradient", force)
+      local gradient = gradients[HEALTH_GRADIENT_FIELDS[i]]
+      if gradient then SetAlphaCached(gradient, alpha, "_msufAlphaHealthGradient", force) end
     end
   end
 end
