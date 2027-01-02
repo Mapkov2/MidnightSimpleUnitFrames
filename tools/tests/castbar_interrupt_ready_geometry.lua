@@ -661,5 +661,47 @@ if not arg[2] or arg[2] == "Forever" then
     CheckHit("RIGHT")
     assert(settings.Set("main", "textAlign", "AUTO"))
     CheckHit("LEFT")
+
+    -- "Reset <hand>" also takes back the layer, which has its only row in the layer overview.
+    local M, hands, wrong = mw.M, { "main", "off", "ranged" }, {}
+    local ui, prompt = M.cache.swingtimers.editorUI, nil
+    M.ShowPrompt = function(_, spec) prompt = spec end
+    assert(M.StartHistorySession("menu"))
+    local function Expect(where, layers, widths)
+        for i, hand in ipairs(hands) do
+            for key, want in pairs({ layer = layers[i], width = widths[i] }) do
+                local value = settings.Get(hand, key)
+                if value ~= want then
+                    wrong[#wrong + 1] = ("%s: %s %s is %s, not %s"):format(where, hand, key, tostring(value), want)
+                end
+            end
+        end
+    end
+    Expect("new profile", { -1, -1, -1 }, { 260, 260, 260 })
+    M.RunWithHistory("Edit", "test:swing", function()
+        for i, hand in ipairs(hands) do
+            assert(settings.Set(hand, "layer", 19 + i) and settings.Set(hand, "width", 399 + i))
+        end
+    end)
+    for i, hand in ipairs(hands) do
+        local layers, widths = { 20, 21, 22 }, { 400, 401, 402 }
+        ui:SetScope(hand)
+        mw:RunTimers()
+        widths[i] = 260
+        preview.bar.resetButton:Click()
+        Expect("size and place reset of " .. hand, layers, widths)
+        assert(M.Undo())
+        prompt = nil
+        ui.headerSecondaryAction:Click()
+        assert(prompt and prompt.onAccept() == true, hand .. ": the confirmed reset was refused")
+        layers[i] = -1
+        Expect("Reset " .. hand, layers, widths)
+        assert(M.Undo())
+        Expect("Undo " .. hand, { 20, 21, 22 }, { 400, 401, 402 })
+        assert(M.Redo())
+        Expect("Redo " .. hand, layers, widths)
+        assert(M.Undo())
+    end
+    assert(#wrong == 0, table.concat(wrong, "\n"))
 end
 print(("PASS castbar_interrupt_ready_geometry (%s)"):format(table.concat(CLIENTS, ", ")))

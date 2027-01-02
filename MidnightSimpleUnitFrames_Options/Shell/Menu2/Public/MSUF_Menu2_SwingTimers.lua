@@ -483,6 +483,8 @@ local function Reset(ui, hand, geometry, profile)
                 Swing.Store(hand, key, Swing.Default(hand, key))
             end
         end
+        -- The layer has its only row in the layer overview, so the page fields lack it.
+        if not geometry then Swing.Store(hand, "layer", Swing.Default(hand, "layer")) end
         Swing.Apply()
     end)
     M.Refresh(ui.ctx)
