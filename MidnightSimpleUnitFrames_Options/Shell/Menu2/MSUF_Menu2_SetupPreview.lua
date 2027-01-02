@@ -5,6 +5,7 @@ local M, GF = MSUF.MSUF2, MSUF.GF
 local T, Tr = M.Theme, M.Tr
 local view
 local IsSecretValue = issecretvalue or MSUF.Util.NoSecret
+local GetPhysicalPixelSize = MSUF.Require("MSUF_GetPhysicalPixelSize", "MSUF_Menu2_SetupPreview.lua")
 local counts = { 1, 5, 20, 40 }
 if MSUF.Client.SupportsGroupKind("mythicraid") then counts[5] = "mythicraid" end
 local units = { "player", "target", "targettarget", "pet", "focus" }
@@ -172,11 +173,12 @@ local function ShowCast(key)
     local family = key:match("^boss%d") and "boss" or key
     local g, fields = view.db.general, M.UnitPage.CASTBAR_FIELDS[family]
     if not fields or not owner.spec.castbar.enabled then return end
-    local anchors = MSUF.Castbars.Anchors
+    local anchors, body = MSUF.Castbars.Anchors, owner:Frame()
     local w, h = anchors.GetCastbarDesiredSize(key, g, nil, owner.spec.width, 18)
     local match = g[fields.match]
-    if match == "unitframe" or match == true or (not match and key ~= "player" and not g[fields.detached]
-        and (tonumber(g[fields.w]) or 0) <= 0) then w = owner.spec.width end
+    if anchors.UsesUnitframeWidth(g, key) then
+        w = anchors.GetCastbarUnitframeVisibleWidth(key, body, body) or owner.spec.width
+    end
     local utility = view.anchors.utilityCooldowns
     if match == "essential" and view.anchors.cooldowns then w = view.anchors.cooldowns:GetWidth() end
     if match == "utility" and utility then w = utility:GetWidth() end
@@ -189,12 +191,31 @@ local function ShowCast(key)
     if projected then return AtRect(frame, projected) end
     local x, y = anchors.GetCastbarAnchorOffsets(g, family)
     frame:ClearAllPoints()
+    frame._msufAnchor = nil -- ApplyUnitframeSpan skips a place it remembers.
+    local outset = anchors.UnitframeSpan(g, key, body, frame)
     if key == "player" and g.castbarPlayerAnchorToUtility and utility then
         frame:SetPoint("TOP", utility, "BOTTOM", x, y)
     elseif g[fields.detached] then
+        if family == "boss" then
+            local dx, dy = MSUF.UF.Config.BossLayoutDelta(view.db.boss, tonumber(key:match("%d")))
+            x, y = x + dx, y + dy
+        end
         frame:SetPoint("CENTER", view, "CENTER", x, y)
+    elseif outset then
+        anchors.ApplyUnitframeSpan(frame, body, outset, x, y)
+    elseif key == "player" then
+        frame:SetPoint("BOTTOM", body, "TOP", x, y)
+    elseif anchors.PoolUsesOutline(g, key, body) and family == "boss" then
+        MSUF.Castbars.Pools.AnchorOutline(frame, body, x, y, 1, UIParent:GetEffectiveScale() / view:GetEffectiveScale())
     else
-        frame:SetPoint("BOTTOM", owner:Frame(), "TOP", x, y)
+        x = x + anchors.GetCastbarAutoAnchorOffsetX(g, key, frame, body)
+        if family == "boss" then
+            local gap = GetPhysicalPixelSize(UIParent, MSUF.Castbars.Pools.UNITFRAME_GAP)
+            frame:SetPoint("TOPLEFT", anchors.GetCastbarUnitframeWidthSource(key, body), "BOTTOMLEFT",
+                x, y - anchors.GetCastbarUnitframeBottomInset(key, frame, body) - gap)
+        else
+            frame:SetPoint("BOTTOMLEFT", body, "TOPLEFT", x, y)
+        end
     end
 end
 

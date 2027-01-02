@@ -190,8 +190,9 @@ local function GetUnitframeWidthSourceFromFrame(frame)
     return frame
 end
 
-local function GetUnitframeWidthSource(unit)
-    return GetUnitframeWidthSourceFromFrame(GetUnitframe(unit))
+-- Here and below, a preview passes its own frame as owner. Without one, the unit's live frame counts.
+local function GetUnitframeWidthSource(unit, owner)
+    return GetUnitframeWidthSourceFromFrame(owner or GetUnitframe(unit))
 end
 
 -- Width of sourceFrame expressed in targetFrame's scale.
@@ -264,9 +265,9 @@ local function UnitframeNormalBorderInsetForTarget(frame, sourceFrame, targetFra
     return ScaledValue(sourceFrame or frame, targetFrame, inset)
 end
 
-local function UnitframeVisibleWidth(unit, targetFrame)
-    local frame = GetUnitframe(unit)
-    local source = GetUnitframeWidthSource(unit)
+local function UnitframeVisibleWidth(unit, targetFrame, owner)
+    local frame = owner or GetUnitframe(unit)
+    local source = GetUnitframeWidthSourceFromFrame(frame)
     local width = ScaledWidth(source, targetFrame)
     if not width then return nil end
     local inset = UnitframeNormalBorderInsetForTarget(frame, source, targetFrame)
@@ -483,11 +484,11 @@ local function ScaledLeft(frame)
     return left * scale
 end
 
-local function GetCastbarAutoAnchorOffsetX(g, unit, targetFrame)
+local function GetCastbarAutoAnchorOffsetX(g, unit, targetFrame, owner)
     if not UsesUnitframeWidth(g, unit) then return 0 end
 
-    local frame = GetUnitframe(unit)
-    local source = GetUnitframeWidthSource(unit)
+    local frame = owner or GetUnitframe(unit)
+    local source = GetUnitframeWidthSourceFromFrame(frame)
     if not frame or not source then return 0 end
 
     local frameLeft = ScaledLeft(frame)
@@ -500,9 +501,9 @@ local function GetCastbarAutoAnchorOffsetX(g, unit, targetFrame)
     return ((sourceLeft - frameLeft) / targetScale) - inset
 end
 
-local function GetCastbarUnitframeBottomInset(unit, targetFrame)
-    local frame = GetUnitframe(unit)
-    local source = GetUnitframeWidthSource(unit)
+local function GetCastbarUnitframeBottomInset(unit, targetFrame, owner)
+    local frame = owner or GetUnitframe(unit)
+    local source = GetUnitframeWidthSourceFromFrame(frame)
     return UnitframeNormalBorderInsetForTarget(frame, source, targetFrame)
 end
 
@@ -1366,6 +1367,8 @@ Anchors.GetCastbarWidthSourceKey = function(unit)
 end
 Publish("MSUF_GetCastbarWidthSourceKey", Anchors.GetCastbarWidthSourceKey)
 Anchors.GetCastbarUnitframeWidthSource = GetUnitframeWidthSource
+Anchors.GetCastbarUnitframeVisibleWidth = UnitframeVisibleWidth
+Anchors.UsesUnitframeWidth = UsesUnitframeWidth
 Anchors.GetCastbarAutoAnchorOffsetX = GetCastbarAutoAnchorOffsetX
 Anchors.GetCastbarUnitframeBottomInset = GetCastbarUnitframeBottomInset
 Publish("MSUF_GetCastbarDesiredSize", Anchors.GetCastbarDesiredSize)

@@ -3,16 +3,199 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local Emulator = dofile(root .. "/tools/tests/encoding_util_emulator.lua")
-local mw = MenuWorld.Open(root, flavor, {
+local options = {
     page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         world.env.GetPhysicalScreenSize = function() return 1920, 1080 end
+        world.env.SetPortraitTexture = function() end
         world.env.C_EncodingUtil = Emulator.New()
         world.env.Enum.CompressionMethod = Emulator.CompressionMethod
         world.env.Enum.CompressionLevel = Emulator.CompressionLevel
     end,
-})
+}
+-- Try on puts every castbar exactly where the same profile puts it in the game. A fitted projection keeps its own coordinates.
+do
+    local mw = MenuWorld.Open(root, flavor, options)
+    local env, core, M = mw.env, mw.core, mw.M
+    local hasBoss, different = core.Client.SupportsUnit("boss"), {}
+    local keys = { "player", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5" }
+    -- One screen pixel is one unit here, and every frame below sits on whole pixels.
+    env.GetPhysicalScreenSize = function() return 1366, 768 end
+    env.UIParent:SetSize(1366, 768)
+    -- The stubs keep anchors without resolving them. Resolve both edges, also of stretched frames, as the client does.
+    local methods = mw.world.widgets.Methods
+    local function Span(frame, low, high, size, offset)
+        if frame == env.UIParent then return 0, frame[size] end
+        local points = frame.allPoints and { { point = low, relativePoint = low }, { point = high, relativePoint = high } } or frame.points or {}
+        local first, last, middle
+        for _, p in ipairs(points) do
+            local rel = type(frame.allPoints) == "table" and frame.allPoints or p.relativeTo or frame.parent or env.UIParent
+            local from, to = Span(rel, low, high, size, offset)
+            if not from then return end
+            local share = p.relativePoint:find(low) and 0 or p.relativePoint:find(high) and 1 or .5
+            local at = (from + (to - from) * share) * rel:GetEffectiveScale() / frame:GetEffectiveScale() + (p[offset] or 0)
+            if p.point:find(low) then first = at elseif p.point:find(high) then last = at else middle = at end
+        end
+        local extent = frame[size] or 0
+        if first then return first, last or first + extent end
+        if last then return last - extent, last end
+        if middle then return middle - extent / 2, middle + extent / 2 end
+    end
+    local function Horizontal(frame) return Span(frame, "LEFT", "RIGHT", "width", "x") end
+    local function Vertical(frame) return Span(frame, "BOTTOM", "TOP", "height", "y") end
+    function methods:GetLeft() return (Horizontal(self)) end
+    function methods:GetBottom() return (Vertical(self)) end
+    function methods:GetRight() return (select(2, Horizontal(self))) end
+    function methods:GetTop() return (select(2, Vertical(self))) end
+    function methods:GetWidth()
+        local left, right = Horizontal(self)
+        return left and right - left or self.width
+    end
+    function methods:GetHeight()
+        local bottom, top = Vertical(self)
+        return bottom and top - bottom or self.height
+    end
+    function methods:GetSize() return self:GetWidth(), self:GetHeight() end
+    function methods:GetRect()
+        local left, right = Horizontal(self)
+        local bottom, top = Vertical(self)
+        if left and bottom then return left, bottom, right - left, top - bottom end
+    end
+    local function Draft(change)
+        local review = core.ProfileImportReview
+        local db = review.PrepareSnapshot(assert(review.Factory()))
+        for key, offset in pairs({ player = -268, target = 268, focus = -500 }) do
+            local conf = db[key]
+            conf.width, conf.height, conf.offsetX, conf.offsetY = 210, 34, offset, -100
+            conf.point, conf.relativePoint, conf.anchorFrameName, conf.anchorToUnitframe = "CENTER", "CENTER", "UIParent", "FREE"
+        end
+        if change then change(db, db.general) end
+        return db
+    end
+    local function TryOn(db, projection)
+        M.OpenSetupPreview({ { label = "trial", value = "trial" } }, "trial", false,
+            function() return M.DeepCopy(db), projection end, function() end, function() end)
+        local view = assert(M.setupPreview)
+        if hasBoss and not view.boss then view.bossButton:Click() end
+        return view
+    end
+    -- All four edges of the bar, measured from the lower left corner of its unit frame, and where its health bar starts.
+    local function Edges(bar, body)
+        local left, bottom = body:GetLeft(), body:GetBottom()
+        return { bar:GetLeft() - left, bar:GetRight() - left, bar:GetBottom() - bottom, bar:GetTop() - bottom,
+            body.hpBar:GetBottom() - bottom }
+    end
+    local function LiveBar(key)
+        local castbars, index = core.Castbars, tonumber(key:match("^boss(%d)$"))
+        if index then
+            if not hasBoss then return end
+            local pool = castbars.Pools.kinds.boss
+            pool.Ensure()
+            local bar = pool.Bar(index)
+            if bar then bar:UpdateAnchor(true) end
+            return bar
+        elseif key == "player" then
+            castbars.Anchors.ReanchorPlayerCastBar()
+            castbars.Anchors.ApplyCastbarEffectiveSizeUnit(key)
+            return castbars.Frames.player
+        end
+        local bar = castbars.Driver.CastbarDriver_ApplyBackendState(key)
+        if bar then
+            castbars.Anchors[key == "target" and "ReanchorTargetCastBar" or "ReanchorFocusCastBar"]()
+            castbars.Anchors.ApplyCastbarEffectiveSizeUnit(key)
+        end
+        return bar
+    end
+    local function Compare(case, change, check)
+        local db, trial, compared = Draft(change), {}, 0
+        local view = TryOn(db)
+        for _, key in ipairs(keys) do
+            local surface, unit = view.root.surfaces["Castbar:" .. key], view.root.units[key]
+            if surface and surface:IsActive() then trial[key] = Edges(surface:Frame(), unit:Frame()) end
+        end
+        assert(M.setupPreviewKey("ESCAPE"))
+        for key in pairs(env.MSUF_DB) do env.MSUF_DB[key] = nil end
+        for key, value in pairs(M.DeepCopy(db)) do env.MSUF_DB[key] = value end
+        core.Castbars.Config.Compile()
+        if not core.UF.spawned then
+            mw.world:FireEvent("PLAYER_LOGIN")
+            mw:RunTimers()
+        end
+        core.UF.Config.Refresh()
+        core.UF.Factory.Apply()
+        for _, key in ipairs(keys) do
+            local bar = LiveBar(key)
+            if core.Client.SupportsUnit(key) then
+                compared = compared + 1
+                local shown = assert(trial[key], case .. ": Try on has no castbar for " .. key)
+                local body = core.UF.GetFrame(key)
+                local live = Edges(assert(bar, case .. ": the game has no castbar for " .. key), body)
+                for i = 1, #live do
+                    -- The game snaps each frame to the pixel grid on its own, so less than one pixel is the same place.
+                    if math.abs(shown[i] - live[i]) >= 1 then
+                        different[#different + 1] = ("%s %s: Try on %s, game %s"):format(case, key,
+                            table.concat(shown, " "), table.concat(live, " "))
+                        break
+                    end
+                end
+                if check then check(key, live, body:GetWidth()) end
+            else
+                -- The castbar driver may keep an idle bar for a unit the client lacks. Neither side may place one.
+                assert(not trial[key] and not (bar and bar:GetPoint(1)), case .. ": placed a castbar for the missing unit " .. key)
+            end
+        end
+        -- Vanilla has no focus and no bosses, TBC no bosses.
+        local expected = flavor == "Vanilla" and 2 or flavor == "TBC" and 3 or 8
+        assert(compared == expected, ("%s: compared %d castbars, not %d"):format(case, compared, expected))
+    end
+    Compare("attached")
+    Compare("detached", function(_, g)
+        g.bossCastbarDetached, g.bossCastbarOffsetX, g.bossCastbarOffsetY = true, 300, 100
+    end)
+    for _, border in ipairs({ 0, 2 }) do
+        for _, power in ipairs({ 0, 6 }) do
+            for _, width in ipairs({ "manual", "unitframe", "automatic" }) do
+                local case = ("border %d, resource %d, %s width"):format(border, power, width)
+                Compare(case, function(db, g)
+                    db.bars.showBarBorder, db.bars.barOutlineThickness = border > 0, border
+                    g.castbarPlayerDetached, g.castbarPlayerAnchorToUtility = false, false
+                    for _, key in ipairs({ "player", "target", "focus", "boss" }) do
+                        local conf, fields = db[key], M.UnitPage.CASTBAR_FIELDS[key]
+                        conf.showPowerBar, conf.powerBarDetached = power > 0, false
+                        conf.embedPowerBarIntoHealth, conf.powerBarHeight = true, 6
+                        g[fields.detached], g[fields.offsetX], g[fields.offsetY] = false, 10, 5
+                        g[fields.match] = width == "unitframe" and width or nil
+                        g[fields.w] = width ~= "automatic" and 100 or nil
+                    end
+                end, function(key, live, frameWidth)
+                    -- The cases must reach what they name, or both sides could agree on the wrong thing. The game rounds to whole pixels.
+                    local span = live[2] - live[1]
+                    if width == "manual" then assert(math.abs(span - 100) < 1, case .. " " .. key .. ": width " .. span)
+                    elseif width == "unitframe" then
+                        assert(math.abs(span - frameWidth - 2 * border) < 1, case .. " " .. key .. ": width " .. span)
+                    end
+                    assert(math.abs(live[5] - power) < 1, case .. " " .. key .. ": health bar starts at " .. live[5])
+                end)
+            end
+        end
+    end
+    local fitted = { width = 1366, height = 768,
+        boss = hasBoss and { x = 900, y = 200, width = 150, height = 30 } or nil,
+        playerCast = { x = 400, y = 600, width = 210, height = 16 },
+        targetCast = { x = 700, y = 520, width = 120, height = 14 },
+        boss1Cast = hasBoss and { x = 903, y = 234, width = 147, height = 12 } or nil }
+    local view = TryOn(Draft(), fitted)
+    for key, rect in pairs({ player = fitted.playerCast, target = fitted.targetCast, boss1 = fitted.boss1Cast }) do
+        local point, rel, relPoint, x, y = view.root.surfaces["Castbar:" .. key]:Frame():GetPoint(1)
+        assert(point == "TOPLEFT" and rel == view and relPoint == "TOPLEFT" and x == rect.x and y == -rect.y,
+            "control, projected castbar moved: " .. key)
+    end
+    assert(M.setupPreviewKey("ESCAPE"))
+    assert(#different == 0, "Try on and the game place castbars differently (left right bottom top, health bar):\n"
+        .. table.concat(different, "\n"))
+end
+local mw = MenuWorld.Open(root, flavor, options)
 local env, core, M = mw.env, mw.core, mw.M
 local first, link = core.FirstLoad6, core.SuiteLink
 local function Find(parent, match)
