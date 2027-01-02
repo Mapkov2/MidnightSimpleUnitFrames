@@ -660,7 +660,7 @@ local function StyleRows(lane)
     end
     Style("stack-anchor", function(unit, ctx, _, Repaint)
         local model = Model()
-        return { kind = "dropdown", label = "Anchor", values = model.StackAnchorValues(),
+        return { kind = "dropdown", label = "Stack anchor", values = model.StackAnchorValues(),
             get = function()
                 if type(model.ReadLaneStackAnchor) == "function" then return model.ReadLaneStackAnchor(unit, lane) end
                 return model.ReadStackAnchor(unit)

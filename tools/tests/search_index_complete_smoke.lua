@@ -50,6 +50,21 @@ for _, row in ipairs(walk) do
         relabeled[#relabeled + 1] = row.controlId .. ": index '" .. label .. "', editor '" .. row.label .. "'"
     end
 end
+-- The cooldown and the stack text of a unit's buffs and debuffs have the same settings: each row names its text.
+local LANE_TEXTS = { ["auras3-cooldown-anchor"] = "Cooldown anchor", cooldowntextsize = "Cooldown text size",
+    cooldowntextoffsetx = "Cooldown X", cooldowntextoffsety = "Cooldown Y", ["stack-anchor"] = "Stack anchor",
+    stacktextsize = "Stack text size", stacktextoffsetx = "Stack X", stacktextoffsety = "Stack Y" }
+local laneTexts, unnamed = 0, {}
+for _, row in ipairs(walk) do
+    local text = row.fromEditor and LANE_TEXTS[row.controlId:match("%.auras%.style%.lane%.%a+%.(.+)$")]
+    if text then
+        laneTexts = laneTexts + 1
+        if row.label ~= text then unnamed[#unnamed + 1] = row.controlId .. ": '" .. row.label .. "'" end
+    end
+end
+for i = 1, math.min(20, #unnamed) do print("unnamed: " .. unnamed[i]) end
+print(string.format("lane texts (%s): %d rows, %d unnamed", flavor, laneTexts, #unnamed))
+assert(laneTexts > 0 and #unnamed == 0, "cooldown and stack text rows do not name their text")
 -- The two "Editing:" scope selectors only switch which frame a page edits; they write no setting.
 local SELECTORS = { ["menu2.opt.fonts.global.scope.selector"] = true, ["menu2.opt.colors.advanced.bar.gradient.scope.selector"] = true }
 local real = {}

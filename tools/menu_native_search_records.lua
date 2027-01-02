@@ -81,7 +81,10 @@ return function(flavor)
                 local desc = decl and decl.row
                 -- The historical arrow pad supplied search terms as its caption.
                 -- Display the segment's actual title and keep those terms searchable.
-                if desc and desc[2] == "portraitBlizzardDirection" then
+                -- A lane's cooldown and stack texts share short captions; their declarations name the text.
+                local lane = s.control:match("%.auras%.style%.lane%.%a+%.(.+)$") or ""
+                if desc and (desc[2] == "portraitBlizzardDirection" or lane:find("^cooldowntext") or lane:find("^stacktext")
+                    or lane:find("%-anchor$")) then
                     row.editorAliases = row.editorAliases or {}
                     row.editorAliases[row.label] = true
                     row.label = desc[4][1]

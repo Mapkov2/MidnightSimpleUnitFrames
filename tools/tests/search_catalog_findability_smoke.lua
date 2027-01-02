@@ -199,6 +199,26 @@ if locale == "enUS" or locale == "enGB" then
             query .. " led to " .. tostring(lead and lead.label))
     end
 end
+-- The cooldown and the stack text of one aura lane have to differ from each other before the click.
+if locale == "enUS" then
+    for _, query in ipairs({ "target debuff text size", "player buff y", "target buffs anchor" }) do
+        local shown = {}
+        for i, row in ipairs(api.SearchPages(query)) do
+            if i > 6 then break end
+            local text = row.label .. " / " .. M.Search.FormatBreadcrumb(row)
+            assert(not shown[text], "identical search results for " .. query .. ": " .. text)
+            shown[text] = true
+        end
+        assert(next(shown), "no results for " .. query)
+    end
+    for query, key in pairs({ ["target debuffs stack text size"] = "layout.debuffStackTextSize",
+        ["target debuffs cooldown text size"] = "layout.debuffCooldownTextSize",
+        ["target buffs stack anchor"] = "layoutShared.buffStackCountAnchor" }) do
+        local hit = api.SearchPages(query)[1]
+        assert(hit and hit.exactTarget and hit.exactTarget.settingKey == "auras3.perUnit.target." .. key,
+            query .. " led to " .. tostring(hit and hit.label))
+    end
+end
 -- Use the same one-row preview as the cold index without relying on timer order.
 if flavor == "Mainline" and locale == "enUS" then
     local recent, query = "combat timer", "move player frame"
