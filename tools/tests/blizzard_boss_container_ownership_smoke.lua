@@ -42,7 +42,7 @@ end
 
 -- Unlike client_world's permissive unknown-API stub, an unavailable native
 -- container must really read nil on older clients.
-local optional = { BossFrameContainer = true, CompactArenaFrame = true }
+local optional = { BossFrameContainer = true, CompactArenaFrame = true, ArenaEnemyFramesContainer = true }
 local lookup = getmetatable(env).__index
 getmetatable(env).__index = function(t, key)
     if optional[key] then return nil end
@@ -232,6 +232,39 @@ widgets:SetCombat(false)
 world:FireEvent("PLAYER_REGEN_ENABLED")
 assert(not fresh:IsVisible() and probes[fresh].hooks == 1, "initial combat suppression was lost at regen")
 assert(probes[fresh].hides == 1 and probes[fresh].parents == 1, "protected suppression must replay exactly once")
+
+-- Mainline's battleground flag carriers use the arena unit tokens but live
+-- under a separate right-side root. Blizzard shows that root again on updates.
+do
+    local carriers = NativeFrame("ArenaEnemyFramesContainer")
+    local matches = NativeFrame("ArenaEnemyMatchFramesContainer", carriers)
+    local carrier = NativeFrame("ArenaEnemyMatchFrame1", matches)
+    carrier:SetAttribute("unit", "arena1")
+    carrier:RegisterEvent("ARENA_OPPONENT_UPDATE")
+    local p = probes[carriers]
+    db.arena.useBlizzardFrame = true
+    apply()
+    assert(carrier:IsVisible() and p.parents == 0 and p.hooks == 0, "native flag carrier opt-in ignored")
+
+    db.arena.useBlizzardFrame = false
+    widgets:SetCombat(true)
+    apply()
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(carrier:IsVisible() and p.parents == 0, "protected flag carrier changed during combat")
+    widgets:LeaveCombat()
+    for _, hasFlag in ipairs({ true, false, true }) do
+        carrier:SetShown(hasFlag)
+        matches:Show()
+        carriers:Show()
+        assert(carrier:IsVisible() == (hasFlag and flavor ~= "Mainline"),
+            "duplicate Blizzard battleground carrier or changed non-Mainline ownership")
+    end
+    apply()
+    assert(p.parents == (flavor == "Mainline" and 1 or 0) and p.hooks == 0 and p.unregisters == 0,
+        "carrier suppression churned, hooked or unregistered the native root")
+    assert(carrier:GetParent() == matches and carrier:GetAttribute("unit") == "arena1"
+        and carrier:IsEventRegistered("ARENA_OPPONENT_UPDATE"), "native carrier button was changed")
+end
 
 -- A default pet starts under PlayerFrame and joins its managed container on
 -- show. A custom layout detaches it to UIParent, even before a summon.

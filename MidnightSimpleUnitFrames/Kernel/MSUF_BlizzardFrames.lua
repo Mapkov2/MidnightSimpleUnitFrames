@@ -671,6 +671,12 @@ local function DisableBlizzardFrames()
                 hookedFrames[arenaFrame] = true
             end
         end
+
+        -- Blizzard_Deprecated_ArenaUI shows this separate root only in battlegrounds.
+        -- Its right-side layout attaches on OnShow. A hidden parent prevents that
+        -- even when the flag changes hands, without touching the arenaN buttons.
+        local carriers = MSUF.Client.IsRetail and not IS_FOREVER and _G.ArenaEnemyFramesContainer
+        if carriers and carriers.SetParent then ResetParent(carriers) end
     end
 
     --- Flavor-owned suppression passes (for example the Classic legacy arena
