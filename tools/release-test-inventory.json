@@ -1018,6 +1018,17 @@
       "phase": "namespace"
     },
     {
+      "test": "tools/tests/group_absorb_inherit_login_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_defaults_oracle_smoke.lua",
       "phase": "profiles",
       "clients": [
