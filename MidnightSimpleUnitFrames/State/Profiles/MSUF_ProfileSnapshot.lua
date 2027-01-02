@@ -132,6 +132,20 @@ function UnitSelection.FrameGeneral(general, selected)
     end
     return out
 end
+-- What the Boss and Pet pages set for their frame alone in the general table. Strings with frameGeneral were exported before
+-- these travelled, so they have a block of their own: with it an absent key is unset at the sender, without it unknown.
+local PAGE_OWNER = { bossTargetHighlightStyle = "boss", bossTargetOutlineMode = "boss", bossTargetHighlightEnabled = "boss",
+    bossTargetHighlightColor = "boss", petFrameUsePlayerClassColor = "pet" }
+function UnitSelection.FramePage(general, selected)
+    if type(general) ~= "table" then return nil end
+    local out = {}
+    for key, owner in pairs(PAGE_OWNER) do
+        if selected[owner] then out[key] = MSUF_DeepCopy(general[key]) end
+    end
+    return out
+end
+-- The general settings a string carries beside its payload, by the name of their block.
+UnitSelection.Beside = { frameGeneral = UnitSelection.FrameGeneral, framePage = UnitSelection.FramePage }
 function UnitSelection.AuraOwner(key)
     if key == "player" or key == "pet" or key == "target" or key == "focus" then return key end
     if type(key) == "string" then
@@ -160,7 +174,7 @@ function UnitSelection.Copy(profile, selected)
         end
         payload[spec[1]] = out
     end
-    payload.frameGeneral = UnitSelection.FrameGeneral(profile.general, selected)
+    for block, Take in pairs(UnitSelection.Beside) do payload[block] = Take(profile.general, selected) end
     local auras = profile.auras3 or {}
     local out = { perUnit = {} }
     for flag, unit in pairs(UnitSelection.auraFlags) do
@@ -249,9 +263,11 @@ function UnitSelection.Commit(payload, selected, db)
         for key, value in pairs(payload[root] or {}) do db[root][key] = MSUF_DeepCopy(value) end
     end
     -- A string without them comes from an older version: the receiver keeps its own.
-    if payload.frameGeneral then
-        for key in pairs(UnitSelection.FrameGeneral(db.general, selected)) do db.general[key] = nil end
-        for key, value in pairs(payload.frameGeneral) do db.general[key] = MSUF_DeepCopy(value) end
+    for block, Take in pairs(UnitSelection.Beside) do
+        if payload[block] then
+            for key in pairs(Take(db.general, selected)) do db.general[key] = nil end
+            for key, value in pairs(payload[block]) do db.general[key] = MSUF_DeepCopy(value) end
+        end
     end
     if payload.auras3 then
         if type(db.auras3) ~= "table" then db.auras3 = {} end
@@ -349,8 +365,8 @@ local function MSUF_SnapshotForKind(kind, selectedUnits, copy)
         or kind == "groupframes" or kind == "all" then
         MSUF_ProfileIO_StampScreenReference(payload)
     end
-    local frameGeneral = payload.frameGeneral
-    payload.frameGeneral = nil
+    local frameGeneral, framePage = payload.frameGeneral, payload.framePage
+    payload.frameGeneral, payload.framePage = nil, nil
     return {
         addon   = "MSUF",
         fmt     = 2,
@@ -358,6 +374,7 @@ local function MSUF_SnapshotForKind(kind, selectedUnits, copy)
         kind    = kind,
         profile = MSUF_ActiveProfile or "Default",
         frameGeneral = frameGeneral,
+        framePage = framePage,
         payload = payload,
     }
 end

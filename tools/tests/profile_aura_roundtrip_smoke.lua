@@ -829,6 +829,45 @@ do
     end
 end
 
+-- The Boss and Pet settings in the general table travel the same way, in a block of their own: one a sender never set clears the
+-- receiver's, and a string from before that block (it has frameGeneral alone) leaves the receiver's.
+do
+    local friend, mine = returning, freshActive
+    local OWNER = { bossTargetHighlightEnabled = "boss", bossTargetOutlineMode = "boss", bossTargetHighlightStyle = "boss",
+        bossTargetHighlightColor = "boss", petFrameUsePlayerClassColor = "pet", petFrameColorR = "shared" }
+    local off = { bossTargetHighlightEnabled = false, bossTargetOutlineMode = 0, bossTargetHighlightColor = { .2, .4, .6 } }
+    local on = { bossTargetHighlightEnabled = true, bossTargetOutlineMode = 1, bossTargetHighlightStyle = "DIAMOND",
+        bossTargetHighlightColor = { .7, .1, .3 }, petFrameUsePlayerClassColor = true, petFrameColorR = .25 }
+    local function Set(w, values) for key in pairs(OWNER) do DB(w).general[key] = C.Copy(values[key]) end end
+    local function Shown(value) return value == nil and "nil" or H.Literal(value) end
+    for _, pair in ipairs({ { off, on }, { on, off } }) do
+        local sent, own = pair[1], pair[2]
+        local function Import(string, unit, step)
+            Set(mine, own)
+            ImportJob(mine, API(mine).MSUF_EncodeCompactTable(string))
+            for key, owner in pairs(OWNER) do
+                local want = own[key]
+                if owner == unit then want = sent[key] end
+                assert(Shown(DB(mine).general[key]) == Shown(want), ("%s: %s is %s"):format(step, key, Shown(DB(mine).general[key])))
+            end
+        end
+        Set(friend, sent)
+        for _, unit in ipairs({ "pet", "boss", "player" }) do
+            if friend.core.Client.SupportsUnit(unit) then
+                local text = assert(API(friend).MSUF_ExportSelectionToString("unitselection", { [unit] = true }))
+                local string = assert(API(mine).MSUF_TryDecodeCompactString(text))
+                for key in pairs(OWNER) do assert(string.payload.general[key] == nil, key .. " is in the payload") end
+                Import(string, unit, "import of " .. unit)
+                for key, owner in pairs(OWNER) do if owner ~= unit then string.framePage[key] = C.Copy(sent[key]) end end
+                Import(string, unit, "foreign keys in a string of " .. unit)
+                assert(string.frameGeneral, "no frameGeneral")
+                string.framePage = nil
+                Import(string, nil, "older string of " .. unit)
+            end
+        end
+    end
+end
+
 DB(sender).profileVariants = { version = 1, entries = { {
     name = "Aura rule", enabled = false, conditions = {},
     patch = { { path = { "auras3", "shared", "iconSize" }, value = 49 } },
