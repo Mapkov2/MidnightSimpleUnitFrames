@@ -4,6 +4,7 @@
 -- each frame must hold the values of the untouched factory profile again, and the button must have nothing left to do. The same for the
 -- whole page in a session of its own. The expected values are what the rows showed before any edit: each reset finds its target after
 -- the edits only, as in the game.
+-- Last, rows that show another row's changed value leave it, meet a group's value and return: the page reset reaches that group too.
 local root, flavor = (arg[1] or "."):gsub("/$", ""), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
@@ -149,4 +150,88 @@ for _, entry in ipairs(parts) do
         assert(not field.word or Own.Value(field.word) == "", field.id .. ": the page reset keeps the typed word")
     end
 end
-print(("PASS %s: Reset of %d All frames parts (%d changed rows) brings back the new profile"):format(flavor, #parts, edited))
+
+-- Ghost Text shows the layer of Dead / Offline until it has one of its own, and so do the other heirs of a row.
+NewSession()
+local function Saved(field)
+    local saved = M.EnsureDB().general.frameDefaults
+    return saved and saved[field.id]
+end
+local function Write(field, value)
+    M.EditorSpecs.RowAccess(field, "all frames").write(value)
+    mw:RunTimers()
+    assert(Own.Value(field) == value, field.id .. ": All frames did not take " .. tostring(value))
+end
+local function PutSlot(path, value)
+    local owner, key = path:match("^([^.]+)%.(.+)$")
+    M.EnsureDB()[owner][key] = value
+    M._msuf2MenuDataRevision = (M._msuf2MenuDataRevision or 0) + 1
+end
+local function ResetPage()
+    prompt = nil
+    M.ShowPageResetConfirm("frame_defaults")
+    assert(prompt, "the page reset asks nothing")
+    prompt.onAccept()
+    mw:RunTimers()
+end
+local returned, kept, last = 0, 0, nil
+local function Return(source, heir)
+    local key, db = heir.alias or heir.id, M.EnsureDB()
+    assert(Own.Value(source) == fresh[source] and Own.Value(heir) == fresh[heir], heir.id .. ": does not start as in a new profile")
+    -- Party gets a value of its own, the second free one: the changed source takes the first. It no longer votes for the All frames
+    -- value then. Where the few Classic frames vote for another one without it, Party stays as it was.
+    local party, before = "gf_party." .. key, db.gf_party[key]
+    PutSlot(party, Other(heir, fresh[heir]))
+    local own = Other(heir, fresh[heir])
+    PutSlot(party, own)
+    if Own.Value(heir) ~= fresh[heir] then
+        own = nil
+        PutSlot(party, before)
+    end
+    local slots = Slots(heir)
+    Write(source, Other(source, Own.Value(source)))
+    local shown, group = Own.Value(heir), db.gf_raid[key]
+    local returns = shown ~= fresh[heir] and shown ~= group and shown ~= own
+    if returns then
+        local away = Other(heir, shown)
+        Write(heir, away)
+        Write(heir, shown)
+        assert(Saved(heir) == nil and db.gf_raid[key] == group, heir.id .. ": a return that no frame joined is not released")
+        Write(heir, away)
+        Write(heir, group)
+        Write(heir, shown)
+        assert(db.gf_raid[key] == shown, heir.id .. ": the joined group does not follow All frames")
+        returned, kept, last = returned + 1, kept + (own and 1 or 0), heir
+    end
+    ResetPage()
+    assert(Slots(heir) == slots, ("%s: the page reset left a joined frame behind\n%s\n-- was\n%s"):format(heir.id, Slots(heir), slots))
+    assert(Own.Value(heir) == fresh[heir] and (not returns or db.gf_raid[key] == fresh[heir]), heir.id .. ": the joined group is not reset")
+    if own then
+        assert(db.gf_party[key] == own, heir.id .. ": the page reset took Party's own value")
+        PutSlot(party, before)
+    end
+end
+for _, entry in ipairs(parts) do
+    for _, source in ipairs(entry.fields) do
+        for _, heir in ipairs(source.kind == "slider" and source.heirs or {}) do
+            if fresh[heir] ~= nil and not heir.unitOnly and Saved(heir) == nil then Return(source, heir) end
+        end
+    end
+end
+assert(returned > 3 and kept > 0, ("only %d rows returned to an inherited value, %d beside an own one"):format(returned, kept))
+
+-- Frames that all hold the value themselves keep it: the return is released and the page reset has nothing to take back.
+local held, paths = Other(last, fresh[last]), {}
+M.EnsureDB().general.frameDefaults = nil
+M.FrameDefaults.Slots(last, function(_, path) paths[#paths + 1] = path end)
+for _, path in ipairs(paths) do PutSlot(path, held) end
+PutSlot("gf_raid." .. (last.alias or last.id), fresh[last])
+Write(last, fresh[last])
+Write(last, held)
+assert(Saved(last) == nil, last.id .. ": the frames' own value is not released")
+ResetPage()
+M.FrameDefaults.Slots(last, function(_, path, value)
+    assert(value == held, path .. ": the page reset took a value the frame held itself")
+end)
+print(("PASS %s: Reset of %d All frames parts (%d changed rows) brings back the new profile, %d rows also after a return to an inherited value (%d with Party apart)"):format(
+    flavor, #parts, edited, returned, kept))

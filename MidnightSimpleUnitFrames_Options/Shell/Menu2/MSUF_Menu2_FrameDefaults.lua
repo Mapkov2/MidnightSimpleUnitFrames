@@ -338,6 +338,18 @@ end
 
 -- The value an unsaved indicator field showed when its projection began (what most frames used), by saved table.
 local baselines = setmetatable({}, { __mode = "k" })
+-- A release makes frames unsaved again, and they move with the setting they inherit. One that joined All frames meanwhile has no
+-- value to go back to and would stay behind.
+local function LeavesJoined(edit, field)
+    local joined, unset = false, false
+    Defaults.Slots(field, function(_, path)
+        if edit.own[path] then return end
+        local owner, key = path:match("^([^.]+)%.(.+)$")
+        local old, projected = M.ControlSchema.OriginalValue(edit.db[owner] or EMPTY, key)
+        joined, unset = joined or not projected, unset or projected and old == nil
+    end)
+    return joined and unset
+end
 
 -- force writes every slot (only: one saved path; frame: one frame, as FrameDefaultsOwn.Release does); inspect(scope, path,
 -- value) reads each slot of source (the live profile without one) and writes nothing.
@@ -349,7 +361,8 @@ local function Project(field, value, force, only, inspect, frame, source)
     if not force and not inspect then edit.own = M.FrameDefaultsOwn.Prepare(field) end
     -- Custom Text takes the All frames word along: a slot it reaches never shows a word it kept from an earlier choice.
     local word = value == "CUSTOMTEXT" and field.word and Read(field.word)
-    -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit.
+    -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit, unless a reset
+    -- still needs it to reach a joined frame.
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
     local shown = edit.project and edit.first and M.FrameDefaultsOwn.Value(field)
@@ -360,6 +373,7 @@ local function Project(field, value, force, only, inspect, frame, source)
         if edit.first then list[field.id] = shown end
         edit.reset = value == list[field.id]
             and M.ControlSchema.OriginalValue(defaults, field.id) == nil
+            and not (LeavesJoined(edit, field) and value ~= M.FrameDefaultsOwn.FactoryValue(field))
         M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
