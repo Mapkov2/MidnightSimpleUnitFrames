@@ -26,7 +26,8 @@
 --   Own.Holds(scope)               whether that frame owns a value from what asks no inspection: a bar or text value, its bar
 --                                  mode, a castbar text size, a power bar texture, a learned pushed field (false: Side known is never true on its rows)
 --   Own.Back(settings, scope)      the rows that frame owns follow All frames again, one undo step
--- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Wrote(setting).
+-- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Wrote(setting), Own.Inspect(field, db) (value and own
+-- slots as another profile shows them).
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Own = {}
@@ -258,6 +259,8 @@ local function ComputeField(field, db)
     end
     return { value = value, word = word, own = own, owned = owned }
 end
+
+Own.Inspect = ComputeField
 
 -- A real global: the frames that own another value (FrameValue), by unit scope or group name.
 local function ComputeGlobal(map)

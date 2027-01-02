@@ -4,7 +4,9 @@
 -- each frame must hold the values of the untouched factory profile again, and the button must have nothing left to do. The same for the
 -- whole page in a session of its own. The expected values are what the rows showed before any edit: each reset finds its target after
 -- the edits only, as in the game.
--- Last, rows that show another row's changed value leave it, meet a group's value and return: the page reset reaches that group too.
+-- Then rows that show another row's changed value leave it, meet a group's value and return: the page reset reaches that group too.
+-- Last, the inherited value changes before or after a row's own edit: the row takes each value it is set to, through Undo, Redo and
+-- the page reset, and follows its source again after that.
 local root, flavor = (arg[1] or "."):gsub("/$", ""), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
@@ -174,20 +176,22 @@ local function ResetPage()
     prompt.onAccept()
     mw:RunTimers()
 end
-local returned, kept, last = 0, 0, nil
-local function Return(source, heir)
-    local key, db = heir.alias or heir.id, M.EnsureDB()
+-- Party gets a value of its own, the second free one: the changed source takes the first. It no longer votes for the All frames
+-- value then. Where the few Classic frames vote for another one without it, Party stays as it was. Returns that value and the old one.
+local function PartyApart(source, heir, party)
     assert(Own.Value(source) == fresh[source] and Own.Value(heir) == fresh[heir], heir.id .. ": does not start as in a new profile")
-    -- Party gets a value of its own, the second free one: the changed source takes the first. It no longer votes for the All frames
-    -- value then. Where the few Classic frames vote for another one without it, Party stays as it was.
-    local party, before = "gf_party." .. key, db.gf_party[key]
+    local before = M.UnitEditorReset.Read(M.EnsureDB(), party)
     PutSlot(party, Other(heir, fresh[heir]))
     local own = Other(heir, fresh[heir])
     PutSlot(party, own)
-    if Own.Value(heir) ~= fresh[heir] then
-        own = nil
-        PutSlot(party, before)
-    end
+    if Own.Value(heir) == fresh[heir] then return own, before end
+    PutSlot(party, before)
+end
+local returned, kept, last = 0, 0, nil
+local function Return(source, heir)
+    local key, db = heir.alias or heir.id, M.EnsureDB()
+    local party = "gf_party." .. key
+    local own, before = PartyApart(source, heir, party)
     local slots = Slots(heir)
     Write(source, Other(source, Own.Value(source)))
     local shown, group = Own.Value(heir), db.gf_raid[key]
@@ -211,13 +215,16 @@ local function Return(source, heir)
         PutSlot(party, before)
     end
 end
-for _, entry in ipairs(parts) do
-    for _, source in ipairs(entry.fields) do
-        for _, heir in ipairs(source.kind == "slider" and source.heirs or {}) do
-            if fresh[heir] ~= nil and not heir.unitOnly and Saved(heir) == nil then Return(source, heir) end
+local function EachHeir(visit)
+    for _, entry in ipairs(parts) do
+        for _, source in ipairs(entry.fields) do
+            for _, heir in ipairs(source.kind == "slider" and source.heirs or {}) do
+                if fresh[heir] ~= nil and not heir.unitOnly and Saved(heir) == nil then visit(source, heir) end
+            end
         end
     end
 end
+EachHeir(Return)
 assert(returned > 3 and kept > 0, ("only %d rows returned to an inherited value, %d beside an own one"):format(returned, kept))
 
 -- Frames that all hold the value themselves keep it: the return is released and the page reset has nothing to take back.
@@ -233,5 +240,60 @@ ResetPage()
 M.FrameDefaults.Slots(last, function(_, path, value)
     assert(value == held, path .. ": the page reset took a value the frame held itself")
 end)
-print(("PASS %s: Reset of %d All frames parts (%d changed rows) brings back the new profile, %d rows also after a return to an inherited value (%d with Party apart)"):format(
-    flavor, #parts, edited, returned, kept))
+
+-- The source changes between two edits of its heir.
+NewSession()
+local moved = 0
+local function Follows(heir, value)
+    M.FrameDefaults.Slots(heir, function(_, path, slot)
+        assert(slot == value or not following[heir][path], ("%s: %s shows %s, not %s, with a changed source"):format(heir.id, path,
+            tostring(slot), tostring(value)))
+    end)
+end
+local function Move(source, heir)
+    local party = "gf_party." .. (heir.alias or heir.id)
+    local own, before = PartyApart(source, heir, party)
+    local slots, old, new = Slots(heir), fresh[heir], Other(source, fresh[source])
+    Write(source, new)
+    local inherited, follows = Own.Value(heir), Slots(heir)
+    Write(source, fresh[source])
+    if inherited ~= old and inherited ~= own then
+        local away = Other(heir, inherited)
+        -- Edit, source, back to the value the row showed first.
+        Write(heir, away)
+        Write(source, new)
+        Write(heir, old)
+        assert(Saved(heir) == old, heir.id .. ": released to a value it no longer inherits")
+        Follows(heir, old)
+        assert(M.Undo() and Own.Value(heir) == away, heir.id .. ": Undo does not bring the edit back")
+        assert(M.Redo() and Own.Value(heir) == old, heir.id .. ": Redo does not repeat the return")
+        ResetPage()
+        assert(Slots(heir) == slots, heir.id .. ": the page reset left other values on the frames")
+        -- Source, edit, source back, the value the row showed first, the value it shows unsaved.
+        Write(source, new)
+        Write(heir, away)
+        Write(source, fresh[source])
+        Write(heir, inherited)
+        assert(Saved(heir) == inherited, heir.id .. ": released to a value it no longer inherits")
+        Write(heir, old)
+        assert(Saved(heir) == nil, heir.id .. ": not released to the value it inherits")
+        -- A page reset with both edited leaves a row that follows its source, as in a new profile.
+        Write(heir, away)
+        Write(source, new)
+        ResetPage()
+        assert(Slots(heir) == slots and Own.Value(heir) == old, heir.id .. ": the page reset left another value")
+        assert(Saved(heir) == nil, heir.id .. ": still saved after the page reset")
+        Write(source, new)
+        assert(Slots(heir) == follows, heir.id .. ": does not follow its source after the page reset")
+        moved = moved + 1
+    end
+    ResetPage()
+    if own then
+        assert(M.UnitEditorReset.Read(M.EnsureDB(), party) == own, heir.id .. ": All frames took Party's own value")
+        PutSlot(party, before)
+    end
+end
+EachHeir(Move)
+assert(moved > 3, "only " .. moved .. " rows had a changed source")
+print(("PASS %s: Reset of %d All frames parts (%d changed rows) brings back the new profile, %d rows also after a return to an inherited value (%d with Party apart), %d with a changed source"):format(
+    flavor, #parts, edited, returned, kept, moved))

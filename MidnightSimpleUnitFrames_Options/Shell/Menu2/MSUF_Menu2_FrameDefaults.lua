@@ -336,19 +336,33 @@ function Defaults.Backup(db, field)
     end
 end
 
--- The value an unsaved indicator field showed when its projection began (what most frames used), by saved table.
-local baselines = setmetatable({}, { __mode = "k" })
--- A release makes frames unsaved again, and they move with the setting they inherit. One that joined All frames meanwhile has no
--- value to go back to and would stay behind.
-local function LeavesJoined(edit, field)
-    local joined, unset = false, false
-    Defaults.Slots(field, function(_, path)
-        if edit.own[path] then return end
-        local owner, key = path:match("^([^.]+)%.(.+)$")
-        local old, projected = M.ControlSchema.OriginalValue(edit.db[owner] or EMPTY, key)
+local function Over(record, key, value)
+    return setmetatable({}, { __index = function(_, name)
+        if name == key then return value end
+        return record[name]
+    end })
+end
+-- An edited indicator can be unsaved again when every frame that follows All frames would show the new value without it. What they
+-- inherit may have changed since the first edit, so it is read now, from the profile as the release would leave it.
+local function CanRelease(edit, field)
+    local value, joined, unset = edit.value, false, false
+    local released = setmetatable({ general = Over(edit.db.general, "frameDefaults") }, { __index = function(db, owner)
+        local record, key = edit.db[owner], owner:find("^gf_") and field.alias or field.id
+        if not record or edit.own[owner .. "." .. key] then return record end
+        local old, projected = M.ControlSchema.OriginalValue(record, key)
         joined, unset = joined or not projected, unset or projected and old == nil
-    end)
-    return joined and unset
+        if not projected then old = value end
+        db[owner] = Over(record, key, old)
+        return db[owner]
+    end })
+    local shown = M.FrameDefaultsOwn.Inspect(field, released)
+    if shown.value ~= value then return false end
+    for path in pairs(shown.own) do
+        if not edit.own[path] then return false end
+    end
+    -- A frame that joined All frames has no value to go back to. It would stay behind when the unsaved ones move with the setting
+    -- they inherit, and a reset could not reach it.
+    return not (joined and unset) or value == M.FrameDefaultsOwn.FactoryValue(field)
 end
 
 -- force writes every slot (only: one saved path; frame: one frame, as FrameDefaultsOwn.Release does); inspect(scope, path,
@@ -361,19 +375,12 @@ local function Project(field, value, force, only, inspect, frame, source)
     if not force and not inspect then edit.own = M.FrameDefaultsOwn.Prepare(field) end
     -- Custom Text takes the All frames word along: a slot it reaches never shows a word it kept from an earlier choice.
     local word = value == "CUSTOMTEXT" and field.word and Read(field.word)
-    -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit, unless a reset
-    -- still needs it to reach a joined frame.
+    -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit.
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
-    local shown = edit.project and edit.first and M.FrameDefaultsOwn.Value(field)
-    edit.project = edit.project and not (edit.first and value == shown)
+    edit.project = edit.project and not (edit.first and value == M.FrameDefaultsOwn.Value(field))
     if edit.project then
-        local list = baselines[defaults] or {}
-        baselines[defaults] = list
-        if edit.first then list[field.id] = shown end
-        edit.reset = value == list[field.id]
-            and M.ControlSchema.OriginalValue(defaults, field.id) == nil
-            and not (LeavesJoined(edit, field) and value ~= M.FrameDefaultsOwn.FactoryValue(field))
+        edit.reset = not edit.first and M.ControlSchema.OriginalValue(defaults, field.id) == nil and CanRelease(edit, field)
         M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
@@ -729,9 +736,12 @@ function Defaults.Reset(db)
     if not values then return end
     if not fields.showName then M.EditorShell.Module("framedefaults").adapter.Parts("all frames") end
     if loadStatus then loadStatus() end
+    -- In the order of their declaration, a source before the rows that inherit it: those are released once it is back.
+    for _, field in ipairs(sampled) do
+        if values[field.id] ~= nil then Project(field, M.FrameDefaultsOwn.FactoryValue(field)) end
+    end
     for id in pairs(values) do
-        local field = fields[id]
-        if field then Project(field, M.FrameDefaultsOwn.FactoryValue(field)) end
+        if auraKeys[id] or castKeys[id] then Project(fields[id], M.FrameDefaultsOwn.FactoryValue(fields[id])) end
     end
     -- Keep each baseline so a group with a different factory value still follows the next edit.
     return function(key)
