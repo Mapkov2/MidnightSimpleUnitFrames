@@ -157,8 +157,8 @@ local function Changes(ui, part, collect, factory)
         end
         if differs and adapter.ResetCanEdit(scope, s) and (not adapter.IsAvailable or adapter.IsAvailable(s, scope)) then
             local change = { setting = s, value = value, default = default, effective = effective }
-            -- A catalog row (scalarReset true) was checked by the generator; a row the group editor flags is checked here.
-            if default ~= nil and s.scalarReset == true or Binding(change, scope, access) then
+            -- Count only what Apply can write: a changed row whose switch is off takes no reset.
+            if Binding(change, scope, access) then
                 count = count + 1
                 if collect then collect[#collect + 1] = change end
             end
@@ -269,16 +269,12 @@ local function Apply(changes, ui, part, scope, db, label)
     return result
 end
 local function CollectChanges(ui, part, factory)
-    local scope = part.resetScope or ui.scope
-    local candidates, changes, uses = {}, {}, {}
-    Changes(ui, part, candidates, factory)
-    for _, change in ipairs(candidates) do
-        if Binding(change, scope) then
-            changes[#changes + 1] = change
-            local s = change.setting
-            local rawLabel = s.label or s.key or ""
-            uses[rawLabel] = (uses[rawLabel] or 0) + 1
-        end
+    local changes, uses = {}, {}
+    Changes(ui, part, changes, factory)
+    for _, change in ipairs(changes) do
+        local s = change.setting
+        local rawLabel = s.label or s.key or ""
+        uses[rawLabel] = (uses[rawLabel] or 0) + 1
     end
     return changes, uses
 end

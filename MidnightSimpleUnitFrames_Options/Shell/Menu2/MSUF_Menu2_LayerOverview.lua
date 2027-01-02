@@ -736,6 +736,8 @@ end
 Overview.RunLayerHistory = RunLayerHistory
 
 local function RequestAuras(edit, reason)
+    -- The editor rows read a copy of the aura profile.
+    M.UnitEditorAuraRows.Invalidate()
     local apply = M.ApplyService
     if apply and type(apply.RequestAuras) == "function" then apply.RequestAuras(edit.scope, reason) end
 end

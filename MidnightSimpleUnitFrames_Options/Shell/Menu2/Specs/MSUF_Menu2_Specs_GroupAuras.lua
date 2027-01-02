@@ -103,6 +103,7 @@ local function ReadDurationBar(group, lane)
     if IconTimer(lane) and group.durationBarDisplay ~= "OVERLAY" then return false end
     return group.showDurationBar and true or false
 end
+-- timer: what only an icon draws (aura bars place their own texts and have no swipe).
 local BAR_RULES = {
     timer = function(_, asBars) return not asBars end,
     bar = function(on, asBars) return on and not asBars end,
@@ -112,12 +113,12 @@ local STYLE = {
     { "iconzoom", "iconZoom", "slider", "Icon zoom (%)", 100, "visual", min = 100, max = 200, route = true },
     { "showtooltip", "showTooltip", "toggle", "Show Tooltip", true, "visual", help = AuraTooltip },
     { "showcooldown", "showCooldown", "toggle", "Show Cooldown Text", true, "visual" },
-    { "showcooldownswipe", "showCooldownSwipe", "toggle", "Show Cooldown Swipe", true, "visual" },
+    { "showcooldownswipe", "showCooldownSwipe", "toggle", "Show Cooldown Swipe", true, "visual", on = "timer" },
     { "cooldownsize", "cooldownSize", "slider", "Cooldown text size", 8, "auras", min = 6, max = 24 },
-    { "cooldownanchor", "cooldownAnchor", "dropdown", "Cooldown anchor", "CENTER", "auras", values = Anchors },
-    { "cooldownx", "cooldownX", "slider", "Cooldown X", 0, "auras", min = -40, max = 40 },
-    { "cooldowny", "cooldownY", "slider", "Cooldown Y", 0, "auras", min = -40, max = 40 },
-    { "cooldown-swipe-direction", "cooldownSwipeReverse", "dropdown", "Swipe direction", "NORMAL", "visual",
+    { "cooldownanchor", "cooldownAnchor", "dropdown", "Cooldown anchor", "CENTER", "auras", values = Anchors, on = "timer" },
+    { "cooldownx", "cooldownX", "slider", "Cooldown X", 0, "auras", min = -40, max = 40, on = "timer" },
+    { "cooldowny", "cooldownY", "slider", "Cooldown Y", 0, "auras", min = -40, max = 40, on = "timer" },
+    { "cooldown-swipe-direction", "cooldownSwipeReverse", "dropdown", "Swipe direction", "NORMAL", "visual", on = "timer",
         values = SettingValues("COOLDOWN_SWIPE_DIRECTION_VALUES"), read = Reverse("cooldownSwipeReverse"), store = IsReverse,
         tip = { "Cooldown swipe direction", "Reverses only the swipe overlay. Icon size and position stay unchanged." } },
     { "cooldowndecimalseconds", "cooldownDecimalSeconds", "slider", "Show decimals below (seconds)", 3, "visual", min = 0, max = 30,
@@ -125,9 +126,9 @@ local STYLE = {
             .. "and localized minutes above it. Set 0 for whole seconds only." } },
     { "showstacks", "showStacks", "toggle", "Show Stack Count", true, "visual" },
     { "stacksize", "stackSize", "slider", "Stack text size", 10, "auras", min = 6, max = 24 },
-    { "stackanchor", "stackAnchor", "dropdown", "Stack anchor", "BOTTOMRIGHT", "auras", values = Anchors },
-    { "stackx", "stackX", "slider", "Stack X", 0, "auras", min = -40, max = 40 },
-    { "stacky", "stackY", "slider", "Stack Y", 0, "auras", min = -40, max = 40 },
+    { "stackanchor", "stackAnchor", "dropdown", "Stack anchor", "BOTTOMRIGHT", "auras", values = Anchors, on = "timer" },
+    { "stackx", "stackX", "slider", "Stack X", 0, "auras", min = -40, max = 40, on = "timer" },
+    { "stacky", "stackY", "slider", "Stack Y", 0, "auras", min = -40, max = 40, on = "timer" },
     { "showdurationbar", "showDurationBar", "toggle", "Show Duration Bar", false, "auras", label = DurationLabel, on = "timer",
         read = ReadDurationBar, write = WriteDurationBar },
     { "durationbarheight", "durationBarHeight", "slider", "Height", 2, "visual", min = 1, max = 16, on = "bar" },

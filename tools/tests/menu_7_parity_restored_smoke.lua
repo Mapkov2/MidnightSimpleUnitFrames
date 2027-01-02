@@ -1962,4 +1962,151 @@ do
         Toggle("roleIcon", "on with DPS hidden", true, true, true, false)
     end
 end
+-- Reset counts only what its click can write: a changed value under a switch that is off again offers no dead button.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    -- The click compares with the factory profile, so this world starts from it.
+    local mw = World.Open(root, client, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+        beforeCore = function(world)
+            World.InstallNativeUnitInputs(world)
+            local env = world.env
+            env.C_EncodingUtil = codec.New()
+            env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+                { __index = env.Enum })
+        end })
+    local M, db = mw.M, mw.env.MSUF_DB
+    local ui = Rows.Open(mw, "player")
+    local part, switch = Rows.Find(ui, "player.oocFadeEnabled")
+    local _, alpha = Rows.Find(ui, "player.oocFadeAlpha")
+    local _, other = Rows.Find(ui, "player.hpBarAlpha")
+    local access = M.EditorSpecs.RowAccess
+    local fade, opacity, health = access(switch, "player"), access(alpha, "player"), access(other, "player")
+    local prompt, count
+    M.ShowPrompt = function(_, spec) prompt = spec return true end
+    local function Offers(expected, where)
+        assert(ui:SelectPart(part.key, true, nil, "all"))
+        ui:RefreshSelection()
+        mw:RunTimers()
+        local reset = ui.resetPart
+        local shown = reset and reset:IsVisible() or false
+        prompt, count = nil, #M.UnitEditorReset.List(ui, part)
+        if shown then World.FireScript(reset, "OnClick", "LeftButton") end
+        assert(shown == (expected > 0) and count == expected and (prompt ~= nil) == shown, where .. ": Reset shown " .. tostring(shown)
+            .. ", lists " .. count .. ", asks " .. tostring(prompt ~= nil))
+    end
+    local function Write(row, value) row.write(value) mw:RunTimers() end
+    assert(not fade.get() and opacity.get() == 0.5)
+    local before = health.get()
+    Offers(0, "fresh")
+    Write(fade, true)
+    Write(opacity, 0.3)
+    Offers(2, "fade on")
+    Write(fade, false)
+    Offers(0, "fade off again")
+    assert(db.player.oocFadeAlpha == 0.3, "the hidden value was lost")
+    Write(health, 0.4)
+    Offers(1, "fade off, another change")
+    assert(prompt.onAccept() and health.get() == before and db.player.oocFadeAlpha == 0.3, "Reset wrote the wrong rows")
+    mw:RunTimers()
+    Write(fade, true)
+    Offers(2, "fade on again")
+    assert(prompt.onAccept() and not fade.get() and opacity.get() == 0.5)
+    mw:RunTimers()
+    Offers(0, "after reset")
+end
+-- Aura bars place their own texts and have no swipe, so the icon-only rows wait for "Show as Bars" and keep their values.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local retail = mw.core.Client.IsRetail
+    local model = mw.core.MSUF_Auras3.MenuModel
+    local motion, party = db.general.reduceMotion, mw.core.GF.GetConf("party")
+    db.general.reduceMotion, party.enabled = true, true
+    local UNIT = { icon = { "showcooldownswipe", "auras3-cooldown-swipe-direction", "auras3-cooldown-anchor", "cooldowntextoffsetx",
+        "cooldowntextoffsety", "stack-anchor", "stacktextoffsetx", "stacktextoffsety" },
+        both = { "showcooldowntext", "cooldowntextsize", "cooldowndecimalseconds", "showstackcount", "stacktextsize" } }
+    local GROUP = { icon = { "showcooldownswipe", "cooldown-swipe-direction", "cooldownanchor", "cooldownx", "cooldowny", "stackanchor",
+        "stackx", "stacky" }, both = { "showcooldown", "cooldownsize", "cooldowndecimalseconds", "showstacks", "stacksize" } }
+    local function Find(ui, id)
+        local part, row = Rows.Find(ui, function(setting) return setting.control == id end)
+        return row, part
+    end
+    for _, case in ipairs({ { "target", UNIT, "menu2.uf_target.auras.unit-workspace.lane.", "menu2.uf_target.auras.style.lane." },
+        { "gf_party", GROUP, "menu2.gf_auras.auras.group-workspace.lane.", "menu2.gf_auras.auras.group-style.lane." } }) do
+        local scope, rows = case[1], case[2]
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            local ui = Editor(scope)
+            local prefix, where = case[4] .. lane .. ".", scope .. " " .. lane
+            local function Access(token)
+                local row = assert(Find(ui, prefix .. token), where .. " has no " .. token)
+                return assert(M.EditorSpecs.RowAccess(row, scope), token), row
+            end
+            local saved = {}
+            for _, token in ipairs(rows.icon) do saved[token] = Access(token).get() end
+            local function Check(bars)
+                for token, value in pairs(saved) do
+                    local access = Access(token)
+                    assert(access.enabled() == not (bars and retail), where .. ": " .. token .. " ignores bars " .. tostring(bars))
+                    assert(access.get() == value, where .. ": " .. token .. " lost its value")
+                end
+                for _, token in ipairs(rows.both) do assert(Access(token).enabled(), where .. ": " .. token .. " is locked") end
+            end
+            Check(false)
+            if retail then
+                local function Bars(value)
+                    local bars = Find(ui, case[3] .. lane .. ".layout.show-as-bars")
+                    M.EditorSpecs.RowAccess(bars, scope).write(value)
+                    mw:RunTimers()
+                end
+                Bars(true)
+                Check(true)
+                -- The painted section: its switch is grey, its heading still folds and its text rows still take a click.
+                local _, part = Find(ui, prefix .. "showcooldownswipe")
+                assert(ui:SelectPart(part.key, true, nil, "all"))
+                ui:RefreshSelection()
+                World.OpenSections(ui)
+                mw:RunTimers()
+                local widgets, anchor = ui.unitEditorWidgets, select(2, Access(rows.icon[3]))
+                local _, label, off = M.Widgets.DisabledReasonText(assert(widgets[anchor.key], "the anchor is not painted"))
+                assert(label == "Show as Bars" and off == true, where .. ": wrong reason " .. tostring(label))
+                local _, stack = Access(rows.icon[6])
+                _, label, off = M.Widgets.DisabledReasonText(assert(widgets[stack.key], "the stack anchor is not painted"))
+                assert(label == "Show as Bars" and off == true, where .. ": wrong stack reason " .. tostring(label))
+                local _, swipe = Access("showcooldownswipe")
+                local text, textRow = Access(rows.both[1])
+                local function Head()
+                    for _, entry in ipairs(ui.entries) do
+                        if entry.disclosure and entry.switch == swipe then return entry, ui.currentRows.disclosures[entry.heading] end
+                    end
+                end
+                local entry, frame = Head()
+                assert(entry and entry.expanded and not widgets[swipe.key]:IsEnabled(), where .. ": the swipe switch is not greyed")
+                for _, expanded in ipairs({ false, true }) do
+                    Click(frame)
+                    entry, frame = Head()
+                    assert(entry.expanded == expanded, where .. ": the Cooldown section does not fold")
+                end
+                local widget = ui.unitEditorWidgets[textRow.key]
+                assert(widget:IsVisible() and widget:IsEnabled(), where .. ": Show Cooldown Text is not usable")
+                local shown = text.get()
+                Click(widget)
+                assert(text.get() == not shown, where .. ": Show Cooldown Text did not switch")
+                Click(ui.unitEditorWidgets[textRow.key])
+                assert(text.get() == shown)
+                Bars(false)
+                Check(false)
+            else
+                -- The Classic clients draw no aura bars: a flag from another client locks nothing.
+                if scope == "target" then model.WriteLaneAuraBars("target", lane, true)
+                else party.auras[lane].showAuraBars = true end
+                M.UnitEditorAuraRows.Invalidate()
+                Check(true)
+                if scope == "target" then model.WriteLaneAuraBars("target", lane, false)
+                else party.auras[lane].showAuraBars = nil end
+                M.UnitEditorAuraRows.Invalidate()
+            end
+        end
+    end
+    db.general.reduceMotion = motion
+end
 print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)

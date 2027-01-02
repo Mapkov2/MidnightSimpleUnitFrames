@@ -1714,31 +1714,6 @@ function Inspector.Build(ui)
     ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
     ui.inspectorPanel._msuf2SnapScroll = function(target, delta) return SnapScroll(ui, target, delta) end
 end
--- A lane has two independent layers: the icons and, on units, the full-frame effect.
--- The latter has a row spec but no global layer provider. Keep its writes in the same scope and history.
-local function AuraLayerFocus(ui, part, primary, effect)
-    local scope, path = ui.scope, primary.savedKey
-    local focus = { settingKeys = { path }, lanePaths = { path } }
-    if not effect then return focus end
-    focus.lanePaths[2] = effect.savedKey
-    if not effect.control:match("%.full%-frame%.layer$") then return focus end
-    local specs = M.EditorSpecs
-    local access = specs.RowAccess(effect, specs.ScopeOf(ui, effect))
-    if not access then return focus end
-    local function Set(_, value)
-        if value < 0 or ui.scope ~= scope or ui.inspectedKey ~= part.key or not access.enabled() then return false end
-        access.write(value)
-        return access.get() == value
-    end
-    local function Resolve()
-        focus.related = { { id = effect.savedKey, settingKey = effect.savedKey, area = "Unit Auras",
-            scope = ui.mod.spec.scopeLabels[scope], label = M.Format("%s Full-Frame Effect", Tr(part.key)),
-            value = access.get(), enabled = access.enabled(), edit = { kind = "external", set = Set } } }
-        return focus
-    end
-    focus.resolve = Resolve
-    return focus
-end
 local function LayerButton(ui)
     ui.layerButton = Panels.Button(ui.inspector, "", function(self)
         local part = ui.partByKey[ui.inspectedKey]
@@ -1749,15 +1724,11 @@ local function LayerButton(ui)
                 else effect = effect or item end
             end
         end
-        local focus
-        if primary and (part.auraLane or part.lane) then
-            focus = AuraLayerFocus(ui, part, primary, effect)
-            if effect and setting == effect then focus.settingKeys = { effect.savedKey } end
-        else
-            local row = setting and setting.layer and setting or primary or effect
-            focus = row and { settingKeys = { row.savedKey } }
-        end
-        M.ShowLayerOverview(self, focus)
+        local row
+        -- A lane opens on its icon layer unless its full-frame effect's own layer row is selected.
+        if primary and (part.auraLane or part.lane) then row = setting == effect and effect or primary
+        else row = setting and setting.layer and setting or primary or effect end
+        M.ShowLayerOverview(self, row and { settingKeys = { row.savedKey } })
     end, 28)
     MSUF.UI.AddLayerSymbol(ui.layerButton)
     ui.layerButton:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)

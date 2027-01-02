@@ -113,6 +113,73 @@ if total > 0 then
     World.FireScript(row._valueEdit, "OnEnterPressed")
     assert(Layers()[id].automatic)
 end
+-- The layer button lists each lane effect once, and the editor rows follow what the window writes.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function Layer(part, pattern)
+        for _, setting in ipairs(part.settings) do
+            if setting.control and setting.control:match(pattern) then return setting end
+        end
+    end
+    local function Open(ui)
+        M.HideLayerOverview()
+        assert(ui.layerButton:IsVisible())
+        World.FireScript(ui.layerButton, "OnClick", "LeftButton")
+        local popup = overview.popup
+        if popup._depth < 2 and popup._more:IsShown() then World.FireScript(popup._more, "OnClick", "LeftButton") end
+        return popup
+    end
+    for _, scope in ipairs({ "player", "target", "focus", "pet", "boss", "arena" }) do
+        local ui = core.Client.SupportsUnit(scope) and Rows.Open(mw, scope)
+        for key, lane in pairs(ui and { Buffs = "buff", Debuffs = "debuff" } or {}) do
+            local part = ui.partByKey[key]
+            local effect = Layer(part, "%.full%-frame%.layer$")
+            if effect and not ui.mod.adapter.IsAvailable(effect, scope) then effect = nil end
+            assert((effect ~= nil) == (total > 0), scope .. " " .. key .. ": wrong client for the effect layer")
+            assert(ui:SelectPart(key, true))
+            mw:RunTimers()
+            local popup, found = Open(ui), {}
+            assert(popup._selected and popup._selected.id == "auras3." .. scope .. "." .. lane .. "Layer", scope .. ": wrong layer selected")
+            for i = 1, popup._visibleCount do
+                local data = popup._rows[i]._data
+                if data.label == M.Format("%s Full-Frame Effect", M.Tr(key)) and data.scope == popup._selected.scope then
+                    found[#found + 1] = popup._rows[i]
+                end
+            end
+            assert(#found == (effect and 1 or 0), scope .. " " .. key .. " lists its effect " .. #found .. " times")
+            if scope == "target" then
+                local function Access(setting) return M.EditorSpecs.RowAccess(setting, scope) end
+                if effect then
+                    assert(Access(effect).get() == 0 and found[1]._valueEdit:GetText() == "Auto")
+                    found[1]._valueEdit:SetText("12")
+                    World.FireScript(found[1]._valueEdit, "OnEnterPressed")
+                    assert(model.ReadValue(scope, lane .. "FrameEffectLayer", 0) == 12)
+                    assert(Access(effect).get() == 12, key .. ": the editor kept the old effect layer")
+                    assert(ui:Reveal(scope, key, effect) and ui.inspectedSetting == effect)
+                    assert(Open(ui)._selected.id == "auras3.target." .. lane .. "FrameEffectLayer", "the selected effect lost its own row")
+                    assert(overview.SetLayerValue(Layers()["auras3.target." .. lane .. "FrameEffectLayer"], "Auto"))
+                    assert(Access(effect).get() == 0)
+                end
+                local icons = Access(Layer(part, "%.layout%.layer$"))
+                local old = icons.get()
+                assert(old ~= 17 and overview.SetLayerValue(Layers()["auras3.target." .. lane .. "Layer"], 17))
+                assert(icons.get() == 17, key .. ": the editor kept the old icon layer")
+                assert(overview.SetLayerValue(Layers()["auras3.target." .. lane .. "Layer"], old) and icons.get() == old)
+            end
+        end
+        if scope == "target" then
+            local _, setting = Rows.Find(ui, "auras3.customContainers.perUnit.target.items.1.layer")
+            local custom = M.EditorSpecs.RowAccess(assert(setting), scope)
+            local old = custom.get()
+            assert(old ~= 17 and overview.SetLayerValue(Layers()["auras3.target.custom.1.layer"], 17))
+            assert(custom.get() == 17, "the editor kept the old custom container layer")
+            assert(overview.SetLayerValue(Layers()["auras3.target.custom.1.layer"], old) and custom.get() == old)
+        end
+    end
+    M.HideLayerOverview()
+    assert(M.Open("home"))
+    mw:RunTimers()
+end
 
 -- External ranks are absolute. Two-state placements keep their own On/Off values.
 local rank, placement, writes = -1, 0, 0

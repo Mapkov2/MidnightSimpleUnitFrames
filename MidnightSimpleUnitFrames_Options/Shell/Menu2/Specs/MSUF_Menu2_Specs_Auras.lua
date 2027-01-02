@@ -494,6 +494,7 @@ end
 local STYLE_REPAINT = "AURAS3_UNIT_STYLE_DUMMY"
 -- The duration bar rows follow the lane's bar state on the Retail clients (7.0: refreshDurationBarSummary): what enables a
 -- row, given whether the bar is on and whether the lane shows as aura bars.
+-- timer: what only an icon draws (aura bars place their own texts and have no swipe).
 local BAR_RULES = {
     timer = function(_, asBars) return not asBars end,
     bar = function(on, asBars) return on and not asBars end,
@@ -511,7 +512,7 @@ local function DurationBarLabel() return Retail() and "Show Timer on Icon" or "S
 local STYLE_SWITCHES = {
     { "showTooltip", "Show Tooltip", true, "AURAS3_TOOLTIP", tip = AuraTooltipTip },
     { "showCooldownText", "Show Cooldown Text", true, "AURAS3_SHOW_COOLDOWN_TEXT" },
-    { "showCooldownSwipe", "Show Cooldown Swipe", true, "AURAS3_SHOW_COOLDOWN_SWIPE" },
+    { "showCooldownSwipe", "Show Cooldown Swipe", true, "AURAS3_SHOW_COOLDOWN_SWIPE", on = "timer" },
     { "showStealable", "Mark Stealable Buffs", false, "AURAS3_STEALABLE_MARKER", lane = "buff", refresh = true, tip = StealableTip },
     { "showStackCount", "Show Stack Count", true, "AURAS3_SHOW_STACKS" },
     { "showDurationBar", DurationBarLabel, false, "AURAS3_DURATION_BAR", on = "timer" },
@@ -521,11 +522,11 @@ local STYLE_SLIDERS = {
     { "iconZoom", "Icon zoom (%)", 100, 200, 100, 100, 200, "AURAS3_ICON_ZOOM" },
     { "stylePadding", "Space around icons", 0, 16, 0, 0, 16, "AURAS3_LANE_PADDING" },
     { "stackTextSize", "Stack text size", 6, 40, 14, 6, 40, "AURAS3_STACK_SIZE" },
-    { "stackTextOffsetX", "Stack X", -40, 40, -1, -2000, 2000, "AURAS3_STACK_X" },
-    { "stackTextOffsetY", "Stack Y", -40, 40, 1, -2000, 2000, "AURAS3_STACK_Y" },
+    { "stackTextOffsetX", "Stack X", -40, 40, -1, -2000, 2000, "AURAS3_STACK_X", on = "timer" },
+    { "stackTextOffsetY", "Stack Y", -40, 40, 1, -2000, 2000, "AURAS3_STACK_Y", on = "timer" },
     { "cooldownTextSize", "Cooldown text size", 6, 40, 14, 6, 40, "AURAS3_COOLDOWN_SIZE" },
-    { "cooldownTextOffsetX", "Cooldown X", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_X" },
-    { "cooldownTextOffsetY", "Cooldown Y", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_Y" },
+    { "cooldownTextOffsetX", "Cooldown X", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_X", on = "timer" },
+    { "cooldownTextOffsetY", "Cooldown Y", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_Y", on = "timer" },
     { "cooldownDecimalSeconds", "Show decimals below (seconds)", 0, 30, 3, 0, 30, "AURAS3_COOLDOWN_FORMAT", tip = COOLDOWN_FORMAT_TIP },
     { "durationBarHeight", "Height", 1, 16, 2, 1, 16, "AURAS3_DURATION_BAR_HEIGHT", on = "bar" },
 }
@@ -548,8 +549,8 @@ local STYLE_DROPDOWNS = {
     { "AURAS3_STEALABLE_MARKER_STYLE", "Stealable marker style", lane = "buff", values = function() return STEALABLE_STYLE_VALUES end,
         read = StealableRead, write = StealableWrite, on = "stealable" },
     { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel-type Border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
-    { "AURAS3_COOLDOWN_ANCHOR", "Cooldown anchor", values = AnchorValues, scope = "CooldownAnchor" },
-    { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe direction", scope = "SwipeDirection",
+    { "AURAS3_COOLDOWN_ANCHOR", "Cooldown anchor", values = AnchorValues, scope = "CooldownAnchor", on = "timer" },
+    { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe direction", on = "timer", scope = "SwipeDirection",
         values = function() return Parts().COOLDOWN_SWIPE_DIRECTION_VALUES end,
         tip = { "Cooldown swipe direction", "Reverses only the swipe overlay. Icon size and position stay unchanged." } },
     { "AURAS3_DURATION_BAR_DISPLAY", "Display", classic = true, scope = "DurationBarDisplay", tip = DURATION_BAR_TIPS.display,
@@ -658,9 +659,10 @@ local function StyleRows(lane)
             end)
         end
     end
-    Style("stack-anchor", function(unit, ctx, _, Repaint)
+    Style("stack-anchor", function(unit, ctx, S, Repaint)
         local model = Model()
-        return { kind = "dropdown", label = "Stack anchor", values = model.StackAnchorValues(),
+        return { kind = "dropdown", label = "Stack anchor", values = model.StackAnchorValues(), enabled = Rule("timer"),
+            disabledReason = RuleReason("timer", unit, S),
             get = function()
                 if type(model.ReadLaneStackAnchor) == "function" then return model.ReadLaneStackAnchor(unit, lane) end
                 return model.ReadStackAnchor(unit)
