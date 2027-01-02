@@ -5,6 +5,7 @@ local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))(
 local boundaryErrors = {}
 local cursorX, cursorY = 300, 400
 local altDown = false
+local secretValue
 local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit" or arg[3] == "name-strip", beforeBoot = function(harness)
     MenuWorld.ApplyCoreTocMetadata(harness.world)
     MenuWorld.InstallNativeUnitInputs(harness.world)
@@ -33,6 +34,7 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit" or arg[3] 
     harness.env.GetCursorPosition = function() return cursorX, cursorY end
     harness.env.GetCurrentKeyBoardFocus = function() return nil end
     harness.env.IsAltKeyDown = function() return altDown end
+    harness.env.issecretvalue = function(value) return secretValue ~= nil and value == secretValue end
     harness.env.IsControlKeyDown = function() return false end
     harness.env.IsShiftKeyDown = function() return false end
     -- Every unit stands at no health: a curve answers with its lowest point, a By health bar shows its Low color.
@@ -2017,6 +2019,67 @@ if flavor == "Mainline" then
         Inspect("Textures", false)
     end)
 end
+Case("tooltip-unknown-level", function()
+    -- A level of -1 reads ?? like on the frame and keeps the rest of its line; an unreadable level adds nothing.
+    local tips, target, unit, saved, wrong = ns.Tooltips, assert(ns.UF.GetFrame("target")), {}, {}, {}
+    for name, answer in pairs({
+        UnitExists = function() return true end,
+        UnitIsPlayer = function() return unit.player == true end,
+        UnitLevel = function() return unit.level end,
+        UnitClassification = function() return unit.class end,
+        UnitRace = function() return unit.race end,
+        UnitCreatureType = function() return "Beast" end,
+    }) do saved[name], env[name] = rawget(env, name) or false, answer end
+    local native = tips.NativeUnitTooltip or env.GameTooltip
+    local forbidden = native.IsForbidden
+    native.IsForbidden = function() return true end
+    local function Check(expected, level, class, race)
+        unit.level, unit.class, unit.race, unit.player = level, class, race, class == nil
+        assert(tips.ShowUnit(target, "target", { provider = "MSUF", ignoreMode = true }))
+        local panel
+        for _, frame in ipairs(h.world.widgets.frames) do
+            if frame:GetName() == "MSUF_PlayerInfoFrame" then panel = frame end
+        end
+        local text = assert(panel and panel:IsShown() and panel.line2:GetText(), "missing tooltip panel")
+        if text ~= expected then wrong[#wrong + 1] = "expected [" .. expected .. "], got [" .. text .. "]" end
+        tips.HideUnit(target)
+    end
+    Check("Level 80 (Elite)", 80, "elite")
+    Check("Level 83 (Boss)", 83, "worldboss")
+    Check("Level 80", 80, "normal")
+    Check("Level 80 Orc Rogue", 80, nil, "Orc")
+    Check("Level 80 Rogue", 80)
+    Check("Level ?? (Boss)", -1, "worldboss")
+    Check("Level ?? (Elite)", -1, "elite")
+    Check("Level ?? (Rare Elite)", -1, "rareelite")
+    Check("Level ??", -1, "normal")
+    Check("Level ?? Orc Rogue", -1, nil, "Orc")
+    Check("Level ?? Rogue", -1)
+    for _, level in ipairs({ false, 0, -1 }) do
+        -- No answer, a unit without a level, then a -1 the client keeps secret.
+        secretValue = level == -1 and level or nil
+        Check("", level or nil, "worldboss")
+        Check("Rogue", level or nil, nil, "Orc")
+    end
+    -- An unknown level stands on its own when the client keeps the rest secret.
+    secretValue = "worldboss"
+    Check("Level ??", -1, "worldboss")
+    Check("Level 83", 83, "worldboss")
+    secretValue = "Orc"
+    Check("Level ?? Rogue", -1, nil, "Orc")
+    Check("Level 80 Rogue", 80, nil, "Orc")
+    secretValue = nil
+    local L, boss, race = ns.L, rawget(ns.L, "Level %d (%s)"), rawget(ns.L, "Level %d %s %s")
+    L["Level %d (%s)"], L["Level %d %s %s"] = "Stufe %d: %s", "%d. Stufe, %s %s"
+    Check("Stufe 83: Boss", 83, "worldboss")
+    Check("Stufe ??: Boss", -1, "worldboss")
+    Check("80. Stufe, Orc Rogue", 80, nil, "Orc")
+    Check("??. Stufe, Orc Rogue", -1, nil, "Orc")
+    L["Level %d (%s)"], L["Level %d %s %s"] = boss, race
+    for name, answer in pairs(saved) do env[name] = answer or nil end
+    native.IsForbidden = forbidden
+    assert(#wrong == 0, table.concat(wrong, "; "))
+end)
 Case("raid-preview-size", function()
     local function Raid() return GF.GetConf("raid") end
     local c = Raid()

@@ -445,15 +445,22 @@ local function MSUF_UnitInfo_BuildLine4(faction, isPVP)
     end
      return text
 end
+-- UnitLevel answers -1 for a level the game does not reveal.
+local function MSUF_UnitInfo_FormatLevel(text, level, ...)
+    if level == -1 then
+        text, level = text:gsub("%%d", "%%s"), "??"
+    end
+    return string.format(text, level, ...)
+end
 local function MSUF_UnitInfo_BuildLine2_Player(level, race, classLoc)
     local n = MSUF_UnitInfo_PlainNumber(level)
-    if n and n > 0 then
+    if n and (n > 0 or n == -1) then
         if race and classLoc then
-            return string.format(Tr("Level %d %s %s"), n, race, classLoc)
+            return MSUF_UnitInfo_FormatLevel(Tr("Level %d %s %s"), n, race, classLoc)
         elseif classLoc then
-            return string.format(Tr("Level %d %s"), n, classLoc)
+            return MSUF_UnitInfo_FormatLevel(Tr("Level %d %s"), n, classLoc)
         else
-            return string.format(Tr("Level %d"), n)
+            return MSUF_UnitInfo_FormatLevel(Tr("Level %d"), n)
         end
     end
     return classLoc or ""
@@ -473,14 +480,14 @@ local function MSUF_UnitInfo_ClassificationText(classification)
 end
 local function MSUF_UnitInfo_BuildLine2_NPC(level, classification)
     local n = MSUF_UnitInfo_PlainNumber(level)
-    if not (n and n > 0) then
+    if not (n and (n > 0 or n == -1)) then
          return ""
     end
     local clsText = MSUF_UnitInfo_ClassificationText(classification)
     if clsText then
-        return string.format(Tr("Level %d (%s)"), n, clsText)
+        return MSUF_UnitInfo_FormatLevel(Tr("Level %d (%s)"), n, clsText)
     end
-     return string.format(Tr("Level %d"), n)
+     return MSUF_UnitInfo_FormatLevel(Tr("Level %d"), n)
 end
 local function MSUF_UnitInfo_SetText(fontString, value)
     if MSUF_UnitInfo_IsSecret(value) then
