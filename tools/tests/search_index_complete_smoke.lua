@@ -18,6 +18,19 @@ local indexed = {}
 for _, row in ipairs(rows) do indexed[row[8]] = row[2] end
 
 local walk = assert(loadfile(root .. "/tools/menu_native_search_records.lua"))()(flavor)
+-- A result line shows only the label and the place: pet and friendly boss rows name their own tab, not the group.
+local companions, misplaced = 0, {}
+for _, row in ipairs(walk) do
+    local field = row.fromEditor and row.controlId:match("^menu2%.gf_layout%.group%.field%.(%a+)")
+    local place = field and (field:find("^pets") and "Pet frames" or field:find("^friendlyboss") and "Friendly boss frames")
+    if place then
+        companions = companions + 1
+        if row.editorHint ~= place then misplaced[#misplaced + 1] = row.controlId .. " in '" .. row.editorHint .. "'" end
+    end
+end
+for i = 1, math.min(20, #misplaced) do print("misplaced: " .. misplaced[i]) end
+print(string.format("companion places (%s): %d rows, %d misplaced", flavor, companions, #misplaced))
+assert(companions > 0 and #misplaced == 0, "pet or friendly boss rows are placed under the group")
 local missing, relabeled, checked = {}, {}, 0
 for _, row in ipairs(walk) do
     local identity = "id\031" .. Escape(row.pageKey) .. "\031" .. Escape(row.controlId)

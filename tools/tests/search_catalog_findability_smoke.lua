@@ -417,6 +417,21 @@ if flavor == "Mainline" then
     field:SetText("")
     field:GetScript("OnTextChanged")(field, true)
 end
+-- Pet and friendly boss settings of a group have to differ from each other before the click.
+if locale == "enUS" then
+    for _, query in ipairs({ "party frames enable", "party text size", "raid frame text size" }) do
+        local shown = {}
+        for i, row in ipairs(api.SearchPages(query)) do
+            if i > 6 then break end
+            local text = row.label .. " / " .. M.Search.FormatBreadcrumb(row)
+            assert(not shown[text], "identical search results for " .. query .. ": " .. text)
+            shown[text] = true
+        end
+        assert(next(shown), "no results for " .. query)
+    end
+    local pets = api.SearchPages("enable party pets")[1]
+    assert(pets and pets.exactTarget and pets.exactTarget.settingKey == "gf_party.petsEnabled", "party pets switch not first")
+end
 -- Interrupt the next input with a full, warm catalog. The menu closes on
 -- combat entry and must drop the completed index as well as the pending job.
 local state, widgets = M.Search._RenderContext.SEARCH_STATE, mw.world.widgets

@@ -61,7 +61,8 @@ return function(flavor)
         if not prepare and key and key:match("^gf_") and s.page:match("^gf_") then
             prepare, value = "groupScope", key:match("^gf_([a-z]+)%.")
         end
-        local label = part.label or part.key
+        -- A companion card is titled after its group; the place names what the tab edits.
+        local label = part.companion and menu.GroupEditorSections.Titles[part.companion] or part.label or part.key
         local kind = s.kind == "tool" and "button" or s.kind
         local row = Add(s.page, s.control, s.label, kind, key, s.section, label, prepare, value, nil, ui.scope)
         local page = "uf_" .. ui.scope
