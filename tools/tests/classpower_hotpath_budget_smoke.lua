@@ -164,6 +164,8 @@ do
             for _, suffix in ipairs({ "Common", "SlotCompile", "Format" }) do
                 fixture.LoadShipped(repo, "MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Text_" .. suffix .. ".lua", MSUF_NS)
             end
+            MSUF_ResolveFontShadowMetrics = dofile(repo .. "/tools/tests/classpower_collaborators.lua").SourceFunction(repo,
+                "MidnightSimpleUnitFrames/State/Defaults/MSUF_Defaults_Migrations.lua", "MSUF_ResolveFontShadowMetrics")
         end,
     })
     local cp, general = t.CP, MSUF_DB.general
@@ -190,6 +192,68 @@ do
     Refresh("MONOCHROME")
     general.noOutline, general.fontMonochrome, general.boldText = false, false, true
     Refresh("THICKOUTLINE")
+
+    -- "Text shadow" alone advances no font epoch: every resource text still takes its state, opacity and distance.
+    -- The Ebon Might time stands in for the Player Power text and takes the shadow of the Player frame.
+    local texts = { count = cp.text, mana = mana.text, left = hp.left, center = hp.center, right = hp.right }
+    local player = { fontShadow = true, fontShadowAlpha = 0.4, fontShadowX = 2, fontShadowY = -2 }
+    MSUF_player.MSUFSpec = player
+    local function CheckShadow(label, alpha, offset)
+        for name, text in pairs(texts) do
+            local x, y = text:GetShadowOffset()
+            assert(x == offset and y == -offset and (offset == 0 or select(4, text:GetShadowColor()) == alpha),
+                ("%s: the %s text has shadow %s,%s"):format(label, name, tostring(x), tostring(y)))
+        end
+    end
+    local function CheckEbon(alpha, offset)
+        local style = capture()
+        assert(style.shadowA == alpha and style.shadowX == offset and style.shadowY == -offset, "Ebon Might has another shadow")
+    end
+    CheckShadow("default", 1, 1)
+    for _, case in ipairs({ { false, 1, 1 }, { true, 0.2, 2 }, { true, 1, 1 } }) do
+        general.textBackdrop, general.fontShadowOpacity, general.fontShadowDistance = unpack(case)
+        cp.ApplyFontsPublic()
+        CheckShadow("shadow " .. tostring(case[1]), case[2], case[1] and case[3] or 0)
+    end
+    CheckEbon(0.4, 2)
+    player.fontShadow = false
+    CheckEbon(0, 0)
+    player.fontShadow, general.fontSlug = true, true
+    Refresh("OUTLINE,SLUG")
+    CheckShadow("Slug", 0, 0)
+    CheckEbon(0, 0)
+    -- Before the Player frame has its settings: no shadow with Slug, else the default one.
+    MSUF_player.MSUFSpec = nil
+    CheckEbon(0, 0)
+    general.fontSlug = nil
+    CheckEbon(1, 1)
+    MSUF_player.MSUFSpec, general.fontSlug = player, true
+    -- Unchanged settings write no text style again.
+    local styles = 0
+    for _, name in ipairs({ "SetShadowColor", "SetShadowOffset", "SetFont" }) do
+        local set = mana.text[name]
+        mana.text[name] = function(...) styles = styles + 1 return set(...) end
+    end
+    cp.ApplyFontsPublic()
+    assert(styles == 0, "an unchanged Mana text was styled again")
+    -- Font, outline and shadow come from one lookup per resource: the class resource, the health bar and the Mana bar.
+    local function CheckLookups(label, apply, expected)
+        local calls, getinfo = { [MSUF_GetFontPath] = 0, [MSUF_GetFontFlags] = 0 }, debug.getinfo
+        debug.sethook(function()
+            local func = getinfo(2, "f").func
+            if calls[func] then calls[func] = calls[func] + 1 end
+        end, "c")
+        apply()
+        debug.sethook()
+        local path, flags = calls[MSUF_GetFontPath], calls[MSUF_GetFontFlags]
+        assert(path == expected and flags == expected,
+            ("%s: %d font and %d outline lookups, wants %d"):format(label, path, flags, expected))
+    end
+    CheckLookups("unchanged health bar layout", function() t.ns.UF.PlayerHP.Refresh(MSUF_player) end, 1)
+    CheckLookups("unchanged fonts", cp.ApplyFontsPublic, 3)
+    general.fontSlug = nil
+    Refresh("THICKOUTLINE")
+    assert(styles == 3, "a changed Mana text was not styled once")
 end
 
 local function CheckClassMarks(toc, vehicle)
