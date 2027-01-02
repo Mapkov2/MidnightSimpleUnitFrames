@@ -1090,6 +1090,12 @@ local function NaturalWordMatch(q, words)
     return bestStart, bestEnd
 end
 local NATURAL_UNITS = { "focustarget", "targettarget", "pettarget", "player", "target", "focus", "pet", "boss", "arena" }
+-- The switch that shows a unit frame's buffs or debuffs; bosses and arena opponents share the first one's.
+local function AuraSwitchKey(unit, debuffs)
+    if unit == "boss" or unit == "arena" then unit = unit .. "1" end
+    return "auras3.perUnit." .. unit .. ".layoutShared." .. (debuffs and "showDebuffs" or "showBuffs")
+end
+
 local function NaturalUnit(q, lexicon)
     local unit, first, last, length = nil, nil, nil, 0
     for _, key in ipairs(NATURAL_UNITS) do
@@ -1183,8 +1189,7 @@ function Data.NaturalQueryTarget(normalized)
         return { settingKey = (unit or "player") .. ".hpBarAlpha" }
     end
     if unit and not group and not text and not size and not Has("icon") and not Has("auraDetail") and (Has("buff") or Has("debuff")) then
-        local lane = Has("debuff") and "debuff" or "buff"
-        if Has("hide") or Has("show") then return { settingKey = "auras3." .. unit .. "." .. lane .. ".visible" } end
+        if Has("hide") or Has("show") then return { settingKey = AuraSwitchKey(unit, Has("debuff")) } end
     end
 end
 
@@ -1799,8 +1804,7 @@ function Data.EditorSubject(text, scope)
     if key == "width" or key == "height" then return "whole frame" end
     if key == "spacing" or key == "solo" or key == "range" or key == "groupDirection" then return end
     if key == "buffs" or key == "debuffs" then
-        local unit = (scope == "boss" or scope == "arena") and (scope .. "1") or scope
-        return phrase[1], "auras3.perUnit." .. unit .. ".layoutShared." .. (key == "buffs" and "showBuffs" or "showDebuffs")
+        return phrase[1], AuraSwitchKey(scope, key == "debuffs")
     end
     local field = key == "health" and "showHP" or key == "short" and "shortenNames" or phrase[2]
     return phrase[1], scope .. "." .. field
