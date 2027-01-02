@@ -409,8 +409,7 @@ local function SyncPlayerPortraitWorldEvent(frame, spec, p)
   end
 end
 
-local function ApplyPortraitUpdate(frame, castAlreadyChecked,
-    keyPrepared, preparedKey, preparedGuid, preparedExists)
+local function ApplyPortraitUpdate(frame, castAlreadyChecked)
   if not frame then
     return
   end
@@ -428,8 +427,7 @@ local function ApplyPortraitUpdate(frame, castAlreadyChecked,
       if p.render == "CLASS" then
         ApplyClassPortrait(texture, frame.MSUFUnitKey, p, nil, frame, force)
       else
-        ApplyUnitPortrait(texture, frame.MSUFUnitKey, frame, p, force,
-          keyPrepared, preparedKey, preparedGuid, preparedExists)
+        ApplyUnitPortrait(texture, frame.MSUFUnitKey, frame, p, force)
       end
     end
   elseif p and p.enabled == true and texture and not PortraitFrameVisible(frame) then
@@ -466,62 +464,9 @@ local function PlainUnitBool(fn, unit, fallback)
   return value == true or value == 1
 end
 
-local function PortraitUnitAvailable(unit, exists)
-  if exists ~= true then
-    return false
-  end
-  return PlainUnitBool(UnitIsConnected, unit, true) and PlainUnitBool(UnitIsVisible, unit, true)
-end
-
-local function PortraitKeyPart(value)
-  if value == nil then
-    return ""
-  end
-  return tostring(value)
-end
-
--- hot path: kept whole (perf rule)
-local function BuildUnitPortraitKey(unit, frame, p, guid)
-  local exists = UnitExistsPlain(unit)
-  local available = PortraitUnitAvailable(unit, exists)
-  if exists and guid == nil then
-    local generation = portraitUnitGeneration[unit]
-    if generation == nil then
-      return nil, exists, available
-    end
-    -- The trailing flag separates the two native render modes: the BLIZZARD
-    -- shape resolves an unmasked bust, so its cached assets must never be
-    -- replayed onto a legacy-masked portrait or vice versa.
-    return "2D_PENDING|"
-      .. PortraitKeyPart(unit) .. "|"
-      .. PortraitKeyPart(frame and frame.MSUFUnitKey) .. "|"
-      .. PortraitKeyPart(generation) .. "|"
-      .. (available and "1" or "0") .. "|"
-      .. PortraitKeyPart(p and p.render) .. "|"
-      .. PortraitKeyPart(p and p.texL) .. "|"
-      .. PortraitKeyPart(p and p.texR) .. "|"
-      .. PortraitKeyPart(p and p.texT) .. "|"
-      .. PortraitKeyPart(p and p.texB)
-      .. ((p and p.shape == "BLIZZARD") and "|B" or "|-"), exists, available
-  end
-  return "2D|"
-    .. PortraitKeyPart(unit) .. "|"
-    .. PortraitKeyPart(frame and frame.MSUFUnitKey) .. "|"
-    .. PortraitKeyPart(guid) .. "|"
-    .. (exists and "1" or "0") .. "|"
-    .. (available and "1" or "0") .. "|"
-    .. PortraitKeyPart(p and p.render) .. "|"
-    .. PortraitKeyPart(p and p.texL) .. "|"
-    .. PortraitKeyPart(p and p.texR) .. "|"
-    .. PortraitKeyPart(p and p.texT) .. "|"
-    .. PortraitKeyPart(p and p.texB)
-    .. ((p and p.shape == "BLIZZARD") and "|B" or "|-"), exists, available
-end
-
+-- Compare plain values directly. A GUID is a string, a pending generation is
+-- a number, false means absent without a GUID. nil is never a cache hit.
 local function UnitPortraitKeyChanged(texture, unit, frame, p)
-  if not texture then
-    return false
-  end
   local guid
   if unit then
     guid = UnitGUID(unit)
@@ -529,19 +474,34 @@ local function UnitPortraitKeyChanged(texture, unit, frame, p)
       guid = nil
     end
   end
-  local key, exists = BuildUnitPortraitKey(unit, frame, p, guid)
-  if key == nil then
-    return true, true, key, guid, exists
+  local exists = UnitExistsPlain(unit)
+  local key, available = guid
+  if exists then
+    available = PlainUnitBool(UnitIsConnected, unit, true) and PlainUnitBool(UnitIsVisible, unit, true)
+    if guid == nil then key = portraitUnitGeneration[unit] end
+  elseif guid == nil then
+    key = false
   end
-  return texture._msufPortraitKey ~= key, true, key, guid, exists
+  -- Availability distinguishes an absent unit (nil) from one offline or out of sight (false).
+  local changed = key == nil or texture._msufPortraitKey ~= key
+    or texture._msufPortraitUnit ~= unit or texture._msufPortraitFrameUnit ~= frame.MSUFUnitKey
+    or texture._msufPortraitAvailable ~= available or texture._msufPortraitRender ~= p.render
+    or texture._msufPortraitBust ~= (p.shape == "BLIZZARD")
+    or texture._msufPortraitL ~= p.texL or texture._msufPortraitR ~= p.texR
+    or texture._msufPortraitT ~= p.texT or texture._msufPortraitB ~= p.texB
+  return changed, key, guid, exists, available
 end
 
-local function BuildClassPortraitKey(unit, frame, p, class)
-  return "CLASS|"
-    .. PortraitKeyPart(unit) .. "|"
-    .. PortraitKeyPart(frame and frame.MSUFUnitKey) .. "|"
-    .. PortraitKeyPart(class) .. "|"
-    .. PortraitKeyPart(p and p.classStyle)
+-- Keep the configured crop separate from live UVs, which layout can change
+-- while hidden and which the native renderer may reset on every bind.
+local function RememberUnitPortrait(texture, unit, frame, p, key, available)
+  texture._msufPortraitKey = key
+  if key == nil then return end
+  texture._msufPortraitUnit, texture._msufPortraitFrameUnit = unit, frame.MSUFUnitKey
+  texture._msufPortraitAvailable, texture._msufPortraitRender = available, p.render
+  texture._msufPortraitBust = p.shape == "BLIZZARD"
+  texture._msufPortraitL, texture._msufPortraitR = p.texL, p.texR
+  texture._msufPortraitT, texture._msufPortraitB = p.texT, p.texB
 end
 
 local function EnsurePortrait(frame)
@@ -1066,7 +1026,7 @@ ApplyClassPortrait = function(texture, unit, p, class, frame, force, classProbed
   end
   if visual then
     if texture then
-      texture._msufPortraitKey = BuildClassPortraitKey(unit, frame, p, class)
+      texture._msufPortraitKey = nil
       texture._msufPortraitClassReady = true
       texture._msufPortraitClassUnit = unit
       texture._msufPortraitClassFrameUnit = frameUnit
@@ -1090,8 +1050,9 @@ local function BindUnitPortraitTexture(texture, unit, p)
   -- shape requests the modern bust without the baked mask.
   SetPortraitTexture(texture, unit, (p and p.shape == "BLIZZARD") or nil)
   -- The native renderer can reset UVs even when the configured crop is unchanged.
-  texture._msufL, texture._msufR, texture._msufT, texture._msufB = nil, nil, nil, nil
-  SetTexCoordCached(texture, Get2DPortraitTexCoords(p))
+  local l, r, t, b = Get2DPortraitTexCoords(p)
+  texture:SetTexCoord(l, r, t, b)
+  texture._msufL, texture._msufR, texture._msufT, texture._msufB = l, r, t, b
 end
 
 -- 3D render helpers (declared above ApplyClassPortrait).
@@ -1142,13 +1103,13 @@ function ModelPath.Apply(texture, unit, frame, p, force, guid, exists)
 end
 
 ApplyUnitPortrait = function(texture, unit, frame, p, force,
-    keyPrepared, preparedKey, preparedGuid, preparedExists)
+    keyPrepared, key, guid, exists, available)
   if frame then
     frame._msufPortraitQueuedRevision = nil
     frame._msufPortraitAppliedRevision = frame._msufPortraitModelRevision
   end
   ClearClassPortraitCache(texture)
-  if p and not PortraitConfiguredVisible(p) then
+  if p and p.render ~= "CLASS" and not PortraitConfiguredVisible(p) then
     if frame then ModelPath.Drop(frame) end
     if texture then
       texture._msufPortraitKey = nil
@@ -1157,14 +1118,10 @@ ApplyUnitPortrait = function(texture, unit, frame, p, force,
     end
     return
   end
-  local key, guid, exists
-  if keyPrepared == true then
-    key, guid, exists = preparedKey, preparedGuid, preparedExists
-  end
   if Model and frame and p and p.render == "3D" then
     if ModelPath.Apply(texture, unit, frame, p, force, guid, exists) then
       -- The prepared key lets the next unchanged identity event stop early.
-      texture._msufPortraitKey = key
+      RememberUnitPortrait(texture, unit, frame, p, key, available)
       texture._msufPortraitGUID = nil
       return
     end
@@ -1176,28 +1133,19 @@ ApplyUnitPortrait = function(texture, unit, frame, p, force,
     SetTextureCached(texture, BOSS_PREVIEW_PORTRAIT)
     SetTexCoordCached(texture, Get2DPortraitTexCoords(p))
     SetVertexColorCached(texture, 1, 1, 1, 1)
-    texture._msufPortraitKey = "BOSS_PREVIEW|" .. PortraitKeyPart(unit)
+    texture._msufPortraitKey = nil
     return
   end
   if keyPrepared ~= true then
-    if unit then
-      guid = UnitGUID(unit)
-      if issecretvalue(guid) == true then
-        guid = nil
-      end
-    end
-    key, exists = BuildUnitPortraitKey(unit, frame, p, guid)
-  end
-
-  if force ~= true and key ~= nil and texture._msufPortraitKey == key then
-    return
+    local changed
+    changed, key, guid, exists, available = UnitPortraitKeyChanged(texture, unit, frame, p)
+    if not changed and force ~= true then return end
   end
 
   BindUnitPortraitTexture(texture, unit, p)
-  local selectedValue1
-  if not (exists) then selectedValue1 = false end
-  texture._msufPortraitGUID = guid or (selectedValue1)
-  texture._msufPortraitKey = key
+  if guid == nil and not exists then guid = false end
+  texture._msufPortraitGUID = guid
+  RememberUnitPortrait(texture, unit, frame, p, key, available)
 end
 
 --- 12.1 turns hostile cast names into secrets, and comparing a secret throws.
@@ -2251,7 +2199,10 @@ function Portrait.Update(frame, event, unit)
   local identityVisual = event == "MSUF_UNIT_IDENTITY_VISUAL"
     or event == "MSUF_UNIT_IDENTITY_SOFT"
     or event == "MSUF_UNIT_IDENTITY_SOFT_VISUAL"
+  -- CLASS can fall back to a native portrait while the class and GUID are
+  -- restricted. Its generation does not advance, so carry the swap across hide/show.
   local forceRefresh = PORTRAIT_GUID_BUST_EVENTS[event] == true
+    or (PORTRAIT_DIRECT_IDENTITY_EVENTS[event] == true and p.render == "CLASS" and texture._msufPortraitGUID == nil)
   if forceRefresh then
     frame._msufPortraitForceRefresh = true
   end
@@ -2300,7 +2251,7 @@ function Portrait.Update(frame, event, unit)
     ApplyClassPortrait(texture, unit, p, class, frame, force, true)
   else
     if ShouldRefresh2DPortraitForEvent(event, identityVisual) then
-      local changed, keyPrepared, preparedKey, preparedGuid, preparedExists
+      local changed, keyPrepared, preparedKey, preparedGuid, preparedExists, preparedAvailable
       if forceRefresh == true or frame._msufPortraitForceRefresh == true then
         changed = true
       elseif PORTRAIT_DIRECT_IDENTITY_EVENTS[event] == true then
@@ -2311,13 +2262,12 @@ function Portrait.Update(frame, event, unit)
         -- normal stable key without repeating work in this swap.
         changed, keyPrepared = true, true
       else
-        changed, keyPrepared, preparedKey, preparedGuid, preparedExists =
+        keyPrepared = true
+        changed, preparedKey, preparedGuid, preparedExists, preparedAvailable =
           UnitPortraitKeyChanged(texture, unit, frame, p)
       end
       if changed then
-        -- The identity predicate already paid for the complete 2D key. Reuse
-        -- that exact snapshot in ApplyUnitPortrait instead of repeating GUID,
-        -- availability and sixteen key-part conversions in the same event.
+        -- Reuse the GUID and availability from the identity check.
         local force = frame._msufPortraitForceRefresh == true
         frame._msufPortraitNeedsVisibleRefresh = nil
         frame._msufPortraitForceRefresh = nil
@@ -2325,7 +2275,7 @@ function Portrait.Update(frame, event, unit)
         -- optional cast overlay. Stay in this stack frame instead of entering
         -- ApplyPortraitUpdate, which would repeat those guards and visibility.
         ApplyUnitPortrait(texture, unit, frame, p, force,
-          keyPrepared, preparedKey, preparedGuid, preparedExists)
+          keyPrepared, preparedKey, preparedGuid, preparedExists, preparedAvailable)
       else
         frame._msufPortraitNeedsVisibleRefresh = nil
         frame._msufPortraitForceRefresh = nil

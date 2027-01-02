@@ -2,9 +2,33 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local portrait, secretGUID = {}, {}
 local mw = MenuWorld.Open(root, flavor, { page = "home", keepFlush = true,
     beforeCore = function(world)
         world.env.MAX_TOTEMS = 4
+        -- Portrait captures the unit APIs at load time. Drive only the target probe below.
+        local api = world.env
+        local OriginalClass, OriginalExists = api.UnitClass, api.UnitExists
+        api.UnitClass = function(unit)
+            if portrait.active and unit == "target" then return nil, portrait.class end
+            return OriginalClass(unit)
+        end
+        api.UnitGUID = function(unit) if portrait.active and unit == "target" then return portrait.guid end end
+        api.UnitExists = function(unit)
+            if portrait.active and unit == "target" then return portrait.exists end
+            return OriginalExists(unit)
+        end
+        api.issecretvalue = function(value) return rawequal(value, secretGUID) end
+        api.UnitIsConnected = function() return portrait.connected ~= false end
+        api.UnitIsVisible = function() return portrait.visible ~= false end
+        api.SetPortraitTexture = function(texture, unit, bust)
+            if portrait.active then
+                portrait.binds, portrait.unit, portrait.bust = portrait.binds + 1, unit, bust
+                portrait.crop = nil -- native renderer can reset the crop
+            else
+                texture:SetTexture("portrait:" .. unit)
+            end
+        end
         -- Native formatted-text sinks accept opaque values; string.format in
         -- the generic widget fixture cannot emulate that unrelated text path.
         world.widgets.Methods.SetFormattedText = function(self, format) self.text = format end
@@ -308,5 +332,78 @@ ExpectAnchors("both on again", true, true)
 frame.powerBar:Hide()
 TextureLayer.RefreshPublic("player")
 Check(select(2, frame._msufTexLayers[1]:GetPoint(1)) == frame.powerBar, "a missing resource moved the POWER layer")
+
+-- A target without a class falls back to the native portrait. It must track
+-- changes to the binding even when appearance settings are edited in place.
+do
+    unit.portraitMode = "LEFT"
+    UF.Config.Refresh()
+    Check(UF.Apply("target") and target.portrait and target.MSUFPortraitHolder, "target portrait missing")
+    local p = { enabled = true, render = "CLASS", shape = "SQUARE", texL = .08, texR = .92, texT = .08, texB = .92 }
+    target._msufPortraitRuntimeCfg, target._msufCoreVisible = p, true
+    portrait.active, portrait.exists, portrait.guid, portrait.binds = true, true, "Creature-1", 0
+    local Update = UF.elements.Portrait.Update
+    local function Refresh(label, delta, event)
+        local before = portrait.binds
+        Update(target, event or "MSUF_UNIT_IDENTITY_VISUAL", "target")
+        Check(portrait.binds == before + delta, label .. " unexpected native portrait bind count")
+        if delta > 0 then
+            Check(portrait.unit == "target" and (portrait.bust == true) == (p.shape == "BLIZZARD")
+                and portrait.crop == p.texL, label .. " native unit, bust or crop lost")
+        end
+    end
+    local SetCoord = target.portrait.SetTexCoord
+    function target.portrait:SetTexCoord(l, ...)
+        portrait.crop = l
+        return SetCoord(self, l, ...)
+    end
+    Refresh("initial", 1, "MSUF_UF_ONSHOW")
+    Refresh("same target", 0)
+    portrait.guid = "Creature-2"
+    Refresh("changed target", 1)
+    target.MSUFUnitKey = "focus"
+    Refresh("frame rebound", 1)
+    target.MSUFUnitKey = "target"
+    Refresh("frame restored", 1)
+    p.shape = "BLIZZARD"
+    Refresh("native bust", 1)
+    p.texL = .0800000000000001 -- same tostring as .08 in Lua 5.1, different native crop
+    Refresh("precise crop edit", 1)
+    portrait.connected = false
+    Refresh("disconnected", 1)
+    portrait.exists = false
+    Refresh("absent", 1)
+    portrait.exists, portrait.connected, portrait.visible = true, true, false
+    Refresh("out of sight", 1)
+    portrait.visible = true
+    Refresh("back in sight", 1)
+    portrait.guid = secretGUID
+    Refresh("restricted target", 1)
+    Refresh("same pending generation", 0)
+    Refresh("restricted target swap", 1, "PLAYER_TARGET_CHANGED")
+    target._msufCoreVisible = false
+    Refresh("hidden restricted swap", 0, "PLAYER_TARGET_CHANGED")
+    target._msufCoreVisible = true
+    Refresh("reveal restricted swap", 1, "MSUF_PORTRAIT_ONSHOW")
+    Refresh("new appearance", 1, "UNIT_PORTRAIT_UPDATE")
+    target._msufCoreVisible = false
+    Refresh("hidden", 0, "UNIT_MODEL_CHANGED")
+    target._msufCoreVisible = true
+    Refresh("visible again", 1, "MSUF_PORTRAIT_ONSHOW")
+    -- This world has no Blizzard CLASS_ICON_TCOORDS. Select a bundled icon
+    -- and witness its actual texture before testing the switch back.
+    p.classStyle, portrait.class = "RONDO_COLOR", "MAGE"
+    Refresh("class available", 0)
+    local icon = mw.core.PortraitMedia.ResolveClassPortrait(portrait.class, p.classStyle)
+    Check(icon and target.portrait:GetTexture() == icon.texture, "class image never replaced native binding")
+    portrait.class = nil
+    Refresh("class fallback", 1)
+    p.render = "2D"
+    Refresh("native render", 1)
+    Refresh("same render", 0)
+    Refresh("direct rebind", 1, "PLAYER_TARGET_CHANGED")
+    Refresh("seed after rebind", 1)
+    Refresh("warm after rebind", 0)
+end
 
 print("blizzard_preset_texture_smoke: " .. checks .. " checks passed (" .. flavor .. ")")
