@@ -156,7 +156,7 @@ local MENU = {
     "Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options.",
     "Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames.",
     "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames.",
-    "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened.",
+    "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since you last reloaded or switched profiles.",
     "Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar.",
     "Opens: Dashboard (use Move & resize, top right, to move frames)", "Undo and Redo sit under every page",
     "Opens: Frames > Unit Frames > All frames > Castbar", "Opens: Frames > Unit Frames > All frames > Texture",

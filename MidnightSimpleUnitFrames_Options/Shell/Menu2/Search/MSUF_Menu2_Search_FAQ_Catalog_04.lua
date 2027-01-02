@@ -47,7 +47,7 @@ if type(Data.RegisterFAQProvider) == "function" then
             {
                 l = "How do I undo a change?",
                 a = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back" ..
-                    " every change made since the MSUF menu was opened.",
+                    " every change made since you last reloaded or switched profiles.",
                 p = "home",
                 t = "Undo and Redo sit under every page",
                 x = "Undo Redo Undo all",
