@@ -1,9 +1,9 @@
 local root, suiteRoot = assert(arg[1]), assert(arg[2])
 local flavor = arg[3] or "Mainline"
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
+local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
-        local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
         MW.InstallNativeUnitInputs(world)
     end })
 local env, M, core = mw.env, mw.M, mw.core
@@ -44,6 +44,20 @@ local function Load(addon, ns)
     loaded[addon] = true
 end
 Support.InstallEditorLoader(env.C_AddOns, Load)
+local function CheckCoreAuras()
+    local parts = { { key = "Buffs", settings = {} }, { key = "Debuffs", settings = {} } }
+    M.UnitEditorAuraRows.AddBlizzardFrames(parts)
+    for _, part in ipairs(parts) do
+        local visibility = part.key == "Buffs" and "hideBlizzardBuffFrame" or "hideBlizzardDebuffFrame"
+        local found = false
+        for _, row in ipairs(part.settings) do
+            assert(row.kind ~= "button", "Unavailable Suite link on Player " .. part.key)
+            if row.savedKey == "auras3.shared." .. visibility then found = true end
+        end
+        assert(found, "Missing Blizzard visibility switch on Player " .. part.key)
+    end
+end
+CheckCoreAuras()
 local NS = {}
 Load("MSUF_Suite", NS)
 assert(NS.Database.Initialize(nil))
@@ -62,6 +76,43 @@ end
 local function Select(page)
     Check(mw:Select(page) ~= false, "failed to open " .. page)
     Settle()
+end
+-- The same link opens the exact player layout on first visit and on a cached QoL page.
+for _, addon in ipairs({ "MSUF_Suite_Options", "MSUF_Suite_QualityOfLife" }) do
+    disabled[addon] = true
+    CheckCoreAuras()
+    disabled[addon] = nil
+end
+for _, part in ipairs({ "Buffs", "Debuffs" }) do
+    local ui = assert(M.EditorPilot.Open("player"))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 900)
+    ui:Layout()
+    -- Blizzard's minimap rows are useful even when MSUF's own frame auras are off.
+    assert(ui.mod.adapter.SetPresence(ui.partByKey[part], "player", false))
+    assert(ui:SelectPart(part, true, nil, "all"))
+    ui:RefreshSelection()
+    Settle()
+    local button, heading, visibility
+    for _, entry in ipairs(ui.entries) do
+        if entry.homeSection then heading = entry.homeSection.name end
+        local setting = entry.setting
+        if setting and heading == "Blizzard Auras" then
+            assert(not entry.offPart, "MSUF's own aura switch blocks the Blizzard controls")
+            if setting.savedKey:find("auras3.shared.hideBlizzard", 1, true) then visibility = true end
+            if setting.label == "Customize Blizzard Auras" then button = ui.unitEditorWidgets[setting.key] end
+        end
+    end
+    assert(visibility and button, "Player " .. part .. " needs the Suite link beside Blizzard visibility")
+    MW.FireScript(button, "OnClick", "LeftButton")
+    Settle()
+    local page = assert(M.cache.suite_qualityOfLife)
+    local feature = page.qualityOfLifeFeatureRows.suite_qualityOfLife_playerAuras_player_auras
+    local accordion = feature.body._msuf2CollapsibleEntry
+    assert(M.activeKey == "suite_qualityOfLife" and accordion.open and feature.details:IsVisible(),
+        part .. " missed Player aura layout")
+    accordion.SetOpenImmediate(false)
+    Select("home")
 end
 local api, called = M.Search._CoreAPI
 local open = api.OpenSearchTarget

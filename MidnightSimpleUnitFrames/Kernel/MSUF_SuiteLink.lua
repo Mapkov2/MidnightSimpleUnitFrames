@@ -320,6 +320,12 @@ function Link.OpenUnitFrameTooltipSettings()
     return false
 end
 
+function Link.PlayerAuraSettingsOpener()
+    local current = API()
+    local get = OptionalFunction(current and current.GetPlayerAuraSettingsOpener)
+    if get then return OptionalFunction(get()) end
+end
+
 function Link.BindWindowGrip(button)
     local current = API()
     if current and current.BindWindowGrip then current.BindWindowGrip(button) end

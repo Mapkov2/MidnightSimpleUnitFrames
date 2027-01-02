@@ -13,6 +13,7 @@ end
 -- that page: { control, 7.0 page, label, the page key its click opens }. The row writes nothing (its click is Aura.OpenLink, run by
 -- Specs/MSUF_Menu2_Specs_Tools.lua); its saved key is the menu's own.
 local SKINS, UNIT_LINK = "auras.style.appearance.icon-skin.open", "auras.unit-workspace.open-aura-style"
+local BLIZZARD_LINK = "auras.unit-workspace.open-blizzard-auras"
 local GROUP_LINK = "menu2.gf_auras.auras.group-workspace.open-aura-style"
 local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Open Icon Skins", "icon_skins" }
 local ROUND_UP = "menu2.auras3_styling.auras.style.appearance.round-up-duration-text"
@@ -33,17 +34,26 @@ end
 
 -- The Group Frames link (gf_auras) is gone: it wrote nothing, and Group Frames are in the frame list (AF-B1, PLAN-B.md:76).
 local SHARED_LINKS = { Auras = { STYLING_SKINS } }
--- Blizzard's own buff and debuff frames and the weapon enchants are the player's: Player > Buffs / Debuffs, Set up (the same rows
--- All frames listed before its steps; EditorRoutes sends their search results there).
+-- A link stays in the Full list: the Basics of a unit's Buffs part hold the six rows the all-units test allows.
+local function AddLink(part, control, page, label, opens, target)
+    local row = { key = control .. "\031" .. part.key, control = control, savedKey = "menu.auraLinks",
+        page = page, kind = "button", label = label, group = "look", detailGroup = "Look", opens = opens,
+        openPart = target and target[1], openLane = target and target[2] }
+    part.settings[#part.settings + 1] = row
+    return row
+end
+-- Blizzard's minimap frames are independent of the MSUF aura lane switch. The Suite supplies
+-- the optional layout action, while Player > Buffs / Debuffs always owns visibility.
 local STYLE, HIDE = "auras.style.appearance.native-flow.weapon-enchants", "auras.style.appearance.blizzard-aura-frames.hide-"
 local function BlizzardFrame(what, saved, label)
     local control = "menu2.auras3_styling." .. HIDE .. what
     return { key = control, control = control, page = "auras3_styling", kind = "toggle", savedKey = saved, label = label,
-        group = "shown", detailGroup = "Blizzard frames", section = "aura_style_appearance_debuff_blizzard_aura_frames",
+        group = "shown", detailGroup = "Blizzard frames", section = "aura_style_appearance_debuff_blizzard_aura_frames", outsidePart = true,
         scalarReset = true, factoryValue = false,
         aliases = { "menu2.auras3_buffs." .. HIDE .. what, "menu2.auras3_debuffs." .. HIDE .. what } }
 end
 function Aura.AddBlizzardFrames(parts)
+    local open = MSUF.SuiteLink.PlayerAuraSettingsOpener()
     for _, part in ipairs(parts) do
         local rows = part.settings
         if part.key == "Buffs" then
@@ -56,6 +66,10 @@ function Aura.AddBlizzardFrames(parts)
         elseif part.key == "Debuffs" then
             rows[#rows + 1] = BlizzardFrame("debuffs", "auras3.shared.hideBlizzardDebuffFrame", "Hide Blizzard Debuff Frame")
         end
+        if open and (part.key == "Buffs" or part.key == "Debuffs") then
+            local link = AddLink(part, "menu2.uf_player." .. BLIZZARD_LINK, "uf_player", "Customize Blizzard Auras")
+            link.openSettings, link.outsidePart = open, true
+        end
     end
 end
 -- Where the Global Aura Appearance button of each aura workspace part leads: the single global Auras part on Frame Defaults.
@@ -66,7 +80,7 @@ local WORKSPACE_APPEARANCE = {
 }
 -- The spec keys of the link rows (a unit page's key drops "menu2.uf_<unit>.").
 function Aura.LinkKeys()
-    local keys, seen = { UNIT_LINK, GROUP_LINK }, {}
+    local keys, seen = { UNIT_LINK, GROUP_LINK, BLIZZARD_LINK }, {}
     for _, links in pairs(SHARED_LINKS) do
         for _, link in ipairs(links) do
             if not seen[link[1]] then
@@ -76,12 +90,6 @@ function Aura.LinkKeys()
         end
     end
     return keys
-end
--- A link stays in the Full list: the Basics of a unit's Buffs part hold the six rows the all-units test allows.
-local function AddLink(part, control, page, label, opens, target)
-    part.settings[#part.settings + 1] = { key = control .. "\031" .. part.key, control = control, savedKey = "menu.auraLinks",
-        page = page, kind = "button", label = label, group = "look", detailGroup = "Look", opens = opens,
-        openPart = target and target[1], openLane = target and target[2] }
 end
 -- The Global Aura Appearance button of a unit's or group's aura workspace, on every part that led from it in 7.0.
 function Aura.AddAppearanceLinks(parts, page)
@@ -100,9 +108,9 @@ function Aura.AddAppearanceLinks(parts, page)
         end
     end
 end
--- The click of a link row: the screen its 7.0 button led to. An aura workspace's button opens the All frames part of its container
--- (and makes the lane current, as the 7.0 button did); the other buttons open a page.
+-- The Suite resolves its own destination. Core links open a page or the matching All frames lane.
 function Aura.OpenLink(setting)
+    if setting.openSettings then return setting.openSettings() end
     local part = setting.openPart
     if not part then return M.SelectPage(setting.opens) ~= false end
     if setting.openLane then M.SetMenuStateValue("auraStyleGFLane", setting.openLane) end
