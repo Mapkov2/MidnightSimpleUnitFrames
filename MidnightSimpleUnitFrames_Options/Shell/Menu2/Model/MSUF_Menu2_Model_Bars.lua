@@ -676,16 +676,8 @@ local function GradientDirectionSetting()
     for i = 1, #gradientDirectionKeys do keys[i] = gradientDirectionKeys[i] end
     return Rows.Schema.Family(keys)
 end
-local function ApplyGradientRuntime(reason, kind)
-    local enabledKey = kind == "power" and "enablePowerGradient" or "enableGradient"
-    local strengthKey = kind == "power" and "powerGradientStrength" or "gradientStrength"
-    local legacyStrengthKey = kind == "power" and "gradientStrength" or nil
-    local scope = CurrentBarsScope()
-    if not GP.IsFrameScope(scope) and GradientScopeGet(enabledKey, false) == true then
-        local strength = tonumber(GradientScopeGet(strengthKey, 0.45, legacyStrengthKey))
-        if not (strength and strength > 0) then GradientScopeSet(strengthKey, 0.45) end
-    end
-    return RequestApply("RequestBarGradients", reason or "MSUF2_GRADIENT", scope)
+local function ApplyGradientRuntime(reason)
+    return RequestApply("RequestBarGradients", reason or "MSUF2_GRADIENT", CurrentBarsScope())
 end
 
 -- Color targets are built only when the quiet three-dot shortcut is clicked,

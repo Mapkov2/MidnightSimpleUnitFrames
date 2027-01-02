@@ -209,6 +209,10 @@ local function PinBackground(conf, general, live)
             changed = changed + 1
         end
     end
+    local fill = general.barBgFillMode or "full"
+    if not conf.barBgFillMode and (not live or fill ~= (live.barBgFillMode or "full")) then
+        conf.barBgFillMode, changed = fill, changed + 1
+    end
     return changed
 end
 -- A custom text color is one choice. Its three channels follow the owner of the mode, even
@@ -307,8 +311,8 @@ local function PinGroupArt(conf, general, live, bars, liveBars)
     end
     return changed
 end
--- The highlight borders and bar gradients a group draws, resolved like CompileBorderSpec and CompileBarMaterials do. Each row: the
--- keys that hold one choice of the menu.
+-- The highlight borders, bar gradients and bar gloss a group draws, resolved like CompileBorderSpec and CompileBarMaterials do.
+-- Each row: the keys that hold one choice of the menu.
 local function BarArt(conf, general, bars)
     local UF = MSUF.UF
     local size = UF.ConfigScopedValue(conf, general, "highlightBorderThickness")
@@ -324,6 +328,11 @@ local function BarArt(conf, general, bars)
         rows[#rows + 1] = { [dir .. "Left"] = gradient.left, [dir .. "Right"] = gradient.right, [dir .. "Up"] = gradient.up,
             [dir .. "Down"] = gradient.down }
         rows[#rows + 1] = { [color .. "R"] = gradient.r, [color .. "G"] = gradient.g, [color .. "B"] = gradient.b }
+    end
+    for _, kind in ipairs({ "health", "power" }) do
+        local gloss = UF.ResolveBarGloss(conf, general, kind)
+        rows[#rows + 1] = { [kind .. "GlossEnabled"] = gloss.enabled }
+        rows[#rows + 1] = { [kind .. "GlossStrength"] = gloss.strength }
     end
     return rows
 end

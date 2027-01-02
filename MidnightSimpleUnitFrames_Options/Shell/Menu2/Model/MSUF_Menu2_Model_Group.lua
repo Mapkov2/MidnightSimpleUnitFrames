@@ -170,12 +170,16 @@ local function QueueGFDirtyMask(kind, dirtyMask)
     return ApplyService.RequestGroupDirtyMask(kind, dirtyMask, "GF_PAGE_DIRTY")
 end
 -- Factory profiles can have all three roles off. A deliberate enable must show a role.
+-- Switching off takes those roles back only together: one the player has edited makes all three a choice to keep.
+local ROLE_ICON_KEYS = { "roleIconShowTank", "roleIconShowHealer", "roleIconShowDPS" }
 local function SetRoleIcon(conf, value)
-    if not value or conf.roleIconShowTank == false and conf.roleIconShowHealer == false and conf.roleIconShowDPS == false then
-        local seed = M.ControlSchema.Companion
-        seed(conf, "roleIconShowTank", value, true)
-        seed(conf, "roleIconShowHealer", value, true)
-        seed(conf, "roleIconShowDPS", value, true)
+    local Schema, all = M.ControlSchema, true
+    for _, key in ipairs(ROLE_ICON_KEYS) do
+        local _, temporary = Schema.OriginalValue(conf, key)
+        if value then all = all and conf[key] == false else all = all and temporary end
+    end
+    if all then
+        for _, key in ipairs(ROLE_ICON_KEYS) do Schema.Companion(conf, key, value, true) end
     end
     conf.roleIcon = value
 end

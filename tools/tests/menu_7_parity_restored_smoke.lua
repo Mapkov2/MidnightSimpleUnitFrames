@@ -1910,4 +1910,56 @@ do
         assert(RGB(scene:Frame().totInlineText) == want, mode .. ": the tried-on profile shows " .. RGB(scene:Frame().totInlineText))
     end
 end
+-- A gradient strength of 0% is a choice: its slider, its arrows and its switch all keep it.
+do
+    local general = db.general
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function Widget(tail)
+        return (Rows.Show(mw, GLOBAL, function(row) return row.control and row.control:find("menu2.opt.bars.global.gradient." .. tail, 1, true) end))
+    end
+    for kind, keys in pairs({ health = { "enableGradient", "gradientStrength", "enable.gradient" },
+        power = { "enablePowerGradient", "powerGradientStrength", "enable.power.gradient" } }) do
+        local function Switch(on)
+            Widget(keys[3])._msuf2CommandAction.set(on)
+            assert(general[keys[1]] == on, keys[1] .. " was not saved")
+        end
+        local function Saved(where, value)
+            local drawn = mw.core.UF.ResolveBarGradient(db.player, general, keys[1])
+            assert(general[keys[2]] == value and drawn.enabled and drawn.strength == (value or .45),
+                ("%s %s: saved %s, drawn %s"):format(keys[2], where, tostring(general[keys[2]]), tostring(drawn.strength)))
+        end
+        Switch(true)
+        for _, value in ipairs({ .2, 0 }) do
+            Widget(kind .. ".strength")._msuf2CommandAction.set(value)
+            Saved("after the slider", value)
+        end
+        Click(Widget(kind .. ".direction.left"))
+        Saved("after an arrow", 0)
+        Switch(false)
+        Switch(true)
+        Saved("after the switch", 0)
+    end
+end
+-- The group role icon keeps the roles the player picked while it is off; an untouched first switch-on still shows all three.
+do
+    local ROLES = { "roleIconShowTank", "roleIconShowHealer", "roleIconShowDPS" }
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    for _, scope in ipairs({ "party", "raid" }) do
+        local conf = mw.core.GF.GetConf(scope)
+        local function Toggle(key, where, icon, tank, healer, dps)
+            Click((Rows.Show(mw, scope, "gf_" .. scope .. "." .. key)))
+            assert(conf.roleIcon == icon and conf.roleIconShowTank == tank and conf.roleIconShowHealer == healer
+                and conf.roleIconShowDPS == dps, ("%s, %s: icon %s, roles %s/%s/%s"):format(scope, where, tostring(conf.roleIcon),
+                tostring(conf.roleIconShowTank), tostring(conf.roleIconShowHealer), tostring(conf.roleIconShowDPS)))
+        end
+        conf.enabled, conf.roleIcon = true, false
+        for _, key in ipairs(ROLES) do conf[key] = false end
+        Toggle("roleIcon", "first on", true, true, true, true)
+        Toggle("roleIcon", "untouched off", false, false, false, false)
+        Toggle("roleIcon", "on again", true, true, true, true)
+        Toggle("roleIconShowDPS", "DPS hidden", true, true, true, false)
+        Toggle("roleIcon", "off with DPS hidden", false, true, true, false)
+        Toggle("roleIcon", "on with DPS hidden", true, true, true, false)
+    end
+end
 print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)

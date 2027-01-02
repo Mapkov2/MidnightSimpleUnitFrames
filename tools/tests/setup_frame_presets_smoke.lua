@@ -589,6 +589,42 @@ do
     assert(M.Looks.Merge(saved, sparse, false) == 0, "Sparse look removed an icon choice")
     assert(M.Looks.Merge(sparse, saved, false) == 0, "Look supplied a missing icon choice")
 end
+-- All groups draws the look's background fill and gloss, not the ones All frames keeps.
+for key, live in pairs({ modernDark = "missing", default = "full" }) do
+    local look, profile = assert(M.Looks.Stage(key)), M.DeepCopy(factory)
+    local g, wanted = profile.general, look.general.barBgFillMode or "full"
+    assert(wanted ~= live, key .. " no longer differs from the live fill")
+    g.barBgFillMode = live
+    g.healthGlossEnabled, g.healthGlossStrength, g.powerGlossEnabled, g.powerGlossStrength = true, .8, true, .7
+    local original = M.DeepCopy(profile)
+    local function Drawn(kind, fill, source)
+        local root = "gf_" .. kind
+        local spec = core.GF.CompileSpecFromConf(kind, profile[root], nil, profile.general, profile)
+        assert(spec.health.backgroundFillMode == fill, ("%s %s: fill %s, not %s"):format(key, kind, spec.health.backgroundFillMode, fill))
+        for _, bar in ipairs({ "health", "power" }) do
+            local gloss = core.UF.ResolveBarGloss(source[root], source.general, bar)
+            assert(spec[bar].barGloss.enabled == gloss.enabled and spec[bar].barGloss.strength == gloss.strength,
+                ("%s %s: %s gloss is not the look's"):format(key, kind, bar))
+        end
+    end
+    M.Looks.Merge(profile, look, true)
+    for _, kind in ipairs({ "party", "raid" }) do Drawn(kind, wanted, look) end
+    assert(core.ProfileFields.Equal(g, original.general), "All groups changed All frames")
+    M.Looks.Merge(profile, original, true)
+    for _, kind in ipairs({ "party", "raid" }) do
+        Drawn(kind, live, original)
+        assert(profile["gf_" .. kind].barBgFillMode == original["gf_" .. kind].barBgFillMode
+            and profile["gf_" .. kind].healthGlossEnabled == nil, "Current look kept a pinned value")
+    end
+    -- A fill of the look's own group wins over its general one, and a value both share stays inherited.
+    local own = M.DeepCopy(look)
+    own.gf_party.barBgFillMode = live
+    M.Looks.Merge(profile, own, true)
+    Drawn("party", live, own)
+    g.barBgFillMode = wanted
+    M.Looks.Merge(profile, look, true)
+    assert(profile.gf_party.barBgFillMode == look.gf_party.barBgFillMode, "All groups pinned a fill both sides share")
+end
 if flavor == "Mainline" then
     local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
     local oldType, oldNumber, oldString, oldSecret = env.type, env.tonumber, env.tostring, env.issecretvalue
