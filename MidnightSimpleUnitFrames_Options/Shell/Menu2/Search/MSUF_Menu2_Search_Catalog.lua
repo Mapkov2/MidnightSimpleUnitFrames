@@ -839,7 +839,7 @@ function SearchProviders.Append(records, cache, job, deadline)
             -- record's, so the provider's tail is what a long merge cuts.
             merged.haystack = SearchText.Utf8BytePrefix((merged.haystack or "") .. " " .. (rec.haystack or ""),
                 SEARCH_CONTROL_HAYSTACK_MAX_LEN)
-            merged.tokens, merged.haystackWords = nil, nil
+            merged.tokens, merged.haystackWords, merged.haystackMetadata = nil, nil, nil
             merged.providerRow = rec.providerRow
             if rec.providerRow and rec.providerRow.inactive then
                 merged.hint, merged.hintNorm = rec.hint, rec.hintNorm

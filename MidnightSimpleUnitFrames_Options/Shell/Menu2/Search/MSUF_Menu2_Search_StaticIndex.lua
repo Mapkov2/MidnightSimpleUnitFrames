@@ -389,16 +389,11 @@ local function DecodeLine(decoder, line)
         -- The compact extension keeps the twelve TSV columns and accepts older
         -- blobs too. Both pieces are already normalized by the generator.
         local base, metadataNorm = haystack:match("^(.-)|(.*)$")
-        -- For the word index: how much of the haystack is this row's own text, and the metadata many rows repeat.
-        -- It reads label, place, page and group from the row itself.
-        local words
         if base then
             base = ContextWords(decoder, base)
             metadataNorm = LocalizedMetadata(decoder, metadataNorm)
-            words = { #base, metadataNorm }
         else
             base, metadataNorm = haystack, ""
-            words = { #haystack }
         end
         local page = EnsurePage(pageKey)
         local labelInfo = decoder.labels[label]
@@ -483,10 +478,13 @@ local function DecodeLine(decoder, line)
             end
         end
         local count = #records + 1
+        -- For the word index: how much of the haystack is this row's own text, and the metadata many rows repeat.
+        -- It reads label, place, page and group from the row itself. Two fields: they fit the row's 16 slots, a table would not.
         records[count] = setmetatable({ count, static = true, tokenLimit = CONTROL_TOKEN_LIMIT, exactTarget = target,
             key = pageKey, kind = kind ~= "" and kind or "control", searchIdentity = searchIdentity,
             label = labelInfo[1], labelNorm = labelInfo[2], sourceLabelNorm = labelInfo[3],
-            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack, haystackWords = words }, page.recordMeta)
+            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack,
+            haystackWords = #base, haystackMetadata = metadataNorm }, page.recordMeta)
     end
 end
 

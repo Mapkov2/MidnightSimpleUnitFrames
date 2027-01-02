@@ -610,15 +610,15 @@ function Rank.Advance(job, due, deadline)
             local hay = job.row + Rank.FIELD_HAY * 2
             local parts = rec.haystackWords
             if parts then
-                -- A static row gives the length of its own text in the haystack first (see StaticIndex).
-                local own = type(parts[1]) == "number" and parts[1]
+                -- A static row gives the length of its own text in the haystack, and its metadata (see StaticIndex).
+                local own = type(parts) == "number" and parts
                 if own then
                     AddText(job, sub(rec.haystack, 1, own), Rank.FIELD_HAY)
                     AddText(job, rec.groupNorm, Rank.FIELD_HAY)
                 end
                 -- A row's parts are its first texts and hardly ever repeat: no look at the last entry.
-                for k = own and 2 or 1, #parts do
-                    local text = parts[k]
+                for k = 1, own and 1 or #parts do
+                    local text = own and rec.haystackMetadata or parts[k]
                     if text ~= "" then
                         local id = texts[text]
                         local rows = id and textRows[id]

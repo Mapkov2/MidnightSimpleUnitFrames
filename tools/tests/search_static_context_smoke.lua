@@ -45,6 +45,10 @@ end
 for i, row in ipairs(first.GetRecords()) do
     assert(row[1] == i, "static row ID changed at " .. i)
     assert(row.searchIdentity == sourceRows[i][8], "original search identity changed at " .. i)
+    -- The word index reads the row's own text and its metadata apart.
+    local own, metadata = row.haystackWords, row.haystackMetadata
+    assert(row.haystack:sub(1, own) == sourceRows[i][12]:match("^(.-)|") and (metadata == ""
+        or row.haystack:sub(own + 1, own + 1 + #metadata) == " " .. metadata), "word index text changed at " .. i)
     expected[i] = Signature(first, row)
 end
 local encoded, dictionary = data.StaticIndexBlob, data.StaticIndexContextBlob
