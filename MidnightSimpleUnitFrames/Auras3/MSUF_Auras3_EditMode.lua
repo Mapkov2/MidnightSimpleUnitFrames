@@ -195,7 +195,8 @@ local CoreDisableFrame = A3.DisableFrame
 if type(CoreDisableFrame) == "function" then
     function A3.DisableFrame(frame, ...)
         local unit = frame and (frame.MSUFUnitKey or frame.unit)
-        if unit then EM.HideUnit(unit) end
+        -- A group member carries the same unit key; only the frame under the samples may hide them.
+        if unit and GetFrame(unit) == frame then EM.HideUnit(unit) end
         if type(CoreDisableFrame) == "function" then return CoreDisableFrame(frame, ...) end
     end
 end

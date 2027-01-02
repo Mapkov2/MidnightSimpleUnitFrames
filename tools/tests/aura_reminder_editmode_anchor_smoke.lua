@@ -150,6 +150,68 @@ do
     assert(Height(2, true, "") == "40x20 in 166x42", "preview of a container without spells: " .. Height(2, true, ""))
     A3.EditMode.HideUnit("target")
 end
+-- A party member carries the unit "player" too: retiring the party frames leaves the samples of the Player frame alone.
+do
+    local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+    local w = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { nativeLayout = true, beforeBoot = function(world)
+        MenuWorld.InstallNativeUnitInputs(world.world)
+        if flavor == "Mainline" or flavor == "Forever" then MenuWorld.InstallEmptyAuraContainer(world.world) end
+        world.env.MAX_BOSS_FRAMES = 5
+        world.env.GetCursorPosition = function() return 300, 400 end
+        world.env.C_UnitAuras.GetUnitAuras = function() return {} end
+        world.env.C_UnitAuras.GetUnitAuraBySpellID = function() return nil end
+    end })
+    local Auras, UF, GF = w.core.MSUF_Auras3, w.UF, w.GF
+    local saved = Auras.EnsureDB()
+    saved.enabled, saved.showPlayer, saved.showTarget = true, true, true
+    Auras.BumpRuntimeConfig()
+    GF.EnsureDB()
+    local party = GF.GetConf("party")
+    party.enabled, party.showPlayer = true, true
+    assert(UF.Factory.SpawnAll(), "unit frames did not spawn")
+    local function Roster(change)
+        change()
+        w:Event("GROUP_ROSTER_UPDATE")
+        w:RunDeferred(5000)
+    end
+    local function Party() w:SetRoster({ "player", "party1", "party2" }) end
+    local function Samples(moment, unit, shown)
+        local groups = Auras.EditMode.groups[unit]
+        for _, kind in ipairs({ "buff", "debuff" }) do
+            assert(groups[kind]:IsShown() == shown, ("%s: the %s %s sample is %s"):format(moment, unit, kind, shown and "gone" or "still shown"))
+        end
+        local alpha = UF.frames[unit].Auras:GetAlpha()
+        assert(alpha == (shown and 0 or 1), ("%s: the live %s auras are at %s"):format(moment, unit, alpha))
+    end
+    local SetEditMode = w.core.PublicGlobals.MSUF_SetMSUFEditModeDirect
+    Roster(Party)
+    local member = assert(GF.FrameForUnit("player"), "the party has no frame of the player")
+    assert(member ~= UF.frames.player and member.MSUFUnitKey == "player", "the fixture's party member is not the player")
+    SetEditMode(true, "player")
+    w:RunDeferred(5000)
+    for _, case in ipairs({
+        { "a member joins", function() w:SetRoster({ "player", "party1", "party2", "party3" }) end, true },
+        { "the party becomes a raid", function() w:SetRaid(3, { 2, 3 }) end },
+        { "the raid becomes a party", Party, true },
+        { "the player leaves the group", function() w:SetRoster({}) end },
+    }) do
+        Roster(case[2])
+        assert((GF.FrameForUnit("player") ~= nil) == (case[3] == true), case[1] .. ": unexpected party frame of the player")
+        Samples(case[1], "player", true)
+        Samples(case[1], "target", true)
+    end
+    -- The frame that owns the samples still takes them along.
+    Auras.DisableFrame(UF.frames.player)
+    Samples("the Player frame is switched off", "player", false)
+    Samples("the Player frame is switched off", "target", true)
+    Auras.EditMode.RefreshUnit("player")
+    Samples("the Player frame is back", "player", true)
+    SetEditMode(false, "player")
+    w:RunDeferred(5000)
+    Samples("after Edit Mode", "player", false)
+    Samples("after Edit Mode", "target", false)
+    assert(#w.eventErrors == 0, w.eventErrors[1])
+end
 if core.Client.IsClassic then
     print("aura_reminder_editmode_anchor_smoke " .. flavor .. ": PASS")
     return
