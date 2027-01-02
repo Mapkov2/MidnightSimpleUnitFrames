@@ -35,17 +35,24 @@ local function ArenaSlots()
     return math_max(3, tonumber(Client.MaxArenaOpponents) or 3)
 end
 
+-- An import in combat leaves its frames to the profile runtime at combat end.
+-- The lanes read the specs of those frames, so the queue waits for them too.
+local function FlushBlocked()
+    return CombatBlocked() or MSUF.ProfileRuntime.HasPendingApply()
+end
+
 function A3._EnsureDeferredAuraRuntimeDriver()
     if A3._deferredAuraRuntimeFrame then return A3._deferredAuraRuntimeFrame end
     local frame = CreateFrame("Frame")
     local function FlushAfterCombatLatch() A3._FlushDeferredAuraRuntime() end
     frame:SetScript("OnEvent", function(self, event)
         if event ~= "PLAYER_REGEN_ENABLED" then return end
-        if CombatBlocked() then
-            -- The lockdown has ended, so only the MSUF_InCombat latch blocks.
-            -- The group runtime clears it in its own PLAYER_REGEN_ENABLED
-            -- handler, which can run after this one: flush on the next frame.
-            -- A flush that combat blocks again keeps its queue and this event.
+        if FlushBlocked() then
+            -- The lockdown has ended, so the MSUF_InCombat latch or a profile
+            -- without its frames blocks. The group and the profile runtime end
+            -- that in their own PLAYER_REGEN_ENABLED handlers, which can run
+            -- after this one: flush on the next frame.
+            -- A flush that is blocked again keeps its queue and this event.
             if C_Timer and C_Timer.After then C_Timer.After(0, FlushAfterCombatLatch) end
             return
         end
@@ -271,6 +278,15 @@ function A3.RefreshUnit(unit)
     return A3.RequestUnit(unit, 0)
 end
 
+-- The importer asks for the auras before it applies the frames, whose compiled
+-- specs the lanes read. The shared queue merges its scopes and survives combat.
+local IMPORT_REASON = "MSUF_PROFILE_IMPORT_AURAS"
+local function FlushImportedAuras()
+    -- A full refresh goes through RefreshAll, which Edit Mode wraps for its preview.
+    if A3._deferredAuraRuntimeAll == true then return A3.RefreshAll() end
+    return A3._FlushDeferredAuraRuntime()
+end
+
 --- The global font follower. FontRuntime calls it after a global font change
 --- and the profile layer after a switch, reset, import or Profile Variant, so
 --- without a scope it is a real refresh of every aura owner, group frames
@@ -278,7 +294,9 @@ end
 --- buttons (Retail bumps its visual generation and re-renders the same set).
 --- The aura Edit Mode wraps A3.RefreshAll and refreshes its preview from there.
 function A3.ApplyFontsFromGlobal(scope, reason)
-    if CombatBlocked() then
+    local importing = reason == IMPORT_REASON
+    if importing then MSUF.Scheduler.RunNextFrame(FlushImportedAuras) end
+    if importing or CombatBlocked() then
         return A3._QueueDeferredAuraRuntime(scope or "shared", reason or "AURAS3_CLASSIC_FONT_VISUALS", true)
     end
     if scope ~= nil then return A3.RequestScope(scope, reason or "AURAS3_CLASSIC_FONT_VISUALS") end
@@ -298,10 +316,10 @@ end
 --- cleared only after every scope succeeded. A Lua error while applying one
 --- scope therefore leaves that scope and the not-yet-run ones queued, and the
 --- next combat end, RefreshAll or scoped RequestApply retries them. Returns
---- false without consuming anything if combat blocks the work, including when
---- combat begins mid-flush.
+--- false without consuming anything if combat or a profile still waiting for its
+--- frames blocks the work, including when combat begins mid-flush.
 function A3._FlushDeferredAuraRuntime()
-    if CombatBlocked() then return false end
+    if FlushBlocked() then return false end
     local driver = A3._deferredAuraRuntimeFrame
     if A3._deferredAuraRuntime ~= true then
         if driver then driver:UnregisterEvent("PLAYER_REGEN_ENABLED") end

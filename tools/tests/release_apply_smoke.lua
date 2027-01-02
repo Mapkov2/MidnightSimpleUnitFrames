@@ -2257,6 +2257,125 @@ Case("legacy-shared-outline", function()
     assert(M.ResetPageToDefaults("opt_fonts"))
     Check(0, false)
 end)
+Case("import-auras-on-the-portrait", function()
+    -- An import asks for the auras before it applies the frames whose portrait they stand on.
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    env.C_EncodingUtil = codec.New()
+    env.Enum.CompressionMethod, env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
+    local api, auras, classic = ns.PublicGlobals, ns.MSUF_Auras3, ns.Client.IsClassic
+    local target, active = assert(ns.UF.GetFrame("target")), env.MSUF_ActiveProfile
+    local before = assert(api.MSUF_ExportSelectionToString("all"))
+    local dots = auras.MenuModel.ResetCustomContainer("target", 4)
+    dots.enabled, dots.portraitIcon = true, true
+    assert(auras.MenuModel.AddCustomContainerSpell("target", 4, "589"))
+    local function Export(mode, kind)
+        env.MSUF_DB.target.portraitMode = mode
+        return assert(api.MSUF_ExportSelectionToString(kind))
+    end
+    local off, frames, on = Export("OFF", "all"), Export("OFF", "unitframe"), Export("LEFT", "all")
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    -- The next frame: the addon's scheduler, then the timers.
+    local scheduler = assert(ns.Scheduler.frame)
+    local function NextFrame()
+        local update = scheduler:GetScript("OnUpdate")
+        if update then update(scheduler, 1 / 60) end
+    end
+    local function Apply() NextFrame() Settle() end
+    -- The first import can also start the one-time font probe, whose own refresh is not counted here.
+    assert(api.MSUF_ImportFromString(on))
+    Apply()
+    local apply, builds = ns.UF.ApplyElementToFrame, 0
+    ns.UF.ApplyElementToFrame = function(frame, element, ...)
+        if frame == target and element == "Auras" then builds = builds + 1 end
+        return apply(frame, element, ...)
+    end
+    local function Check(place, when)
+        local lanes = (classic and target._msufA3State.config or target.Auras._msufA3Config).lanes
+        local at = lanes.targetDotPortrait and "portrait" or lanes.custom4 and "bar" or "nowhere"
+        assert(at == place, when .. ": the DoTs stand at the " .. at .. " instead of the " .. place)
+        -- Retail updates its containers in place; Classic rebuilds the lanes, once per import.
+        assert(not classic or builds == 1, when .. ": " .. builds .. " aura rebuilds")
+        builds = 0
+    end
+    local function Import(text, place, when)
+        assert(api.MSUF_ImportFromString(text))
+        Apply()
+        Check(place, when)
+    end
+    builds = 1
+    Check("portrait", "at the start")
+    Import(off, "bar", "after an import without the portrait")
+    Import(on, "portrait", "after an import with the portrait")
+    Import(frames, "bar", "after a Unit frames import")
+    assert(api.MSUF_ImportExternal(on, active))
+    Apply()
+    Check("portrait", "after an external import")
+    if classic then
+        local reason = "MSUF_PROFILE_IMPORT_AURAS"
+        auras.ApplyFontsFromGlobal("target", reason)
+        auras.ApplyFontsFromGlobal("player", reason)
+        assert(builds == 0, "a scoped import did not wait for the frames")
+        Apply()
+        Check("portrait", "after a scoped import")
+        auras.ApplyFontsFromGlobal("player", reason)
+        auras.ApplyFontsFromGlobal(nil, reason)
+        Apply()
+        Check("portrait", "after a scoped and a full import")
+        -- Combat can begin before the next frame: the work waits for its end.
+        assert(api.MSUF_ImportFromString(off))
+        h.widgets:SetCombat(true)
+        NextFrame()
+        assert(builds == 0, "the import rebuilt auras in combat")
+        h.widgets:SetCombat(false)
+        local driver = assert(auras._deferredAuraRuntimeFrame)
+        assert(driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "the import does not wait for the end of combat")
+        driver:GetScript("OnEvent")(driver, "PLAYER_REGEN_ENABLED")
+        Apply()
+        assert(not driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "the finished import still listens for combat")
+        Check("bar", "after combat")
+        -- An import can also start in combat: the frames wait for its end too, and the auras for the frames.
+        -- The aura driver goes first here, whatever order the frames were created in.
+        local function CombatEnds()
+            h.widgets:SetCombat(false)
+            driver:GetScript("OnEvent")(driver, "PLAYER_REGEN_ENABLED")
+        end
+        h.widgets:SetCombat(true)
+        assert(api.MSUF_ImportExternal(on, active))
+        NextFrame()
+        assert(builds == 0, "an import in combat rebuilt auras")
+        CombatEnds()
+        h:Event("PLAYER_REGEN_ENABLED")
+        Apply()
+        Check("portrait", "after an import in combat")
+        -- Another refresh at combat end, as the font recovery asks for one, and a new fight before the frames are applied.
+        h.widgets:SetCombat(true)
+        assert(api.MSUF_ImportExternal(off, active))
+        NextFrame()
+        h.widgets:SetCombat(false)
+        auras.RefreshAll()
+        assert(builds == 0, "a refresh at combat end overtook the frames")
+        CombatEnds()
+        h.widgets:SetCombat(true)
+        assert(auras._FlushDeferredAuraRuntime() == false and builds == 0, "the next fight did not stop the auras")
+        assert(driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "the next fight lost the import")
+        CombatEnds()
+        h:Event("PLAYER_REGEN_ENABLED")
+        Apply()
+        Check("bar", "after an import in combat and a second fight")
+        assert(not driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "the finished import still listens for combat")
+    end
+    assert(api.MSUF_ImportIntoNewProfile("Imported auras", on))
+    Apply()
+    Check("portrait", "after an import into a new profile")
+    ns.UF.ApplyElementToFrame = apply
+    assert(api.MSUF_SwitchProfile(active) ~= false)
+    Apply()
+    assert(api.MSUF_DeleteProfile("Imported auras") ~= false)
+    assert(api.MSUF_ImportFromString(before))
+    Apply()
+    M.ClearHistory()
+end)
 Case("resource-label-reset", function()
     local create, factory = ns.MSUF_CreateFactoryDefaultProfile, M.DeepCopy(env.MSUF_DB)
     ns.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
