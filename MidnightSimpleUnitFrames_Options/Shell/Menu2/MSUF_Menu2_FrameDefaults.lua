@@ -83,21 +83,17 @@ local function Change(edit, path, current, factory, fallback, sibling)
 end
 
 -- Visibility is only one part of portraitMode. A toggle must leave the
--- chosen side alone, using the same side memory as the native switches.
+-- chosen side alone, as the native switches do.
 local function Portrait(edit, scope, conf)
-    local party = scope == "gf_party"
     local side = conf.portraitMode
     local visible = side == "LEFT" or side == "RIGHT"
     if not Change(edit, scope .. ".portraitMode", visible) then return end
-    if party then
-        if visible then M._msuf2LastGroupPortraitSide = side end
-        conf.portraitMode = edit.value and (M._msuf2LastGroupPortraitSide or "LEFT") or "OFF"
+    local mode = M.UnitPage.SwitchPortrait(conf, edit.value)
+    if scope == "gf_party" then
+        conf.portraitMode = mode
         M.GroupPage.QueueGF("party", "visual")
     else
-        local sides = M._msuf2LastPortraitSide or {}
-        M._msuf2LastPortraitSide = sides
-        if visible then sides[scope] = side end
-        M.UnitPage.SetPortraitValue(scope, "portraitMode", edit.value and (sides[scope] or "LEFT") or "OFF")
+        M.UnitPage.SetPortraitValue(scope, "portraitMode", mode)
     end
 end
 

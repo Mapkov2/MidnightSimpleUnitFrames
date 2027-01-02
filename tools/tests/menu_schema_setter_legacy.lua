@@ -1595,12 +1595,10 @@ end]====],
         spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua",
             source = [====[set = function(value)
             value = value == "RIGHT" and "RIGHT" or "LEFT"
-            M._msuf2LastGroupPortraitSide = value
             P.SetValue(ctx, "portraitMode", value)
         end]====] } },
     ["J5.UnitPortrait.Position"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(v)
-            LastSide()[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
             UP.SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")
         end]====] } },
     ["J5.Colors.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(value)

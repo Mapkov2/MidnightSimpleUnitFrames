@@ -254,3 +254,198 @@ local fresh = Login({})
 local own = fresh.env.MSUF_DB.player
 assert(own.healthBarColorR == nil and own.healthBarColorG == nil and own.healthBarColorB == nil, "a fresh profile wrote an own color")
 print("PASS " .. flavor .. " full profile keeps inherited target geometry and range opacity through reload")
+
+-- A portrait that is off keeps its side in its own record, so every path that carries the record carries the side.
+local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local ClientWorld = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local function Menu(saved)
+    local world = Login(saved)
+    world:LoadGraph("MidnightSimpleUnitFrames_Options",
+        ClientWorld.Graph(root, ClientWorld.OptionsTOC(world.client.tocSuffix or flavor), "enUS", nil), world.options)
+    return MenuWorld.Open(root, flavor, { world = world, clientScriptBindings = true })
+end
+local function Record(mw, scope) return mw.env.MSUF_DB[scope == "party" and "gf_party" or scope] end
+local function Expect(mw, scope, mode, side, label)
+    local conf = Record(mw, scope)
+    assert((conf.portraitMode or "OFF") == mode and conf.portraitSide == side, ("%s: %s portrait is %s/%s, expected %s/%s"):format(
+        label, scope, tostring(conf.portraitMode), tostring(conf.portraitSide), mode, tostring(side)))
+end
+local function Portrait(mw, scope, suffix)
+    local ui = Rows.Open(mw, scope)
+    local part = assert(ui.partByKey.Portrait)
+    local function Is(row) return row and row.control:sub(-#suffix) == suffix and row end
+    local row = Is(part.presence)
+    for _, candidate in ipairs(part.settings) do row = row or Is(candidate) end
+    assert(ui:Reveal(ui.scope, part.key, assert(row, scope .. " has no row " .. suffix)))
+    mw:RunTimers()
+    return assert(ui.unitEditorWidgets[row.key]), row, ui
+end
+local function Toggle(mw, scope)
+    MenuWorld.FireScript(Portrait(mw, scope, "portrait.enabled"), "OnClick", "LeftButton")
+    mw:RunTimers()
+end
+local function Place(mw, scope, side)
+    if (Record(mw, scope).portraitMode or "OFF") == "OFF" then Toggle(mw, scope) end
+    if scope ~= "party" then
+        mw.M.UnitPage.SetPortraitValue(scope, "portraitPlacement", "ATTACHED")
+        mw:RunTimers()
+    end
+    for _, button in ipairs(Portrait(mw, scope, "portrait.position").buttons) do
+        if button._msuf2Value == side then MenuWorld.FireScript(button, "OnClick", "LeftButton") end
+    end
+    mw:RunTimers()
+    Expect(mw, scope, side, nil, "position")
+end
+local function AllFrames(mw, on)
+    local widget = Rows.Show(mw, "all frames", function(row) return row.control == "menu2.frame.defaults.shared.portrait.mode" end)
+    widget._msuf2CommandAction.set(on and "2D" or "OFF")
+    mw:RunTimers()
+end
+local function SavedText(mw)
+    mw.world:FireEvent("PLAYER_LOGOUT")
+    return { MSUF_GlobalDB = C.Copy(mw.env.MSUF_GlobalDB) }
+end
+
+-- Reload: off at Right comes back at Right, off at Left at Left, and a portrait that stays on is unchanged.
+local mw = Menu({})
+for scope, conf in pairs(mw.env.MSUF_DB) do
+    assert(type(conf) ~= "table" or conf.portraitSide == nil, "a fresh profile writes a remembered side: " .. tostring(scope))
+end
+for scope, side in pairs({ target = "RIGHT", party = "RIGHT", pet = "LEFT", player = "RIGHT" }) do
+    Place(mw, scope, side)
+    if scope ~= "player" then Toggle(mw, scope) end
+end
+mw = Menu(SavedText(mw))
+for scope, side in pairs({ target = "RIGHT", party = "RIGHT", pet = "LEFT" }) do
+    assert((Record(mw, scope).portraitMode or "OFF") == "OFF", scope .. " portrait came back on by itself")
+    Toggle(mw, scope)
+    assert(Record(mw, scope).portraitMode == side, ("%s portrait returned %s after off, reload and on, expected %s"):format(
+        scope, tostring(Record(mw, scope).portraitMode), side))
+    Expect(mw, scope, side, nil, "on after reload")
+end
+Expect(mw, "player", "RIGHT", nil, "left on over the reload")
+
+-- One step of Undo and Redo takes side and mode together.
+local M, core = mw.M, mw.core
+for _, scope in ipairs({ "target", "party" }) do
+    local widget, saved = Portrait(mw, scope, "portrait.enabled"), (scope == "party" and "gf_party" or scope) .. ".portraitSide"
+    assert(M.ControlSchema.MatchesWrite(widget._msuf2ControlSchema, saved), "the switch does not declare " .. saved)
+    local steps = M.GetHistoryState().undoCount
+    Toggle(mw, scope)
+    Expect(mw, scope, "OFF", "RIGHT", "off")
+    assert(M.GetHistoryState().undoCount == steps + 1, scope .. " switch is not one undo step")
+    assert(M.Undo()) mw:RunTimers()
+    Expect(mw, scope, "RIGHT", nil, "undo of off")
+    assert(M.Redo()) mw:RunTimers()
+    Expect(mw, scope, "OFF", "RIGHT", "redo of off")
+    Toggle(mw, scope)
+    Expect(mw, scope, "RIGHT", nil, "on")
+    assert(M.Undo()) mw:RunTimers()
+    Expect(mw, scope, "OFF", "RIGHT", "undo of on")
+    assert(M.Redo()) mw:RunTimers()
+end
+
+-- The All frames switch keeps each frame's own side. It reaches the frames that show its value (off), not one set apart from it.
+for _, scope in ipairs({ "target", "party", "pet" }) do Toggle(mw, scope) end
+AllFrames(mw, true)
+Expect(mw, "target", "RIGHT", nil, "All frames first on")
+Expect(mw, "party", "RIGHT", nil, "All frames first on")
+Expect(mw, "pet", "LEFT", nil, "All frames first on")
+AllFrames(mw, false)
+Expect(mw, "target", "OFF", "RIGHT", "All frames off")
+Expect(mw, "party", "OFF", "RIGHT", "All frames off")
+Expect(mw, "pet", "OFF", nil, "All frames off")
+AllFrames(mw, true)
+Expect(mw, "target", "RIGHT", nil, "All frames on")
+Expect(mw, "party", "RIGHT", nil, "All frames on")
+Expect(mw, "pet", "LEFT", nil, "All frames on")
+
+-- A copied look takes the side along and clears one the destination remembered.
+Toggle(mw, "target") Toggle(mw, "pet")
+assert(M.UnitPage.CopyUnitSettings("target", "pet", { portrait = true })) mw:RunTimers()
+Expect(mw, "pet", "OFF", "RIGHT", "copy of a right portrait")
+Toggle(mw, "pet") Place(mw, "pet", "LEFT") Toggle(mw, "pet")
+assert(M.UnitPage.CopyUnitSettings("pet", "target", { portrait = true })) mw:RunTimers()
+Expect(mw, "target", "OFF", nil, "copy of a left portrait")
+
+-- The reset of the Portrait part waits for the portrait, whose record holds no remembered side then.
+for _, scope in ipairs({ "target", "party" }) do
+    Place(mw, scope, "RIGHT") Toggle(mw, scope)
+    Portrait(mw, scope, "portrait.enabled")
+    local function PartReset()
+        local _, _, ui = Portrait(mw, scope, "portrait.enabled")
+        local accept
+        local confirm = M.ConfirmEditorReset
+        M.ConfirmEditorReset = function(_, spec) accept = spec.onAccept end
+        ui.mod.adapter.ResetPart.Prompt(ui, ui.partByKey.Portrait)
+        M.ConfirmEditorReset = confirm
+        return accept
+    end
+    assert(not PartReset(), scope .. ": the part reset runs on a portrait that is off")
+    Toggle(mw, scope)
+    local key = scope == "party" and "portraitAlpha" or "portraitZoom"
+    Record(mw, scope)[key] = key == "portraitAlpha" and 41 or 180
+    assert(assert(PartReset(), scope .. ": no part reset")()) mw:RunTimers()
+    assert(Record(mw, scope)[key] ~= 41 and Record(mw, scope)[key] ~= 180, scope .. ": the part reset changed nothing")
+    assert(Record(mw, scope).portraitSide == nil, scope .. ": the part reset left a remembered side")
+end
+
+-- The reset of the whole frame forgets the side.
+for scope, page in pairs({ target = "uf_target", party = "gf_editor" }) do
+    Place(mw, scope, "RIGHT") Toggle(mw, scope)
+    Expect(mw, scope, "OFF", "RIGHT", "before the frame reset")
+    assert(M.ResetPageToDefaults(page)) mw:RunTimers()
+    assert(Record(mw, scope).portraitSide == nil, scope .. ": the frame reset left a remembered side")
+end
+
+-- Two profiles keep separate sides, and a sync group carries the side with the mode.
+local public, variants = core.PublicGlobals, core.ProfileVariants
+Place(mw, "target", "RIGHT") Toggle(mw, "target")
+assert(public.MSUF_CreateProfile("Second") and public.MSUF_SwitchProfile("Second")) mw:RunTimers()
+Place(mw, "target", "LEFT") Toggle(mw, "target") Toggle(mw, "target")
+Expect(mw, "target", "LEFT", nil, "second profile")
+assert(public.MSUF_SwitchProfile("Default")) mw:RunTimers()
+Toggle(mw, "target")
+Expect(mw, "target", "RIGHT", nil, "first profile")
+assert(core.ProfileSync.Replace({ { name = "Portraits", members = { Default = true, Second = true },
+    modules = { unitframes = true, groupframes = true }, exclude = {} } }))
+for _, scope in ipairs({ "target", "party" }) do
+    Place(mw, scope, "RIGHT") Toggle(mw, scope)
+    assert(core.ProfileSync.Flush())
+    local member = mw.env.MSUF_GlobalDB.profiles.Second[scope == "party" and "gf_party" or scope]
+    assert((member.portraitMode or "OFF") == "OFF" and member.portraitSide == "RIGHT", "sync lost the side of " .. scope)
+    Toggle(mw, scope)
+    assert(core.ProfileSync.Flush())
+    member = mw.env.MSUF_GlobalDB.profiles.Second[scope == "party" and "gf_party" or scope]
+    assert(member.portraitMode == "RIGHT" and member.portraitSide == nil, "sync kept an old side of " .. scope)
+end
+assert(core.ProfileSync.Replace({}))
+
+-- A variant that switches the portrait off holds the side, and its end brings the base back without one.
+assert(variants.Replace(mw.env.MSUF_DB, { version = 1, entries = { { name = "Off", conditions = { manual = true }, patch = {} } } }))
+assert(variants.BeginRecording("Off"))
+Toggle(mw, "target")
+assert(variants.SaveRecording())
+Expect(mw, "target", "RIGHT", nil, "base of the variant")
+assert(variants.SetManual("Off")) variants.RequestApply("TEST", true) mw:RunTimers()
+Expect(mw, "target", "OFF", "RIGHT", "variant")
+Toggle(mw, "target")
+Expect(mw, "target", "RIGHT", nil, "on inside the variant")
+Toggle(mw, "target")
+Expect(mw, "target", "OFF", "RIGHT", "off inside the variant")
+variants.SetManual(nil) variants.RequestApply("TEST", true) mw:RunTimers()
+Expect(mw, "target", "RIGHT", nil, "variant ended")
+assert(variants.Replace(mw.env.MSUF_DB, nil))
+
+-- Export and import keep the side; an older string without it still opens at Left.
+Toggle(mw, "target") Toggle(mw, "party")
+local exported, string = public.MSUF_ExportExternal(mw.env.MSUF_ActiveProfile)
+assert(exported and public.MSUF_ImportExternal(string, "Carried") and public.MSUF_SwitchProfile("Carried")) mw:RunTimers()
+for _, scope in ipairs({ "target", "party" }) do
+    Expect(mw, scope, "OFF", "RIGHT", "import")
+    Record(mw, scope).portraitSide = nil
+    Toggle(mw, scope)
+    Expect(mw, scope, "LEFT", nil, "a profile without a remembered side")
+end
+print("PASS " .. flavor .. " a switched-off portrait keeps its side through reload, undo, copy, reset, sync, variants and import")

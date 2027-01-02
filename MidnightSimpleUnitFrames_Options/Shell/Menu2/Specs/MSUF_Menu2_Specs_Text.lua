@@ -1035,10 +1035,6 @@ for _, def in ipairs({
 end
 
 -- The portrait switch, its side, the size mode and the Blizzard ring direction.
-local function LastSide()
-    M._msuf2LastPortraitSide = M._msuf2LastPortraitSide or {}
-    return M._msuf2LastPortraitSide
-end
 Specs.AddRow("unit.portrait.enabled", function(env)
     local unit, UP = env.unit, M.UnitPage
     return PageProjected({ kind = "toggle", switch = true, dependents = true,
@@ -1046,16 +1042,9 @@ Specs.AddRow("unit.portrait.enabled", function(env)
             get = function() return UP.NormalizePortrait(unit) ~= "OFF" end,
             customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
             set = function(on)
-                local sides = LastSide()
-                if on then
-                    UP.SetPortraitValue(unit, "portraitMode", sides[unit] or "LEFT", "MSUF2_PORTRAIT_MODE")
-                else
-                    local mode = UP.NormalizePortrait(unit)
-                    if mode == "LEFT" or mode == "RIGHT" then sides[unit] = mode end
-                    UP.SetPortraitValue(unit, "portraitMode", "OFF", "MSUF2_PORTRAIT_MODE")
-                end
+                UP.SetPortraitValue(unit, "portraitMode", UP.SwitchPortrait(UP.GetConf(unit), on), "MSUF2_PORTRAIT_MODE")
             end,
-            scope = unit, setting = unit .. ".portraitMode",
+            scope = unit, setting = unit .. ".portraitMode", companionWrites = { unit .. ".portraitSide" },
             meta = UP.ReviewedMeta(env.ctx, "portrait.enabled", "setting", "compound",
                 "Portrait is a boolean shortcut over the OFF/LEFT/RIGHT portraitMode enum and restores the remembered side when enabled.") } })
 end)
@@ -1065,11 +1054,8 @@ Specs.AddRow("unit.portrait.position", function(env)
         row = { "segment", "portrait", "LEFT", { "Position", PortraitLists().sides, 220 },
             get = function() return (UP.PortraitSide(unit)) end,
             write = { call = UP.SetPortraitValue, fallback = "LEFT", args = { "MSUF2_PORTRAIT_MODE" },
-                before = function(value)
-                    value = value == "RIGHT" and "RIGHT" or "LEFT"
-                    LastSide()[unit] = value
-                    UP.SetDetachedPortraitSide(unit, value)
-                end }, --[[schema setter: J5.UnitPortrait.Position]]
+                before = function(value) UP.SetDetachedPortraitSide(unit, value == "RIGHT" and "RIGHT" or "LEFT") end
+            }, --[[schema setter: J5.UnitPortrait.Position]]
             scope = unit, meta = Meta(env.ctx, unit, "portrait.position", "portraitMode") } }
 end)
 Specs.AddRow("unit.portrait.portraitsizemode", function(env)

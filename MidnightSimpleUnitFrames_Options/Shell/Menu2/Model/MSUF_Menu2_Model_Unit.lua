@@ -579,6 +579,14 @@ function UnitPage.NormalizePortrait(unit)
     if value ~= "LEFT" and value ~= "RIGHT" then value = "OFF" end
     return value
 end
+-- The mode a portrait switch writes. portraitMode loses the side when it says OFF, so the record keeps a right one until it is on again.
+function UnitPage.SwitchPortrait(conf, on)
+    local side = conf.portraitMode
+    if side ~= "LEFT" and side ~= "RIGHT" then side = conf.portraitSide end
+    side = side == "RIGHT" and "RIGHT" or "LEFT"
+    conf.portraitSide = not on and side == "RIGHT" and side or nil
+    return on and side or "OFF"
+end
 function UnitPage.SetPortraitValue(unit, key, value, reason)
     if key == "portraitMode" then value = MSUF.ProfileFields.SwitchValue(GetConf(unit), key, value, "OFF") end
     M.SetUnitValue(unit, key, value, reason or "MSUF2_PORTRAIT", { preview = true })

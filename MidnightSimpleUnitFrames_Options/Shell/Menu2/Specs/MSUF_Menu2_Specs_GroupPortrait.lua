@@ -83,18 +83,11 @@ end
 -- The Portrait switch row; afterWrite is the page's refresh of the controls it enables.
 local function PortraitSwitchRow(ctx, afterWrite)
     local kind, page = "party", Page()
-    M._msuf2LastGroupPortraitSide = M._msuf2LastGroupPortraitSide or "LEFT"
     return { "sectionSwitch", "portraitMode", nil, { "Portrait" },
         meta = page.DeclarePartySetting(page.GroupControlMeta(ctx, "portrait.enabled"), "portraitMode"), scope = kind, domain = "config",
-        get = function() return Val(kind, "portraitMode", "OFF") ~= "OFF" end,
+        companionWrites = { "gf_party.portraitSide" }, get = function() return Val(kind, "portraitMode", "OFF") ~= "OFF" end,
         customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", set = function(value)
-            local mode = Val(kind, "portraitMode", "OFF")
-            if value then
-                SetPortraitValue(ctx, "portraitMode", M._msuf2LastGroupPortraitSide)
-            else
-                if mode == "LEFT" or mode == "RIGHT" then M._msuf2LastGroupPortraitSide = mode end
-                SetPortraitValue(ctx, "portraitMode", "OFF")
-            end
+            SetPortraitValue(ctx, "portraitMode", M.UnitPage.SwitchPortrait(Conf(kind), value))
             if afterWrite then afterWrite() end
         end }
 end
@@ -235,8 +228,8 @@ local function PortraitOwn(env, key)
     if key == "position" then
         return { "segment", "position", nil, { "Position", P.Lists.position, env.width }, meta = PortraitMeta(ctx, "position", "portraitMode"),
             get = function() return Val("party", "portraitMode", "OFF") == "RIGHT" and "RIGHT" or "LEFT" end,
-            write = { call = Call, keyOnly = true, convert = function(value) return value == "RIGHT" and "RIGHT" or "LEFT" end,
-                before = function(value) M._msuf2LastGroupPortraitSide = value end } --[[schema setter: J5.GroupPortrait.Position]] }
+            write = { call = Call, keyOnly = true,
+                convert = function(value) return value == "RIGHT" and "RIGHT" or "LEFT" end } --[[schema setter: J5.GroupPortrait.Position]] }
     end
     return { "segment", "portraitSizeMode", nil, { "Size mode", P.Lists.sizeMode, env.width },
         get = function()
