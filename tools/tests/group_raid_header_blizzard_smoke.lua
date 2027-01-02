@@ -547,6 +547,34 @@ local function HiddenParentCombat(label, sghSource)
         label .. ": resumed header retained combat lifecycle state")
 end
 
+-- A pooled header returns with fewer members. Under a hidden parent its Show lays out nothing, so the anchor must
+-- not take the size of the old roster.
+local function PooledReturn(label, sghSource)
+    if not sghSource then return end
+    for _, hidden in ipairs({ false, true }) do
+        local world = NewWorld(sghSource, FlatConf("INDEX"), "raid", false)
+        for i = 1, 5 do Add(world.roster, "Member" .. i, 1) end
+        local header = world.GF.SetupHeader("raid", "raid")
+        world.GF.ShowHeaders("raid")
+        local anchor = world.GF.anchors.raid
+        local full = header:GetHeight()
+        Check(anchor:GetHeight() == full, label .. ": five members do not fit the anchor")
+        world.GF.RetireHeader("raid")
+        if hidden then world.env.UIParent:Hide() end
+        world.roster[5], world.roster[4] = nil, nil
+        Check(world.GF.SetupHeader("raid", "raid") == header, label .. ": the pooled header was not reused")
+        world.GF.ShowHeaders("raid")
+        if hidden then
+            Check(header:IsShown() and not header:IsVisible() and header:GetHeight() == full,
+                label .. ": the hidden header laid out early")
+            world.env.UIParent:Show()
+        end
+        Check(header:GetHeight() < full and Missing(world, world:Shown(header)) == "", label .. ": three members not laid out")
+        Check(anchor:GetHeight() == header:GetHeight(), label .. ": anchor " .. anchor:GetHeight() .. " around a "
+            .. header:GetHeight() .. " header, hidden parent " .. tostring(hidden))
+    end
+end
+
 ------------------------------------------------------------------ run
 local runs = MirrorPresent() and ReadBranches() or { { label = "attributes only (no Blizzard UI mirror)" } }
 for _, run in ipairs(runs) do
@@ -557,5 +585,6 @@ for _, run in ipairs(runs) do
     MythicBench(run.label .. " mythic", run.source)
     NameOnlyCombat(run.label .. " name-only", run.source)
     HiddenParentCombat(run.label .. " parent-show", run.source)
+    PooledReturn(run.label .. " pooled return", run.source)
 end
 print(("group_raid_header_blizzard_smoke: ok (%s)"):format(#runs > 1 and (#runs .. " Blizzard branches") or runs[1].label))

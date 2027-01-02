@@ -1839,11 +1839,14 @@ end
 
 local function CompleteHeaderLayoutRebind(header, active, previousHeader, previousDepth,
   key, kind, conf, anchor, totalW, totalH, layoutCount, attrChanged, wasHiddenForLayout, newHeader, reused)
-  if wasHiddenForLayout then header:Show() end
+  -- A new or pooled header is still hidden: without this its anchor would keep the estimate.
+  local appears = newHeader or reused
+  if wasHiddenForLayout or appears then header:Show() end
   --- Filtering and preserved-group layouts can make Blizzard's real secure
   --- footprint differ from the estimate. Re-clamp against the measured header
-  --- once its attributes have synchronously rebuilt the child layout.
-  local measured = header.IsShown and header:IsShown()
+  --- once its attributes have synchronously rebuilt the child layout. Under a
+  --- hidden parent a shown header still has its previous size.
+  local measured = header.IsVisible and header:IsVisible()
   local actualW = measured and header.GetWidth and header:GetWidth() or nil
   local actualH = measured and header.GetHeight and header:GetHeight() or nil
   if actualW and actualH and actualW > 0.5 and actualH > 0.5
@@ -1852,17 +1855,16 @@ local function CompleteHeaderLayoutRebind(header, active, previousHeader, previo
     anchor = EnsureAnchor(key, conf, totalW, totalH)
   end
   local countChanged = header._msufGFLastLayoutCount ~= layoutCount
-  if (attrChanged or countChanged) and header.SetAttribute and not InCombat() then
+  -- The first Show just laid out from these attributes; only an earlier layout needs the nonce.
+  if (attrChanged or countChanged) and not appears and header.SetAttribute and not InCombat() then
     header:SetAttribute("_msufLayoutNonce", (header:GetAttribute("_msufLayoutNonce") or 0) + 1)
   end
   header._msufGFLastLayoutCount = layoutCount
   if active then GF.EndHeaderLayoutRebind(header) end
   -- Attribute writes on a hidden header only update the secure layout recipe.
-  -- SecureGroupHeaderTemplate births its managed children from OnShow, so a
-  -- new/reused hidden header cannot consume the scan here. Runtime shows it and
-  -- performs the one required scan afterward. A visible hide/show rebind can be
-  -- scanned synchronously here and reports that work as already handled.
-  local needsChildScan = newHeader or reused or wasHiddenForLayout == true
+  -- SecureGroupHeaderTemplate births its managed children from OnShow. Shown above,
+  -- a new, pooled or rebound header is scanned here once and reported as handled.
+  local needsChildScan = appears or wasHiddenForLayout == true
   local scanHandled = false
   if needsChildScan and header:IsShown() then
     local scanned, success = GF.ScanHeader(key, kind)
@@ -1943,7 +1945,7 @@ function GF.SetupHeader(key, kind, liveRoster)
   --- anchor; applying the origin-to-center delta here a second time makes the
   --- visible block drift whenever the roster count changes.
   header:SetPoint(point, anchor, point, 0, 0)
-  local ok, scanHandled = GF.RunHeaderLayoutRebind(header, wasHiddenForLayout and GF.ScanHeader ~= nil,
+  local ok, scanHandled = GF.RunHeaderLayoutRebind(header, (wasHiddenForLayout or newHeader or reused) and GF.ScanHeader ~= nil,
     CompleteHeaderLayoutRebind, key, kind, conf, anchor, totalW, totalH, layoutCount,
     attrChanged, wasHiddenForLayout, newHeader, reused)
   if not ok then return nil, false, false end

@@ -703,6 +703,90 @@ Case("collapsed raid block releases its ready-check binding", function()
     assert(VisibleMember(2) == original and gf.FrameForUnit("raid5") == original)
     assert(#raid.eventErrors == 0 and #raid.callMethodErrors == 0 and #raid.violations == 0)
 end)
+Case("returning block measures its anchor", function()
+    local world = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(w)
+        local env = w.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitPowerMax = function() return 100 end
+        env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
+        -- The client counts ancestors; the shared stub answers with the frame's own flag.
+        w.widgets.Methods.IsVisible = function(frame)
+            while frame and frame.shown do frame = frame.parent end
+            return frame == nil
+        end
+        -- Raid slot 1 is the player, so Show player off can drop it from the name list.
+        local isUnit = env.UnitIsUnit
+        env.UnitIsUnit = function(a, b)
+            if w.raid then a, b = a == "player" and "raid1" or a, b == "player" and "raid1" or b end
+            return isUnit(a, b)
+        end
+    end })
+    local gf = world.GF
+    local party, raid = gf.GetConf("party"), gf.GetConf("raid")
+    party.enabled, raid.enabled, raid.showSolo, raid.groupBorderEnabled = true, true, true, true
+    gf.RebuildAll()
+    world:RunDeferred(40)
+    local function Roster(units, peers)
+        if type(units) == "number" then world:SetRaid(units, peers) else world:SetRoster(units) end
+        world:Event("GROUP_ROSTER_UPDATE")
+        world:RunDeferred(40)
+    end
+    local function Check(label, count)
+        local header, anchor, shown = assert(gf.headers.raid, label), gf.anchors.raid, 0
+        for _, child in ipairs(world:Children(header)) do
+            if child:IsShown() and child:GetAttribute("unit") then shown = shown + 1 end
+        end
+        assert(header:IsShown() and shown == count, label .. ": shows " .. shown .. " of " .. count .. " frames")
+        assert(anchor.MSUFGFGroupBorder.top:IsShown(), label .. ": no border")
+        local w, high = header:GetWidth(), header:GetHeight()
+        assert(math.abs(anchor:GetWidth() - w) < .1 and math.abs(anchor:GetHeight() - high) < .1,
+            string.format("%s: border %gx%g around a %gx%g block", label, anchor:GetWidth(), anchor:GetHeight(), w, high))
+    end
+    local five = { "player", "party1", "party2", "party3", "party4" }
+    Roster(5)
+    Check("raid of five", 5)
+    Roster({ "player" })
+    Check("raid to solo", 1)
+    Roster(5)
+    Roster(five)
+    assert(not gf.headers.raid, "party kept the raid block")
+    local updates = world.headerUpdates
+    Roster({ "player" })
+    Check("raid to party to solo", 1)
+    assert(world.headerUpdates - updates <= 2, "returning block laid out " .. world.headerUpdates - updates .. " times")
+    Roster(five)
+    world:EnterCombat()
+    Roster({ "player" })
+    world:LeaveCombat()
+    world:RunDeferred(40)
+    Check("party left in combat", 1)
+    raid.showPlayer = false
+    Roster({ "player", "party1", "party2" })
+    Roster(3, { 2, 3 })
+    Check("party to raid without the player", 2)
+    Roster({ "player", "party1", "party2" })
+    raid.showPlayer = true
+    Roster(3, { 2, 3 })
+    Check("party to raid with the player", 3)
+    -- Under a hidden parent the native header keeps its old layout until the parent returns.
+    local function HiddenRoster(units)
+        local parent = world.widgets.UIParent
+        parent.shown = false
+        Roster(units)
+        parent.shown = true
+        for _, header in ipairs(world.headers) do
+            if header.shown then header.scripts.OnShow(header) end
+        end
+        world:RunDeferred(40)
+    end
+    Roster(5)
+    Roster(five)
+    HiddenRoster(3)
+    Check("raid of three returns under a hidden parent", 3)
+    HiddenRoster(5)
+    Check("shown raid grows under a hidden parent", 5)
+    assert(#world.eventErrors == 0 and #world.callMethodErrors == 0 and #world.violations == 0)
+end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")
 print("PASS group_outer_refresh_contract " .. flavor .. ": real layout/visual/regen/priority refreshes")
