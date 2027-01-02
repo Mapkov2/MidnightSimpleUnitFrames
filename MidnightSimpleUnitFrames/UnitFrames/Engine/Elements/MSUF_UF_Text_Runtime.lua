@@ -1795,6 +1795,11 @@ end
 function NameText.Disable(frame)
   -- Health would bring a name that is hidden on death back with the resurrection.
   if frame then frame._msufNameStatusHidden = nil end
+  if frame and frame.nameText then
+    -- Aura name overlays copy this text, and nobody updates it while the name is off.
+    frame._msufNameTextUnit = nil
+    SetNameTextCached(frame, "")
+  end
   SetShownCached(frame and frame.nameText, false)
   SetShownCached(frame and frame._msufNameDotsFS, false)
 end

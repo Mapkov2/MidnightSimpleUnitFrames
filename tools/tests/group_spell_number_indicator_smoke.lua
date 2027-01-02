@@ -24,9 +24,24 @@ local function NumericRuleFormatter()
     return formatter
 end
 
+local names = {} -- the name overlay part fills it; every other unit keeps the harness answers
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
     env.MAX_BOSS_FRAMES = 5
+    -- The runtime captures these while it loads.
+    local unitName, unitExists = env.UnitName, env.UnitExists
+    env.UnitName = function(unit)
+        if names[unit] then return names[unit], nil end
+        return unitName(unit)
+    end
+    env.UnitExists = function(unit) return names[unit] ~= nil or unitExists(unit) end
+    env.UnitIsConnected = env.UnitExists
+    -- Edit Mode inputs the widget stub lacks.
+    for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets", "SetMaxLetters",
+        "ClearFocus", "SetCursorPosition", "HighlightText", "SetAutoFocus" }) do
+        h.widgets.Methods[name] = h.widgets.Methods[name] or function() end
+    end
+    env.GetCursorPosition = function() return 0, 0 end
     if classic then
         local auras = env.C_UnitAuras
         local function Has(unit, filter) return unit == "party1" and filter:find("HELPFUL", 1, true) ~= nil end
@@ -334,4 +349,145 @@ local function CheckEdits(marker)
 end
 CheckEdits(true)
 CheckEdits(nil) -- older numeric keys also expose the editable list
+
+-- Name Overlay copies the frame's name. With the name switched off it shows none, as after a reload.
+local sealed = false
+names.party1, names.target = "Anna", "Anna"
+h.widgets.Methods.CanBeAccessedInContext = function() return not sealed end
+local db = env.MSUF_DB
+-- The range poll of a live target repeats for as long as it is on, so the queue would never run empty.
+db.target.showName, db.target.rangeFadeEnabled = true, false
+local auras = A3.EnsureDB()
+auras.perUnit.target = auras.perUnit.target or {}
+local lane = auras.perUnit.target
+lane.enabled, lane.overrideSharedLayout, lane.layoutShared = true, true, lane.layoutShared or {}
+lane.layoutShared.showDebuffs, lane.layoutShared.debuffFrameEffectType = true, "namecolor"
+conf.spellIndicators.specs[spec] = { Rejuvenation = { enabled = true, onlyOwn = true, color = { 1, 0, 0, 1 },
+    frame = { type = "namecolor", color = { 1, 0, 1, 1 } } } }
+conf.showName = true
+
+local function Member()
+    for _, frame in ipairs(h:Children(GF.headers.party)) do if frame.MSUFUnitKey == "party1" then return frame end end
+end
+local function Overlay(frame)
+    if classic then
+        h:Event("UNIT_AURA", "party1", { isFullUpdate = true })
+        h:RunTimers()
+    end
+    for _, button in ipairs(h.widgets.frames) do
+        local drawn = button._msufA3ClassicFrameEffectRoot
+        if drawn and drawn._name and drawn._msufA3EffectDrawn and button._msufA3ClassicFrameEffectFrame == frame then
+            return drawn._name:GetText() or ""
+        end
+    end
+    for button in pairs(frame._msufA3SpellIndicatorEffectButtons or {}) do
+        local overlay = button._msufA3SpellIndicatorNameOverlay
+        if overlay and overlay._msufA3NameSource then return overlay:GetText() or "" end
+    end
+end
+local function Expect(frame, want, label)
+    if want ~= "" then
+        local name = frame.nameText:GetText()
+        assert(frame.nameText:IsShown() and name == want, ("%s, %s: the frame itself shows %s instead of %q")
+            :format(frame.MSUFUnitKey, label, tostring(name), want))
+    end
+    local shown = Overlay(frame)
+    assert(shown == want, ("%s, %s: the name overlay shows %s instead of %q")
+        :format(frame.MSUFUnitKey, label, tostring(shown), want))
+end
+--- The requests of the menu's Show Name switches.
+local function Switch(key, on)
+    local service = h.core.ApplyService
+    if key == "target" then
+        db.target.showName = on
+        service.RequestUnitDomains("target", "MSUF2_SHOW_NAME_TEXT")
+    else
+        conf.showName = on
+        service.RequestGroup("party", "font", "GF_PAGE")
+    end
+    h:RunDeferred()
+end
+local function Rename(frame, name)
+    names[frame.MSUFUnitKey] = name
+    h:Event(frame.MSUFUnitKey == "target" and "PLAYER_TARGET_CHANGED" or "UNIT_NAME_UPDATE", frame.MSUFUnitKey)
+    h:RunDeferred()
+end
+Apply()
+h.core.UF.Config.Refresh()
+h.core.UF.Apply("target")
+A3.EnableFrame(h.core.UF.frames.target)
+h:Event("UNIT_NAME_UPDATE", "party1")
+h:Event("PLAYER_TARGET_CHANGED")
+h:RunDeferred()
+-- The Classic unit lanes draw no frame effect.
+for _, frame in ipairs(classic and { Member() } or { Member(), h.core.UF.frames.target }) do
+    local key = frame.MSUFUnitKey
+    Expect(frame, "Anna", "name on")
+    Rename(frame, "Berta")
+    Expect(frame, "Berta", "name on, next name")
+    Switch(key, false)
+    Expect(frame, "", "name off")
+    Rename(frame, "Carla")
+    Expect(frame, "", "name off, next name")
+    Switch(key, true)
+    Expect(frame, "Carla", "name on again")
+    if not classic then
+        -- A sealed aura button refuses the write; the end of the restriction delivers it.
+        sealed = true
+        Switch(key, false)
+        sealed = false
+        h:Event("ADDON_RESTRICTION_STATE_CHANGED")
+        h:Event("PLAYER_REGEN_ENABLED")
+        Expect(frame, "", "name switched off while sealed")
+        Switch(key, true)
+        Expect(frame, "Carla", "name on after the restriction")
+    end
+end
+
+-- Edit Mode stands in for an absent target and hands the frame back. A name switched off in between stays away.
+local target, editor = h.core.UF.frames.target, h.core.PublicGlobals.MSUF_EM2.State
+local function Effect(kind)
+    lane.layoutShared.debuffFrameEffectType = kind
+    h.core.ApplyService.RequestAuras("target", "MSUF2_AURAS")
+    h:RunDeferred()
+end
+local toggleMotion = h.core.PublicGlobals.MSUF_TogglePreviewAnimation
+local function MotionTick()
+    local driver
+    for _, frame in ipairs(h.widgets.frames) do if frame.frameName == "MSUF_PreviewAnimationDriver" then driver = frame end end
+    assert(driver:GetScript("OnUpdate"), "the preview animation stopped early")(driver, 0.06)
+end
+for _, case in ipairs({ { "name kept in Edit Mode" }, { "name switched off in Edit Mode", off = true },
+    { "name switched off while Motion runs", off = true, motion = true },
+    { "name switched off, next target inside Edit Mode", off = true, inside = true } }) do
+    local label, off = case[1], case.off == true
+    Rename(target, "Anna")
+    Rename(target, nil)
+    assert(editor.Enter("target"))
+    h:RunDeferred()
+    assert(target._msufPreviewAnimUnitRestore, "Edit Mode shows no stand-in for the absent target")
+    if case.motion then
+        assert(toggleMotion("edit_mode"))
+        MotionTick()
+    end
+    if off then Switch("target", false) end
+    if case.motion then MotionTick() end
+    if case.inside then Rename(target, "Carla") end
+    editor.Exit()
+    h:RunDeferred()
+    assert(not target._msufPreviewAnimUnitRestore, "the stand-in outlived Edit Mode")
+    Rename(target, "Berta")
+    local want = off and "" or "Berta"
+    assert(target.nameText:GetText() == want and target.nameText:IsShown() == not off,
+        label .. ": the frame holds " .. tostring(target.nameText:GetText()))
+    if not classic then
+        -- The parked buttons of the first effect come back with a fresh copy of the name.
+        Effect("border")
+        Effect("namecolor")
+        Expect(target, want, label)
+    end
+    Switch("target", true)
+    assert(target.nameText:GetText() == "Berta" and target.nameText:IsShown(), label .. ": the name did not come back")
+    if not classic then Expect(target, "Berta", label .. ", on again") end
+end
 print("group_spell_number_indicator_smoke " .. flavor .. ": PASS")

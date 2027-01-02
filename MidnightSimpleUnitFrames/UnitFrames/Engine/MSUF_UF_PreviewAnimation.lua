@@ -673,10 +673,13 @@ local function RestoreUnitFrame(frame, refreshRuntime)
   local prediction = MSUF.UF.Elements.Prediction
   if prediction then prediction.InvalidatePreviewBarValues(frame) end
   frame._msufPreviewNameText = restore.previewNameText
-  frame._msufNameTextUnit = restore.nameTextUnit
-  frame._msufNameStatusUnit = restore.nameStatusUnit
-  frame._msufNameStatusHidden = restore.nameStatusHidden
-  RestoreFontStringState(restore.nameText)
+  -- A name switched off meanwhile stays cleared: aura name overlays copy it.
+  if MSUF.UF.FrameIsElementEnabled(frame, "NameText") then
+    frame._msufNameTextUnit = restore.nameTextUnit
+    frame._msufNameStatusUnit = restore.nameStatusUnit
+    frame._msufNameStatusHidden = restore.nameStatusHidden
+    RestoreFontStringState(restore.nameText)
+  end
   RestoreTextRuntimeState(restore)
   RestoreStatusIcon(frame.combatStateIndicatorIcon)
   RestoreStatusIcon(frame.incomingResIndicatorIcon or frame.resurrectIcon)
