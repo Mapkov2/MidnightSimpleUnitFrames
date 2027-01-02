@@ -473,6 +473,56 @@ Case("health", function()
         -- Foreground opacity is applied to the native fill texture, independently of its status-bar tint.
         function() return assert(Health(player):GetStatusBarTexture(), "missing health fill texture"):GetAlpha() end, 0.37)
 end)
+Case("extra-health-bar-opacity", function()
+    -- Health bar opacity belongs to the health bar alone: the extra health bar is solid in the game and in the editor preview.
+    local conf, bars, wrong = env.MSUF_DB.player, env.MSUF_DB.bars, {}
+    local enabled, mode, opacity, scheme = bars.playerHPBarEnabled == true, bars.playerHPBarColorMode or "GLOBAL", conf.hpBarAlpha or 1, conf.healthColorMode or "GLOBAL"
+    local ownR, ownG, ownB = conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB
+    local function Set(key, value)
+        Rows.Show(mw, "player", key)._msuf2CommandAction.set(value)
+        Settle()
+    end
+    local function Tint(bar) return ("%.2f %.2f %.2f"):format(bar:GetStatusBarColor()) end
+    local function Opacity(bar) return select(4, bar:GetStatusBarColor()) end
+    local function Check(look, alpha)
+        h:Event("UNIT_HEALTH", "player")
+        h:RunTimers()
+        local editor = M.cache.uf_editor
+        local health, extra = editor.editorUI.unitBox.mock._body.hpBar, editor.barsPainter.PHP.bar
+        local live = ns.UF.PlayerHP.State.bar
+        assert(Opacity(health) == alpha and Opacity(Health(player)) == alpha, look .. ": a health bar lost its own opacity")
+        assert(Opacity(live) == 1, look .. ": the live extra bar is not solid")
+        if Opacity(extra) ~= 1 then
+            wrong[#wrong + 1] = ("%s, health at %d %%: the preview's extra bar is at %d %%"):format(look, alpha * 100, Opacity(extra) * 100)
+        end
+        return Tint(extra), Tint(health), Tint(live)
+    end
+    Set("bars.playerHPBarEnabled", true)
+    Set("bars.playerHPBarColorMode", "GLOBAL")
+    for _, alpha in ipairs({ 1, 0.85, 0.3 }) do
+        Set("player.hpBarAlpha", alpha)
+        local extra, health = Check("Global", alpha)
+        assert(extra == health, "Global does not follow the health bar's color")
+    end
+    conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB = 0.9, 0.2, 0.6
+    Set("player.healthColorMode", "unified")
+    local extra, health = Check("Global with an own color", 0.3)
+    assert(health == "0.90 0.20 0.60" and extra == health, "Global lost the Player's own color: " .. extra .. ", health " .. health)
+    for _, choice in ipairs({ "CLASS", "DARK", "GRADIENT" }) do
+        Set("bars.playerHPBarColorMode", choice)
+        local shown, _, live = Check(choice, 0.3)
+        assert(choice ~= "CLASS" or shown == live and shown ~= health, "Class Color differs from the game: " .. shown .. ", live " .. live)
+    end
+    Set("bars.playerHPBarColorMode", "GLOBAL")
+    assert(Check("Global again", 0.3) == health, "Global did not come back")
+    Set("player.healthColorMode", scheme)
+    conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB = ownR, ownG, ownB
+    Set("player.hpBarAlpha", opacity)
+    Set("bars.playerHPBarColorMode", mode)
+    Set("bars.playerHPBarEnabled", enabled)
+    M.ClearHistory()
+    assert(#wrong == 0, table.concat(wrong, "\n"))
+end)
 Case("castbar-name-shortening", function()
     local general = env.MSUF_DB.general
     local saved = general.castbarSpellNameShortening

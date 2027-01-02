@@ -115,7 +115,8 @@ function MSUF.CPBuilders.NewAuxiliarySurface(owner)
         return common.PreviewHealthGradientColor(self.owner.MSUFSpec.health, self.sample.hp)
     end
     sampleCommon.ApplyHealthStatusColor = function(bar)
-        bar:SetStatusBarColor(self.owner.hpBar:GetStatusBarColor())
+        -- Only the color: the fourth value is the health bar's own opacity, which the live extra bar never takes.
+        common.SetFillColor(bar, self.owner.hpBar:GetStatusBarColor())
     end
     local env = { sample = true, CP = self.CP, PHP = self.PHP, AM = self.AM, _cpDB = self.db, db = self.db,
         Common = sampleCommon, Ownership = self.ownership, events = SAMPLE_EVENTS, CreateFrame = SampleFrame, NotSecret = MSUF.Secrets.NotSecret,
