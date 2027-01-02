@@ -360,6 +360,11 @@ local function SettleSavedVariables(loadedNow)
     ArchivePre6Profiles()
     SettleLifecycleState()
     SettleProfileCheck()
+    -- Decide before setup creates profiles. A fresh install must stay exempt
+    -- even when the first menu open is on a later login or another character.
+    if globalDB.global.menuStyle8 == nil then
+        globalDB.global.menuStyle8 = hadSavedState and "pending" or "fresh"
+    end
 end
 
 local FirstLoad = MSUF.FirstLoad6 or {}

@@ -1174,6 +1174,11 @@ local function InstallWindowShortcuts(f)
     f:SetScript("OnKeyDown", function(self, key)
         if M.IsConfigCombatLocked and M.IsConfigCombatLocked() then return end
         if InCombatLockdown and InCombatLockdown() then return end
+        if M.IsPromptShown("MSUF2_MENU_STYLE_8") then
+            if key == "ESCAPE" then M.HideSlashMenuAndMinibar(self) end
+            self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+            return
+        end
         if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
             RestoreWindowKeyboardPropagation(self)
             return
@@ -1281,6 +1286,7 @@ local function InstallWindowLifecycle(state)
         M.UpdateMenuCombatListener()
     end)
     f:SetScript("OnHide", function()
+        M.HidePrompt("MSUF2_MENU_STYLE_8")
         M.FlushSlider()
         if M.CancelEditorReset then M.CancelEditorReset() end
         SetEditorMenuVisible(false)

@@ -42,11 +42,98 @@ do
                 { __index = env.Enum })
         end })
     local m, popup = menu.M, nil
+    -- The three slices share one gradient. A different paint on one texture
+    -- must be repaired in isolation on the next otherwise identical refresh.
+    do
+        local theme, env = m.Theme, menu.env
+        local owner = env.CreateFrame("Frame", nil, env.UIParent)
+        owner:SetSize(102, 24)
+        local fill = theme.CreateSuperellipseLayers(owner)
+        local base = { .3, .4, .5, .8 }
+        local calls = 0
+        local function Gradient(self, direction, ...)
+            calls = calls + 1
+            self.gradientAlpha = { direction, ... }
+        end
+        fill.L.SetGradientAlpha, fill.M.SetGradientAlpha, fill.R.SetGradientAlpha = Gradient, Gradient, Gradient
+        theme.SetFillGradient(fill, base)
+        local first = fill.L.gradientAlpha
+        assert(first[1] == "VERTICAL" and first[5] == .8 and calls == 3)
+        theme.SetFillGradient(fill, base)
+        assert(calls == 3, "repainted an unchanged gradient")
+        theme.ApplyTextureGradient(fill.M, "HORIZONTAL", base, base, true)
+        theme.SetFillGradient(fill, base)
+        assert(calls == 5 and fill.M.gradientAlpha[1] == "VERTICAL" and fill.M.gradientAlpha[2] == first[2],
+            "one slice kept a stale gradient or invalidated its neighbours")
+        base[1] = .7
+        theme.SetFillGradient(fill, base, .2, -.1, .5)
+        assert(calls == 8 and fill.R.gradientAlpha[2] ~= first[2] and fill.R.gradientAlpha[5] == .4)
+        -- The other client path passes one pair of Color objects to all three pieces.
+        local oldColor, made = env.CreateColor, 0
+        env.CreateColor = function(r, g, b, a)
+            made = made + 1
+            return { r, g, b, a }
+        end
+        local function Paint(self, direction, top, bottom)
+            calls = calls + 1
+            self.firstColor, self.lastColor = top, bottom
+            assert(direction == "VERTICAL")
+        end
+        for _, piece in ipairs({ fill.L, fill.M, fill.R }) do
+            piece.SetGradientAlpha, piece.SetGradient = false, Paint
+        end
+        base[1] = .312345
+        theme.SetFillGradient(fill, base)
+        theme.SetFillGradient(fill, base)
+        fill.R._msuf2TextureMode = nil
+        theme.SetFillGradient(fill, base)
+        env.CreateColor = oldColor
+        local colors = theme.controlGradientScale == 0 and 1 or 2
+        assert(made == colors and calls == 12 and fill.L.firstColor == fill.M.firstColor and fill.M.lastColor == fill.R.lastColor,
+            "a shared gradient rebuilt its colors or repainted unchanged slices")
+        owner:Hide()
+    end
     menu.env.StaticPopup_ShowCustomGenericConfirmation = function(data) popup = data end
+    local catalog = menu.core.MSUF_Auras3.IconSkins
+    local list, builds = catalog.List, 0
+    catalog.List = function() builds = builds + 1 return list() end
     assert(menu:OpenNativePage("icon_skins") ~= false)
     menu:RunTimers()
-    m.cache.icon_skins.skinsUI.Show("look")
+    local ui = m.cache.icon_skins.skinsUI
+    do
+        -- One style per product, every icon painted. An unchanged refresh must
+        -- leave both the strip and the gallery anchored where they are.
+        local engine, reads, paints, anchors = menu.core.MSUF_Auras3, 0, 0, 0
+        local style, paint = m.AurasPage.ProductIconStyle, engine.ApplyIconStyleSkinned
+        local sample, tile = ui.samples[1], ui.filteredTiles[1]
+        local icon = sample.icons[1]
+        local iconPoint, tilePoint = icon.SetPoint, tile.SetPoint
+        local total = 0
+        for _, group in ipairs(ui.samples) do total = total + #group.icons end
+        m.AurasPage.ProductIconStyle = function(...) reads = reads + 1 return style(...) end
+        engine.ApplyIconStyleSkinned = function(...) paints = paints + 1 return paint(...) end
+        icon.SetPoint = function(...) anchors = anchors + 1 return iconPoint(...) end
+        tile.SetPoint = function(...) anchors = anchors + 1 return tilePoint(...) end
+        ui.Refresh()
+        icon.SetPoint, tile.SetPoint = iconPoint, tilePoint
+        m.AurasPage.ProductIconStyle, engine.ApplyIconStyleSkinned = style, paint
+        assert(paints == total and reads == #ui.samples and anchors == 0,
+            ("skin refresh used %d styles, %d paints and %d anchors for %d rows / %d icons")
+                :format(reads, paints, anchors, #ui.samples, total))
+        local all = ui.tileCount
+        ui.familyBar.buttons[2]:Click("LeftButton")
+        assert(ui.tileCount > 0 and ui.tileCount < all, "gallery did not filter the current rows")
+        for i = 1, ui.tileCount do
+            local item = ui.filteredTiles[i]
+            assert(item:IsShown() and (item.family == "Shadow" or item.skinId == "CUSTOM"))
+        end
+        ui.familyBar.buttons[1]:Click("LeftButton")
+        assert(ui.tileCount == all and ui.filteredTiles[1] == tile, "gallery lost tiles after filtering")
+    end
+    ui.Show("look")
     menu:RunTimers()
+    catalog.List = list
+    assert(builds <= 1, "rebuilt the skin catalog " .. builds .. " times on open")
     local A3, model = menu.core.MSUF_Auras3, m.AurasParts.Model
     local SAVED = { "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor", "styleShadowEnabled",
         "styleShadowSize", "styleShadowColor" }
@@ -152,11 +239,55 @@ do
     if follows ~= 3 then wrong[#wrong + 1] = "External Defensives keep shadow size " .. tostring(follows) end
     table.sort(wrong)
     assert(#wrong == 0, "Icon Skins\n" .. table.concat(wrong, "\n"))
+    -- A caller owns its public list. Menu choices must follow later catalog edits.
+    local page = m.IconSkinsPage
+    local public = catalog.List()
+    public[1].text = "changed"
+    assert(page.ProductValues("buff")[2].text ~= "changed")
+    local function Last()
+        local items = page.ProductValues("buff")
+        return items[#items]
+    end
+    assert(catalog.Register("TEST_SKIN", { layers = {}, text = "First" }))
+    assert(Last().text == "First")
+    catalog.AssignFamilies({ { "TEST_", "Metal" } })
+    assert(Last().family == "Metal")
+    assert(catalog.Register("TEST_SKIN", { layers = {}, text = "Replaced" }))
+    assert(Last().text == "Replaced")
+    local shape = "RECTANGLE"
+    assert(page.RegisterArea({ key = "testShape", group = "Test", label = "Test", shape = function() return shape end,
+        read = function() return "DEFAULT" end, write = function() return false end }))
+    local function OffersTestSkin()
+        for _, item in ipairs(page.ProductValues("testShape")) do
+            if item.value == "TEST_SKIN" then return true end
+        end
+        return false
+    end
+    assert(OffersTestSkin(), "fixed square area cannot find its skin")
+    shape = "CIRCLE"
+    assert(not OffersTestSkin(), "fixed area reused choices for its former shape")
+    shape = "RECTANGLE"
+    assert(OffersTestSkin(), "fixed area did not recover its square choices")
+    local label = page.ProductValues("buff")[1].text
+    page.SelectDefault("TEST_SKIN")
+    assert(page.ProductValues("buff")[1].text ~= label, "default skin label stayed stale")
 end
 local mw = World.Open(root, client, { open = false, keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = UnitInputs })
 local M = mw.M
 local GLOBAL = "all frames"
+-- Cold launcher work belongs to the window. Opening a real editor below must
+-- still populate every row without relying on prebuilt unit or group catalogs.
+do
+    local scope, decodes = M.EditorCatalog.Scope, 0
+    M.EditorCatalog.Scope = function(...) decodes = decodes + 1 return scope(...) end
+    for _ = 1, 200 do
+        if M.PrepareLauncherWindow() then break end
+    end
+    M.EditorCatalog.Scope = scope
+    assert(M.frame and not M.frame:IsShown(), "launcher did not finish its hidden window")
+    assert(decodes == 0, "launcher decoded " .. decodes .. " unrequested editor scopes")
+end
 assert(mw:OpenNativePage("home") ~= false)
 mw:RunTimers()
 local db = mw.env.MSUF_DB

@@ -22,6 +22,7 @@ local BLACK = { 0, 0, 0, 1 }
 local DEFAULT_GLOSS = { 1, 1, 1, 0.12 }
 
 local registry, order = {}, {}
+local menuItems
 -- Whether IconShape's painter takes the skin path yet (Shape.MarkSkinsLive).
 local skinsLive = false
 
@@ -51,6 +52,7 @@ function Skins.Register(id, def)
         end
     end
     registry[id] = def
+    menuItems = nil
     return true
 end
 
@@ -72,6 +74,7 @@ end
 
 --- Gallery families by id prefix (the catalog's table; the first match wins).
 function Skins.AssignFamilies(families)
+    menuItems = nil
     for i = 1, #order do
         local def = registry[order[i]]
         for j = 1, #families do
@@ -103,6 +106,13 @@ function Skins.List()
         end
     end
     return items
+end
+
+-- Menu consumers only read this snapshot. List() still gives other callers
+-- independent records. Atlas availability is fixed by IconShape for the session.
+function Skins.MenuItems()
+    if not menuItems then menuItems = Skins.List() end
+    return menuItems
 end
 
 local function InCombatNow()

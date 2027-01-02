@@ -382,6 +382,61 @@ end
 local function AskAppearanceReload()
     M.ShowReloadPrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED", M.Tr("The menu appearance preset applies after a reload.\n\nReload now?"))
 end
+local function SetMenuMaterial(value)
+    SetG("menuAppearancePreset", value, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+    SetG("menuAccent", "midnight", "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+    SetG("menuAccentTintSurfaces", false, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+end
+-- Ask once per account. The appearance itself stays with the active profile.
+function M.OfferMenuStyle8(window)
+    local account = MSUF_GlobalDB and MSUF_GlobalDB.global
+    if not account or account.menuStyle8 ~= "pending" then return end
+    if not window:IsShown() or M.IsPromptShown("MSUF2_MENU_STYLE_8") or MSUF.SuiteLink.InstallerBusy()
+        or (M.activeKey == "home" and M.DashboardShowsSetup()) then return end
+    local general = M.GetGeneralDB()
+    local plain = ReadAccentMode() == "midnight" and not MSUF.MenuSkin.IsActive()
+    local function Choose(style)
+        if style and (not plain or general.menuAppearancePreset ~= style) then
+            M.RunWithHistory(M.Tr("Menu appearance preset"), "general:menuAppearancePreset", function()
+                SetMenuMaterial(style)
+                SetG("mapkoSkinMenus", false, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+            end, "general")
+            M.Refresh()
+        end
+        general = nil
+        account.menuStyle8 = "answered"
+        if style and (not plain or style ~= T.menuAppearancePreset) then AskAppearanceReload() end
+    end
+    local prompt = M.ShowPrompt("MSUF2_MENU_STYLE_8", {
+        text = M.Tr("Try the new dark gray menu with blue accents in MSUF 8.0? You can change your choice later in Miscellaneous."),
+        accept = "Modern MSUF", cancel = M.Tr("My Current Setup"),
+        hideOnEscape = false,
+        canAnswer = function()
+            if not window:IsShown() or M.BlockCombatAction() then return false end
+            if general ~= M.GetGeneralDB() then
+                M.HidePrompt("MSUF2_MENU_STYLE_8")
+                M.OfferMenuStyle8(window)
+                return false
+            end
+            return true
+        end,
+        onAccept = function() Choose("modernMSUF") end,
+        onCancel = function() Choose(nil) end,
+    })
+    prompt:ClearAllPoints()
+    prompt:SetPoint("CENTER", window, "CENTER")
+    -- Cover only the menu. The shade disappears with the question, including on combat hide.
+    if not prompt.menuShade then
+        local shade = CreateFrame("Frame", nil, prompt)
+        shade:SetAllPoints(window)
+        shade:EnableMouse(true)
+        local tint = shade:CreateTexture(nil, "BACKGROUND")
+        tint:SetAllPoints()
+        tint:SetColorTexture(0, 0, 0, 0.45)
+        prompt.menuShade = shade
+    end
+    prompt.menuShade:SetFrameLevel(prompt:GetFrameLevel() - 1)
+end
 local function AccentReloadCheck()
     local applied = T._menuAccentApplied
     local sig = type(T.MenuAccentSignature) == "function" and T.MenuAccentSignature(M.GetGeneralDB and M.GetGeneralDB()) or nil
@@ -512,9 +567,7 @@ function MiscSection.MenuAccent(s)
             end,
             function(value)
                 if T.IsMenuMaterial(value) then
-                    SetG("menuAppearancePreset", value, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
-                    SetG("menuAccent", "midnight", "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
-                    SetG("menuAccentTintSurfaces", false, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+                    SetMenuMaterial(value)
                 elseif IsAccentMode(value) then
                     -- Legacy color presets keep the chosen materials and saved custom color.
                     KeepMenuMaterial()

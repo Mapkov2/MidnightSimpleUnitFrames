@@ -325,7 +325,7 @@ end
 -- Only the complete, hidden window is published. If combat interrupts the
 -- launcher, the next safe visit resumes the same named frames.
 local building
-local function AdvanceWindow(launcher)
+local function AdvanceWindow()
     local state = building
     if not state then
         SeedMenuScaleForScreen()
@@ -338,21 +338,9 @@ local function AdvanceWindow(launcher)
     elseif not state.buildRows then
         state.buildRows = BuildWindowChrome(state)
     else
-        -- Decode the two landing scopes on separate spinner frames. Parts owns the
-        -- normal editor cache. No page, search index or preview is built here.
-        if not state.navReady then
-            if state.buildRows() then return end
-            state.navReady = true
-            if launcher and not M.LooksPage.Off("units") then
-                M.EditorShell.Module("unitframes").adapter.Parts("player")
-                return
-            end
-        end
-        if launcher and not state.groupsReady and not M.LooksPage.Off("groups") then
-            state.groupsReady = true
-            M.EditorShell.Module("groupframes").adapter.Parts("party")
-            return
-        end
+        -- Home and Looks use the tab labels only. The first actual editor
+        -- request builds and caches just its own scope.
+        if state.buildRows() then return end
         BuildWindowToolbar(state)
         InstallWindowStatusRuntime(state)
         InstallWindowLifecycle(state)
@@ -372,7 +360,7 @@ function M.PrepareLauncherWindow()
         EnsurePersistentMenuState()
         M.ApplyLocaleSelection()
     end
-    AdvanceWindow(true)
+    AdvanceWindow()
     return M.frame ~= nil
 end
 M.Assign(M, {
@@ -445,6 +433,9 @@ function M.Open(pageKey)
         local exact = focus and not focus.consumed and focus.pageKey == page
         if exact or not M.EditorPilot.Navigate(page) then M.SelectPage(page) end
     end
+    -- OnShow also runs for the launcher's empty shell and for setup previews.
+    -- Only offer a style once the requested menu page is actually open.
+    M.OfferMenuStyle8(M.frame)
     RaiseForeverPadCursor()
     return true
 end

@@ -262,6 +262,12 @@ end
 MSUF.ApplyClassicMenuTheme = function(T)
     -- Appearance presets own materials as well as colors. Resolve before any
     -- renderer captures tokens; switching presets uses the existing reload flow.
+    -- Modern became the default in beta 7. Earlier accounts keep the old
+    -- implicit Blue until they select a material, even before the first prompt.
+    local first = MSUF.FirstLoad6 and MSUF.FirstLoad6:GetState()
+    local account = MSUF_GlobalDB and MSUF_GlobalDB.global
+    local beta = first and tonumber((first.firstSeenVersion or ""):match("^v?8%.0%.0%-beta(%d+)"))
+    local legacyBlue = first and account and account.menuStyle8 ~= "fresh" and not (beta and beta >= 7)
     T.defaultMenuAppearancePreset = MSUF.Client.IsForever == true and "classicGlass" or "modernMSUF"
     function T.IsMenuMaterial(value)
         return value == "modernMSUF" or value == "midnightBlue" or value == "classicGlass" or value == "midnightDark"
@@ -269,10 +275,9 @@ MSUF.ApplyClassicMenuTheme = function(T)
     function T.GetMenuAppearancePreset(g)
         local saved = type(g) == "table" and g.menuAppearancePreset
         if T.IsMenuMaterial(saved) then return saved end
-        -- Old Blue profiles upgrade on read. A deliberate return to Blue has its own persistent key.
         if saved == "midnight" or (not saved and T.defaultMenuAppearancePreset == "modernMSUF") then
             local accent = type(g) == "table" and g.menuAccent
-            if accent and accent ~= "midnight" then return "midnightBlue" end
+            if legacyBlue or (accent and accent ~= "midnight") then return "midnightBlue" end
             return "modernMSUF"
         end
         return T.defaultMenuAppearancePreset

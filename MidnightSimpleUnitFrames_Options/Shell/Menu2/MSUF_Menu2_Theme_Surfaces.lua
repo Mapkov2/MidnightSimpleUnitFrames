@@ -98,13 +98,7 @@ end
 local function ShadeColor(c, amount, alphaMul)
     return ShadeColorInto({}, c, amount, alphaMul)
 end
-local function ApplyTextureGradient(tex, orientation, fromColor, toColor, preserveTexture)
-    if not tex then return false end
-    fromColor = fromColor or T.colors.panel2 or DEFAULT_PANEL_COLOR
-    toColor = toColor or fromColor
-    orientation = orientation or "VERTICAL"
-    local fr, fg, fb, fa = fromColor[1] or 0, fromColor[2] or 0, fromColor[3] or 0, fromColor[4] or 1
-    local tr, tg, tb, ta = toColor[1] or 0, toColor[2] or 0, toColor[3] or 0, toColor[4] or 1
+local function ApplyGradientValues(tex, orientation, preserveTexture, fr, fg, fb, fa, tr, tg, tb, ta)
     if tex._msuf2TextureMode == "gradient"
         and tex._msuf2GradientOrientation == orientation
         and tex._msuf2GradientFR == fr
@@ -143,6 +137,27 @@ local function ApplyTextureGradient(tex, orientation, fromColor, toColor, preser
     end
     return false
 end
+local function ApplyTextureGradient(tex, orientation, fromColor, toColor, preserveTexture)
+    if not tex then return false end
+    fromColor = fromColor or T.colors.panel2 or DEFAULT_PANEL_COLOR
+    toColor = toColor or fromColor
+    orientation = orientation or "VERTICAL"
+    local fr, fg, fb, fa = fromColor[1] or 0, fromColor[2] or 0, fromColor[3] or 0, fromColor[4] or 1
+    local tr, tg, tb, ta = toColor[1] or 0, toColor[2] or 0, toColor[3] or 0, toColor[4] or 1
+    return ApplyGradientValues(tex, orientation, preserveTexture, fr, fg, fb, fa, tr, tg, tb, ta)
+end
+
+-- All three pieces use the same gradient and keep their original texture and UVs.
+-- A standalone paint replaces the stamp on that piece, leaving its neighbours valid.
+local function PaintSlice(tex, stamp, first, last)
+    if first then
+        tex:SetGradient("VERTICAL", first, last)
+    else
+        tex:SetGradientAlpha("VERTICAL", stamp[1], stamp[2], stamp[3], stamp[4], stamp[5], stamp[6], stamp[7], stamp[8])
+    end
+    tex._msuf2TextureMode = stamp
+end
+
 local function SetFillGradient(fill, baseColor, amountTop, amountBottom, alphaMul)
     if not fill then return end
     baseColor = baseColor or T.colors.pillBase or T.colors.panel2 or DEFAULT_PANEL_COLOR
@@ -152,37 +167,49 @@ local function SetFillGradient(fill, baseColor, amountTop, amountBottom, alphaMu
         amountTop, amountBottom = amountTop * T.controlGradientScale, amountBottom * T.controlGradientScale
     end
     alphaMul = alphaMul or 1
-    local top = fill._msuf2GradientTopColor or {}
-    local bottom = fill._msuf2GradientBottomColor or {}
-    fill._msuf2GradientTopColor = top
-    fill._msuf2GradientBottomColor = bottom
-    local topR, topG, topB, topA = ShadeColorComponents(baseColor, amountTop, alphaMul)
-    local bottomR, bottomG, bottomB, bottomA = ShadeColorComponents(baseColor, amountBottom, alphaMul)
-    local gradientReady
-    if fill.L and fill.M and fill.R then
-        gradientReady = fill.L._msuf2TextureMode == "gradient"
-            and fill.M._msuf2TextureMode == "gradient"
-            and fill.R._msuf2TextureMode == "gradient"
-    else
-        gradientReady = fill._msuf2TextureMode == "gradient"
+    local r, g, b, a = ShadeColorComponents(baseColor, amountTop, alphaMul)
+    local tr, tg, tb, ta = r, g, b, a
+    if amountBottom ~= amountTop then
+        tr, tg, tb, ta = ShadeColorComponents(baseColor, amountBottom, alphaMul)
     end
-    if gradientReady
-        and top[1] == topR and top[2] == topG and top[3] == topB and top[4] == topA
-        and bottom[1] == bottomR and bottom[2] == bottomG and bottom[3] == bottomB and bottom[4] == bottomA
-    then
+    local left, middle, right = fill.L, fill.M, fill.R
+    if not (left and middle and right) then
+        if fill.SetGradientAlpha or fill.SetGradient then
+            ApplyGradientValues(fill, "VERTICAL", false, r, g, b, a, tr, tg, tb, ta)
+        elseif fill.SetVertexColor then
+            fill:SetVertexColor(baseColor[1], baseColor[2], baseColor[3], (baseColor[4] or 1) * alphaMul)
+        end
         return
     end
-    top[1], top[2], top[3], top[4] = topR, topG, topB, topA
-    bottom[1], bottom[2], bottom[3], bottom[4] = bottomR, bottomG, bottomB, bottomA
-    if fill.L and fill.M and fill.R then
-        ApplyTextureGradient(fill.L, "VERTICAL", top, bottom, true)
-        ApplyTextureGradient(fill.M, "VERTICAL", top, bottom, true)
-        ApplyTextureGradient(fill.R, "VERTICAL", top, bottom, true)
-    elseif fill.SetGradientAlpha or fill.SetGradient then
-        ApplyTextureGradient(fill, "VERTICAL", top, bottom, false)
-    elseif fill.SetVertexColor then
-        fill:SetVertexColor(baseColor[1], baseColor[2], baseColor[3], (baseColor[4] or 1) * (alphaMul or 1))
+    if not (left.SetGradientAlpha or (left.SetGradient and CreateColor)) then
+        local red, green, blue, alpha = (r + tr) * .5, (g + tg) * .5, (b + tb) * .5, (a + ta) * .5
+        SetTextureColorCached(left, red, green, blue, alpha)
+        SetTextureColorCached(middle, red, green, blue, alpha)
+        SetTextureColorCached(right, red, green, blue, alpha)
+        return
     end
+    local stamp = fill._msuf2FillGradient
+    local changed = not stamp or stamp[1] ~= r or stamp[2] ~= g or stamp[3] ~= b or stamp[4] ~= a
+        or stamp[5] ~= tr or stamp[6] ~= tg or stamp[7] ~= tb or stamp[8] ~= ta
+    if changed then
+        if not stamp then
+            stamp = { r, g, b, a, tr, tg, tb, ta }
+            fill._msuf2FillGradient = stamp
+        else
+            stamp[1], stamp[2], stamp[3], stamp[4] = r, g, b, a
+            stamp[5], stamp[6], stamp[7], stamp[8] = tr, tg, tb, ta
+        end
+    elseif left._msuf2TextureMode == stamp and middle._msuf2TextureMode == stamp and right._msuf2TextureMode == stamp then
+        return
+    end
+    local first, last
+    if not left.SetGradientAlpha then
+        first = GradientColor(r, g, b, a)
+        last = amountBottom == amountTop and first or GradientColor(tr, tg, tb, ta)
+    end
+    if changed or left._msuf2TextureMode ~= stamp then PaintSlice(left, stamp, first, last) end
+    if changed or middle._msuf2TextureMode ~= stamp then PaintSlice(middle, stamp, first, last) end
+    if changed or right._msuf2TextureMode ~= stamp then PaintSlice(right, stamp, first, last) end
 end
 M.Assign(T, {
     Tr = M.Tr, Template = Template, SetColor = SetColor, ShadeColor = ShadeColor,

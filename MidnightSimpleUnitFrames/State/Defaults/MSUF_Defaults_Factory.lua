@@ -402,6 +402,10 @@ local function MSUF_Defaults_CreateFactoryProfile()
         out.focus.threatIndicatorOffsetY = out.focus.height + 3
         return MSUF.ProfileMigrations.Apply(out)
     end
+    -- The shipped profile also seeds Forever's Classic Glass. Other clients
+    -- start with Modern, even when a Suite menu skin is available.
+    out.general.menuAppearancePreset = "modernMSUF"
+    out.general.mapkoSkinMenus = false
     out.general._msufForeverMutedHealth_v1 = nil
     out._msufForeverManaTickDefault_v1, out._msufForeverFiveSecondDefault_v1 = nil, nil
     out.bars.manaRegenPause, out.bars.manaGainPulse = false, false

@@ -6,6 +6,98 @@ local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua")
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local exists, hidden = nil, Secrets.New("boolean")
 local greetings, finished = 0, 0
+local function StylePrompt(mw)
+    assert(mw.M.IsPromptShown("MSUF2_MENU_STYLE_8"), "missing first-open menu style choice")
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame._msufPromptSpec and frame:IsShown() and frame._msufPromptSpec.accept == "Modern MSUF" then return frame end
+    end
+    error("missing Modern MSUF button")
+end
+-- The 8.0 menu choice belongs to the account, not to the setup or a character.
+do
+    local key, reload = "MSUF2_MENU_STYLE_8", "MSUF2_APPEARANCE_RELOAD_REQUIRED"
+    local function Existing(material, accent, account)
+        return MenuWorld.Open(root, flavor, { clientScriptBindings = true, beforeCore = function(world)
+            -- A completed fresh 7.x install still says "fresh" after upgrading.
+            world.env.MSUF_GlobalDB = account or { global = { firstLoad6 = {
+                revision = 1, installKind = "fresh", firstSeenVersion = "7.10", status = "completed",
+            } } }
+        end, beforeOptions = function(world)
+            local g = world.core.History.EnsureDB().general
+            g.menuAppearancePreset, g.menuAccent, g.mapkoSkinMenus = material, accent, false
+        end })
+    end
+    local function Offer(material, accent, account)
+        local mw = Existing(material, accent, account)
+        return mw, StylePrompt(mw), mw.M.GetGeneralDB()
+    end
+    local mw, prompt, g = Offer("midnight", "midnight")
+    local M = mw.M
+    assert(prompt._msufPromptButtons[2]:GetText() == M.Tr("My Current Setup"), "wrong keep button")
+    assert(M.Theme.menuAppearancePreset == "midnightBlue", "legacy Midnight changed before the answer")
+    mw.world:EnterCombat()
+    assert(not mw.win:IsShown())
+    mw.world:LeaveCombat()
+    assert(not M.IsPromptShown(key) and g.menuAppearancePreset == "midnight", "closing chose a style")
+    M.Open("home")
+    assert(M.IsPromptShown(key), "closing without an answer lost the offer")
+    prompt._msufPromptButtons[2]:Click()
+    assert(g.menuAppearancePreset == "midnight" and not M.IsPromptShown(reload))
+    mw.win:Hide()
+    M.Open("home")
+    assert(not M.IsPromptShown(key), "answered style choice repeated")
+    local nextLogin = Existing("midnight", "midnight", mw.env.MSUF_GlobalDB)
+    assert(not nextLogin.M.IsPromptShown(key) and nextLogin.M.Theme.menuAppearancePreset == "midnightBlue")
+    local implicit, stay, defaults = Offer(nil, "midnight")
+    stay._msufPromptButtons[2]:Click()
+    assert(defaults.menuAppearancePreset == nil and not implicit.M.IsPromptShown(reload))
+    assert(implicit.M.Theme.menuAppearancePreset == (implicit.core.Client.IsForever and "classicGlass" or "midnightBlue"))
+    local custom, keep, prefs = Offer("midnightDark", "jade")
+    assert(keep._msufPromptButtons[2]:GetText() == custom.M.Tr("My Current Setup"))
+    keep._msufPromptButtons[2]:Click()
+    assert(prefs.menuAppearancePreset == "midnightDark" and prefs.menuAccent == "jade")
+    assert(not custom.M.IsPromptShown(reload), "keeping the current style requested a reload")
+    local old, choose, settings = Offer("classicGlass", "violet", { global = {} })
+    choose._msufPromptButtons[1]:Click()
+    assert(settings.menuAppearancePreset == "modernMSUF" and settings.menuAccent == "midnight")
+    assert(old.M.IsPromptShown(reload) and not old.M.IsPromptShown(key))
+    local modern, keepModern, current = Offer("modernMSUF", "midnight")
+    keepModern._msufPromptButtons[2]:Click()
+    assert(current.menuAppearancePreset == "modernMSUF" and not modern.M.IsPromptShown(reload))
+    local beta, retain, active = Offer(nil, "midnight", { global = { firstLoad6 = {
+        revision = 1, installKind = "fresh", firstSeenVersion = "8.0.0-beta12", status = "completed",
+    } } })
+    retain._msufPromptButtons[2]:Click()
+    assert(active.menuAppearancePreset == nil and not beta.M.IsPromptShown(reload))
+    assert(beta.M.Theme.menuAppearancePreset == beta.M.Theme.defaultMenuAppearancePreset, "8.0 beta default changed")
+    local staged = MenuWorld.Open(root, flavor, { open = false, clientScriptBindings = true,
+        beforeCore = function(world)
+            world.env.MSUF_GlobalDB = { global = { firstLoad6 = {
+                revision = 1, installKind = "fresh", firstSeenVersion = "7.10", status = "completed",
+            } } }
+        end })
+    local menu = staged.M
+    assert(not menu.IsPromptShown(key), "choice before menu was opened")
+    for _ = 1, 30 do if menu.PrepareLauncherWindow() then break end end
+    MenuWorld.FireVisibilityScripts(assert(menu.frame))
+    menu.ShowLauncherWindow()
+    assert(not menu.IsPromptShown(key), "empty launcher shell triggered the choice")
+    staged.env.MSUFSuite = { Installer = { IsOpen = function() return true end } }
+    menu.Open("home")
+    assert(not menu.IsPromptShown(key), "choice covered Suite setup")
+    staged.env.MSUFSuite = nil
+    menu.HideSlashMenuAndMinibar(menu.frame)
+    menu.Open("home")
+    local box = StylePrompt(staged)
+    menu.frame:GetScript("OnKeyDown")(menu.frame, "ESCAPE")
+    assert(not menu.frame:IsShown() and not menu.IsPromptShown(key))
+    box._msufPromptButtons[1]:Click()
+    assert(staged.env.MSUF_GlobalDB.global.menuStyle8 == "pending", "hidden choice was accepted")
+    menu.Open("home")
+    StylePrompt(staged)._msufPromptButtons[2]:Click()
+    box._msufPromptButtons[1]:Click()
+    assert(not menu.IsPromptShown(key) and not menu.IsPromptShown(reload), "a second click changed the answer")
+end
 -- Closing a released gesture keeps the same dimensions as letting it finish.
 do
     local x, y, down = 500, 500, false
@@ -485,6 +577,10 @@ end
 local mw = Open()
 local M, env, first = mw.M, mw.env, mw.core.FirstLoad6
 env.ReloadUI = function() end
+assert(not M.IsPromptShown("MSUF2_MENU_STYLE_8"), "new users should go straight to setup")
+local defaultMenu = mw.core.Client.IsForever and "classicGlass" or "modernMSUF"
+assert(M.GetGeneralDB().menuAppearancePreset == defaultMenu, "new profile did not use the client menu default")
+assert(mw.core.Client.IsForever or M.GetGeneralDB().mapkoSkinMenus == false, "Suite skin can replace the default menu")
 local seeded = env.MSUF_DB.general.slashMenuScale
 assert(seeded < 0.8, "the first menu does not fit itself to a 768 unit screen")
 -- MenuWorld opens Options without dispatching the real addon bind phase.
@@ -1135,6 +1231,8 @@ local after = Open({ MSUF_GlobalDB = env.MSUF_GlobalDB, MSUF_DB = env.MSUF_DB, M
 assert(greetings == 1 and finished == 1, "setup navigation or a regular Dashboard replayed the greeting, or the finish stayed silent")
 assert(after.env.MSUF_ActiveProfile == env.MSUF_ActiveProfile, "the reload changed the profile")
 local installed = after.env.MSUF_DB
+assert(not after.M.IsPromptShown("MSUF2_MENU_STYLE_8"), "fresh setup reload offered the menu choice")
+assert(after.M.Theme.menuAppearancePreset == defaultMenu, "fresh profile lost its menu default after reload")
 assert(installed.pet.enabled == false and installed.gf_party.enabled == true)
 assert(installed.player.showPowerBar == false and installed.bars.showClassPower == false)
 assert(installed.general.enablePlayerCastbar == false and installed.general.castbarPlayerBackend == "FORCE_OFF")

@@ -105,7 +105,7 @@ M.IconSkinsPage = Page
 -- The core always loads the skin engine before the menu. A headless page build
 -- that skips it (the search index harness) sees no skins: only No skin.
 local NO_SKINS = {
-    List = function() return { { value = CUSTOM, text = "No skin (your border and shadow)" } } end,
+    MenuItems = function() return { { value = CUSTOM, text = "No skin (your border and shadow)" } } end,
     Normalize = function() return CUSTOM end,
     Get = function() return nil end,
     ShapeOf = function() return RECTANGLE end,
@@ -126,11 +126,14 @@ end
 
 --- The look every skin is drawn with (the Icon Skins page edits it).
 function Page.Look()
+    local skins = Skins()
+    local live = skins.LiveDefault and skins.LiveDefault()
+    local color, gloss = live and live.styleSkinColor, live and live.styleSkinGlossColor
     return {
-        styleSkinColor = Page.Color("styleSkinColor", SKIN_COLOR_DEFAULT),
-        styleSkinColorOverride = Page.Read("styleSkinColorOverride", false),
-        styleSkinGloss = Page.Read("styleSkinGloss", nil),
-        styleSkinGlossColor = Page.Color("styleSkinGlossColor", GLOSS_COLOR_DEFAULT),
+        styleSkinColor = type(color) == "table" and color or SKIN_COLOR_DEFAULT,
+        styleSkinColorOverride = live and live.styleSkinColorOverride or false,
+        styleSkinGloss = live and live.styleSkinGloss,
+        styleSkinGlossColor = type(gloss) == "table" and gloss or GLOSS_COLOR_DEFAULT,
     }
 end
 
@@ -288,11 +291,21 @@ end
 
 --- Dropdown items for one icon type: Same as default skin, No skin, then every skin
 --- (an area that cannot change its shape gets only the skins drawn on it).
+-- The dropdown and search read the same choices. Keep only the current
+-- catalog/default, with one list per shape and variant policy.
+local catalog, defaultSkin, byShape, byVariant
 function Page.ProductValues(key)
-    local items = { { value = DEFAULT, text = M.Format("Same as default skin (%s)", Page.SkinName(Page.DefaultSkin())),
-        translate = false } }
-    local list, area = Skins().List(), key and areaByKey[key]
+    local list, current = Skins().MenuItems(), Page.DefaultSkin()
+    if catalog ~= list or defaultSkin ~= current then
+        catalog, defaultSkin, byShape, byVariant = list, current, {}, {}
+    end
+    local area = key and areaByKey[key]
     local shape = area and not area.setShape and Page.ProductShape(key) or nil
+    local choices = area and area.skinVariants and byVariant or byShape
+    local items = choices[shape or false]
+    if items then return items end
+    items = { { value = DEFAULT, text = M.Format("Same as default skin (%s)", Page.SkinName(current)), translate = false } }
+    choices[shape or false] = items
     for i = 1, #list do
         local item = list[i]
         if not shape or item.value == CUSTOM or SkinFits(area, shape, item.value) then items[#items + 1] = item end
@@ -304,27 +317,35 @@ function Page.Open()
     if M.SelectPage then M.SelectPage(PAGE) end
 end
 
---- Paints `icon` (texture icon.tex) as `key` shows it: an aura type with its
---- own border and shadow (the Aura Appearance settings), an area with its
---- skin; or the bare `skinId`.
-function Page.PaintSample(icon, key, size, skinId)
-    if not (A3.IconShape and A3.ApplyIconStyleSkinned) then return end
+-- Resolve once per row. Only the texture and the painter's button state
+-- differ between its icons. A hover or a real edit always reads a fresh style.
+local function SampleStyle(key, skinId, look)
     local area = areaByKey[key]
-    local shape = key and Page.ProductShape(key) or Skins().ShapeOf(skinId)
-    if skinId and skinId ~= CUSTOM and (not area or area.setShape) and not Fits(shape, Skins().ShapeOf(skinId)) then
-        shape = Skins().ShapeOf(skinId)
+    local wanted = skinId and Skins().ShapeOf(skinId)
+    local shape = key and Page.ProductShape(key) or wanted
+    if wanted and skinId ~= CUSTOM and (not area or area.setShape) and not Fits(shape, wanted) then
+        shape = wanted
     end
     if shape == FOLLOW_PORTRAIT then shape = RECTANGLE end
-    A3.IconShape.ApplyIconShape(icon, shape, nil, false, icon.tex)
     local style, auras = nil, M.AurasPage
     if not skinId and not area then
         style = auras and auras.ProductIconStyle and auras.ProductIconStyle(key) or nil
     else
         local id = skinId or Page.EffectiveSkin(key)
         local variantShape = area and area.skinVariants and shape or nil
-        style = id ~= CUSTOM and Skins().AttachPreview({}, { styleSkin = id }, Page.Look(), variantShape) or nil
+        style = id ~= CUSTOM and Skins().AttachPreview({}, { styleSkin = id }, look or Page.Look(), variantShape) or nil
     end
+    return shape, style
+end
+
+local function PaintIcon(icon, size, shape, style)
+    A3.IconShape.ApplyIconShape(icon, shape, nil, false, icon.tex)
     A3.ApplyIconStyleSkinned(icon, style, size, shape)
+end
+
+function Page.PaintSample(icon, key, size, skinId, look)
+    if not (A3.IconShape and A3.ApplyIconStyleSkinned) then return end
+    PaintIcon(icon, size, SampleStyle(key, skinId, look))
 end
 
 --- Whether an area's icons can show a skin now (spec.available; aura kinds and
@@ -468,17 +489,28 @@ local function WireStrip(P)
     M.SetSearchTargetPrepare(hint, Open)
 end
 
+local function PaintRow(sample, trial)
+    if not (A3.IconShape and A3.ApplyIconStyleSkinned) then return end
+    local shape, style = SampleStyle(sample.key, trial)
+    for _, icon in ipairs(sample.icons) do PaintIcon(icon, SAMPLE, shape, style) end
+end
+
 local function BuildStrip(P)
     P.samples = {}
     local function Paint(view)
         local y = 16
         for _, sample in ipairs(P.samples) do
             local top = max(16, ceil(sample.label:GetStringHeight())) + 10
-            Place(sample, view.scene, 20, y, 440, top + SAMPLE)
-            for n, icon in ipairs(sample.icons) do
-                Place(icon, sample, (n - 1) * (SAMPLE + GAP), top, SAMPLE, SAMPLE)
-                Page.PaintSample(icon, sample.key, SAMPLE)
+            if sample.rowY ~= y or sample.iconTop ~= top then
+                Place(sample, view.scene, 20, y, 440, top + SAMPLE)
+                if sample.iconTop ~= top then
+                    for n, icon in ipairs(sample.icons) do
+                        icon:SetPoint("TOPLEFT", sample, "TOPLEFT", (n - 1) * (SAMPLE + GAP), -top)
+                    end
+                end
+                sample.rowY, sample.iconTop = y, top
             end
+            PaintRow(sample)
             y = y + top + SAMPLE + 34
         end
         return 480, y
@@ -589,7 +621,7 @@ local function BindSkinSample(P, dropdown, key)
                 local trial = id
                 if not key and value and (not Page.AreaAvailable(sample.key)
                     or value == CUSTOM and Page.ProductSkin(sample.key) ~= DEFAULT) then trial = nil end
-                for _, icon in ipairs(sample.icons) do Page.PaintSample(icon, sample.key, SAMPLE, trial) end
+                PaintRow(sample, trial)
                 if key then return end
             end
         end
@@ -599,7 +631,7 @@ end
 local function BuildDefault(P, b, section)
     local width = section._msuf2Width
     -- Keep the searchable keyboard picker as the binding for every picture.
-    P.skinDropdown = BindDropdown(P.ctx, section, "Skin", 24, -18, function() return Skins().List() end, width - 48,
+    P.skinDropdown = BindDropdown(P.ctx, section, "Skin", 24, -18, Skins().MenuItems, width - 48,
         Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"),
         { searchable = true })
     BindSkinSample(P, P.skinDropdown)
@@ -613,20 +645,29 @@ local function NearestRow(P)
 end
 
 local function LayoutTiles(P, width, y, available)
-    P.tileCount = 0
-    P.grid:SetWidth(width)
     local cols = max(1, floor((width + GAP) / (108 + GAP)))
     local cell = floor((width + GAP) / cols) - GAP
     local size, caption = width >= 680 and 74 or TILE, 0
-    for _, tile in ipairs(P.tiles) do
-        local shown = P.family == "ALL" or tile.skinId == CUSTOM or tile.family == P.family
-        tile:SetShown(shown)
-        if shown then
-            tile._msuf2Label:SetWidth(cell - 12)
-            tile.size = size
-            tile.icon:SetSize(size, size)
-            caption = max(caption, ceil(tile._msuf2Label:GetStringHeight()))
+    local n = P.tileCount or 0
+    local rebuild = n == 0 or P.tileWidth ~= width or P.tileFamily ~= P.family
+    if rebuild then
+        n, P.tileCount = 0, 0
+        P.grid:SetWidth(width)
+        for _, tile in ipairs(P.tiles) do
+            local shown = P.family == "ALL" or tile.skinId == CUSTOM or tile.family == P.family
+            tile:SetShown(shown)
+            if shown then
+                tile._msuf2Label:SetWidth(cell - 12)
+                tile.size = size
+                tile.icon:SetSize(size, size)
+                n = n + 1
+                P.filteredTiles[n] = tile
+            end
         end
+    end
+    -- Text can reflow with a new font even if the frame size is unchanged.
+    for i = 1, n do
+        caption = max(caption, ceil(P.filteredTiles[i]._msuf2Label:GetStringHeight()))
     end
     -- Share spare height between complete rows, with room for the tallest wrapped caption.
     local content = size + 12 + caption
@@ -635,18 +676,20 @@ local function LayoutTiles(P, width, y, available)
     local step = max(minimum, floor((available + GAP) / rows))
     local viewport = rows * step - GAP
     local scroll = P.galleryScroll
+    if not rebuild and P.tileY == y and P.rowStep == step and P.tileViewport == viewport and P.tileCaption == caption then
+        return viewport
+    end
+    P.tileCount = 0
     local row = P.rowStep and P.rowStep ~= step and NearestRow(P)
     Place(scroll, P.skins, 0, y, width, viewport)
-    local n, inset = 0, floor((step - GAP - content) / 2)
-    for _, tile in ipairs(P.tiles) do
-        if tile:IsShown() then
-            tile.offset = floor(n / cols) * step
-            Place(tile, P.grid, n % cols * (cell + GAP), tile.offset, cell, step - GAP)
-            tile.icon:SetPoint("TOP", tile, "TOP", 0, -inset)
-            n = n + 1
-            P.filteredTiles[n] = tile
-        end
+    local inset = floor((step - GAP - content) / 2)
+    for i = 1, n do
+        local tile = P.filteredTiles[i]
+        tile.offset = floor((i - 1) / cols) * step
+        Place(tile, P.grid, (i - 1) % cols * (cell + GAP), tile.offset, cell, step - GAP)
+        tile.icon:SetPoint("TOP", tile, "TOP", 0, -inset)
     end
+    P.tileWidth, P.tileFamily, P.tileY, P.tileCaption = width, P.family, y, caption
     P.grid:SetHeight(max(1, ceil(n / cols) * step - GAP))
     scroll:_msuf2RefreshScrollBar()
     if row then scroll:SetVerticalScroll(row * step) end
@@ -656,7 +699,7 @@ end
 
 -- Keep the full grid for keyboard focus and search. Only create skin layers for rows in view,
 -- including the incoming row during a smooth wheel movement.
-local function PaintVisibleTiles(P)
+local function PaintVisibleTiles(P, look)
     local scroll, stamp = P.galleryScroll, P.galleryStamp
     if not stamp or P.tileCount == 0 or not M.EditorPreview.Shown(scroll) or M.IsConfigCombatLocked() then return end
     local y = max(0, M.AccessibleNumber(scroll:GetVerticalScroll(), 0))
@@ -666,7 +709,8 @@ local function PaintVisibleTiles(P)
         local tile = P.filteredTiles[i]
         if tile.paintedStamp ~= stamp or tile.paintedSize ~= tile.size then
             tile.paintedStamp, tile.paintedSize = stamp, tile.size
-            Page.PaintSample(tile.icon, nil, tile.size, tile.skinId)
+            look = look or Page.Look()
+            Page.PaintSample(tile.icon, nil, tile.size, tile.skinId, look)
         end
     end
 end
@@ -703,7 +747,7 @@ local function BuildGallery(P)
     P.galleryScroll:HookScript("OnShow", SnapToRow)
     P.galleryScroll:HookScript("OnVerticalScroll", function() PaintVisibleTiles(P) end)
     P.tiles, P.filteredTiles = {}, {}
-    local list = Skins().List()
+    local list = Skins().MenuItems()
     for n = 1, #list do
         local item = list[n % #list + 1] -- No skin is the first dropdown item and the last picture.
         local name = item.value == CUSTOM and "No border" or item.text
@@ -728,17 +772,24 @@ local function BuildGallery(P)
 end
 
 -- A tile shows its own skin in the shared look: a pick only moves the highlight, a look change repaints the art.
-local function LookStamp()
-    local look = Page.Look()
+local function LookStamp(look)
     local c, g = look.styleSkinColor, look.styleSkinGlossColor
     return table.concat({ tostring(look.styleSkinColorOverride), tostring(look.styleSkinGloss),
         c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1, g[1] or 0, g[2] or 0, g[3] or 0, g[4] or 1 }, ",")
 end
 local function RefreshGallery(P)
     local selected = Page.DefaultSkin()
-    for _, tile in ipairs(P.tiles) do tile:SetActive(tile.skinId == selected) end
-    P.galleryStamp = LookStamp()
-    PaintVisibleTiles(P)
+    if P.gallerySelection ~= selected then
+        for _, tile in ipairs(P.tiles) do
+            if not P.gallerySelection or tile.skinId == selected or tile.skinId == P.gallerySelection then
+                tile:SetActive(tile.skinId == selected)
+            end
+        end
+        P.gallerySelection = selected
+    end
+    local look = Page.Look()
+    P.galleryStamp = LookStamp(look)
+    PaintVisibleTiles(P, look)
 end
 
 --- The groups of "Where it applies": MSUF's aura types, then each module's
@@ -1698,7 +1749,7 @@ M.RegisterPage(PAGE, { title = "Icon Skins", build = BuildIconSkins, version = 1
 -- control label: page keywords alone lose to other pages' labels ("Pixel").
 if M.RegisterSearchProvider then
     M.RegisterSearchProvider("icon-skins", function()
-        local rows, list = { { pageKey = PAGE, kind = "page", keywords = SEARCH_KEYWORDS } }, Skins().List()
+        local rows, list = { { pageKey = PAGE, kind = "page", keywords = SEARCH_KEYWORDS } }, Skins().MenuItems()
         local section = M.Tr("Default skin")
         for i = 2, #list do
             local name = list[i].text

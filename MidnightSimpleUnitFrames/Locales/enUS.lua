@@ -4649,6 +4649,8 @@ L["Centers the level on a dark round medallion with a gold rim on every supporte
 
 L["MSUF Forever"] = "MSUF Forever"
 L["Modern MSUF Skin"] = "Modern MSUF Skin"
+L["Try the new dark gray menu with blue accents in MSUF 8.0? You can change your choice later in Miscellaneous."] = "Try the new dark gray menu with blue accents in MSUF 8.0? You can change your choice later in Miscellaneous."
+L["My Current Setup"] = "My Current Setup"
 L["Midnight Blue"] = "Midnight Blue"
 L["Midnight Dark"] = "Midnight Dark"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Background opacity changes the MSUF Forever background only; text stays fully opaque."
