@@ -107,6 +107,26 @@ local function PreviewPowerColor(scene, power, class)
   return DefaultPowerColor("MANA")
 end
 
+-- Power text in the resource's colour, as on a live frame. A scene samples Mana unless its owner names the resource.
+local function PreviewPowerTextColor(frame, scene, class, sample)
+  local power = frame.MSUFSpec.power
+  if scene then
+    local token = power.mode ~= "class" and not power.r and sample and sample.powerToken
+    local color = token and power.colors[token]
+    if color then return color.r, color.g, color.b end
+    if token then
+      local r, g, b = DefaultPowerColor(token)
+      if r then return r, g, b end
+    end
+    return PreviewPowerColor(scene, power, class)
+  end
+  if power.mode == "class" then return ClassColor(class) end
+  -- The Edit Mode bar already resolved the player's resource on its last apply.
+  local bar = frame.targetPowerBar
+  if power.enabled and bar and bar._msufR then return bar._msufR, bar._msufG, bar._msufB end
+  return MSUF.UFText.PowerColor(frame, frame.MSUFUnitKey)
+end
+
 local function PreviewNameColor(kind, class)
   if GF.ResolveNameColor then
     return GF.ResolveNameColor(kind, class)
@@ -209,6 +229,10 @@ local function ApplyPreviewText(frame, hp, hpMax, power, powerMax, class, absorb
 
   text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey or "player", PercentFactory((power / max(powerMax, 1)) * 100),
       rt.powerNeedsPercent, rt)
+  if rt.powerColorByType == true and ((rt.powerSlotCount or 0) > 0 or rt.powerLabels or rt.powerHasCustom) then
+    local r, g, b = PreviewPowerTextColor(frame, isolated, class, isolated and isolated.sample)
+    text.SetPowerTextColor(frame, r, g, b, rt.textColorA or 1)
+  end
 end
 
 local function ApplyRoleIcon(frame, role)

@@ -391,6 +391,7 @@ function Stage.RenderCell(st, env)
         sample.hpMax = live and live.hpMax or CELL_SAMPLE.hpMax
         sample.powerMax = live and live.powerMax or CELL_SAMPLE.powerMax
         sample.absorb = live and live.absorb or CELL_SAMPLE.absorb
+        sample.powerType, sample.powerToken = live and live.powerType or 0, live and live.powerToken or "MANA"
         sample.hpPct, sample.powerPct = scene.hpPct, scene.powerPct
         sample.healPct, sample.absorbPct = scene.healPct, scene.absorbPct
         local member = self._msuf2AuraHome and self._msuf2Member

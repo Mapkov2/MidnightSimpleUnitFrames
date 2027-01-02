@@ -559,9 +559,15 @@ if mw.core.Client.IsClassic and mode == nil then
 end
 -- The editor preview shows the colours the live frames show. UnitClass takes no nil unit, as in the client.
 if mode == nil then
+    local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local powerType, powerToken = 0, "MANA"
     local menu = MenuWorld.Open(root, flavor, { page = "gf_layout", beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         local e = world.env
+        local mana, rage, energy = { r = 0, g = 0, b = 1 }, { r = 1, g = 0, b = 0 }, { r = 1, g = 1, b = 0 }
+        e.PowerBarColor = { MANA = mana, [0] = mana, RAGE = rage, [1] = rage, ENERGY = energy, [3] = energy }
+        e.UnitPowerType = function() return powerType, powerToken end
+        e.issecretvalue = Secrets.IsSecret
         e.UnitExists = function(unit) return unit == "player" end
         e.UnitClass = function(unit)
             assert(type(unit) == "string", "UnitClass was asked without a unit")
@@ -633,6 +639,93 @@ if mode == nil then
         group.showPlayer = true
         CheckPower("class", r, g, b)
         CheckPower("static", .7, .2, .3)
+        -- The power text takes the resource's colour when it is set to, in the editor and on the Edit Mode samples.
+        gf.SetPowerTextEnabled(kind, true)
+        core.ExportPublic("MSUF2_GFPagePreviewActive", true)
+        group.fontOverride, group.colorPowerTextByType, group.powerTextColorByType = nil, nil, nil
+        local function CheckText(label, x, y, z, ex, ey, ez)
+            local cell = Draw()
+            assert(gf.ShowPreview(kind, 5, { immediate = true }), kind .. ": no Edit Mode samples")
+            menu:RunTimers(500)
+            local member = assert(gf._previewFrames[kind][2])
+            local function Check(frame, owner, a, b2, c)
+                local seen
+                for _, field in ipairs({ "powerTextLeft", "powerTextCenter", "powerTextRight" }) do
+                    local region = frame[field]
+                    if region and region:IsShown() and (region:GetText() or "") ~= "" then
+                        seen = true
+                        local tr, tg, tb = region:GetTextColor()
+                        assert(Same(tr, tg, tb, a, b2, c), ("%s %s %s: power text is %s %s %s"):format(kind, owner, label, tr, tg, tb))
+                    end
+                end
+                assert(seen, kind .. " " .. owner .. " " .. label .. ": no power text")
+            end
+            Check(cell, "editor", x, y, z)
+            Check(member, "Edit Mode", ex or x, ey or y, ez or z)
+            -- Unchanged colours are not written again.
+            local writes, regions = 0, {}
+            for _, frame in ipairs({ cell, member }) do
+                for _, field in ipairs({ "powerTextLeft", "powerTextCenter", "powerTextRight" }) do
+                    local region = frame[field]
+                    if region then
+                        regions[#regions + 1] = region
+                        local native = region.SetTextColor
+                        region.SetTextColor = function(...) writes = writes + 1; return native(...) end
+                    end
+                end
+            end
+            for _ = 1, 2 do
+                preview._scene.groups[kind]:RefreshData()
+                core.PreviewAnimation.enabled = true
+                assert(gf.RefreshPreviewAnimation())
+            end
+            core.PreviewAnimation.enabled = false
+            for _, region in ipairs(regions) do region.SetTextColor = nil end
+            assert(writes == 0, kind .. " " .. label .. ": " .. writes .. " repeated power text colour writes")
+            Check(cell, "editor tick", x, y, z)
+            Check(member, "Edit Mode tick", ex or x, ey or y, ez or z)
+        end
+        local setText = menu2.GlobalPage.FontTextColorModeSetFor
+        general.powerColorMode, general.powerColorOverrides = "type", nil
+        assert(general.colorPowerTextByType == true, "resource text colour is no longer the default")
+        CheckText("default", 0, 0, 1)
+        setText("shared", "power", "DEFAULT")
+        CheckText("plain", 1, 1, 1)
+        setText("shared", "power", "RESOURCE")
+        CheckText("resource", 0, 0, 1)
+        general.powerColorOverrides = { MANA = { .2, .4, .6 } }
+        CheckText("own Mana colour", .2, .4, .6)
+        general.powerColorOverrides = nil
+        general.powerColorMode = "static"
+        CheckText("static", .7, .2, .3)
+        general.powerColorMode = "class"
+        local pr, pg, pb = config.ClassColor(gf.PreviewSamples.PREVIEW_CLASSES[2])
+        CheckText("class", r, g, b, pr, pg, pb)
+        general.powerColorMode = "type"
+        CheckText("resource again", 0, 0, 1)
+        for _, role in ipairs({ "TANK", "DAMAGER", "HEALER" }) do
+            menu2.gfPreviewRoles = { [kind] = role }
+            CheckText("role " .. role, 0, 0, 1)
+        end
+        menu2.gfPreviewRoles = nil
+        -- The editor shows the player, so it takes the player's own resource; the member shown instead has Mana.
+        powerType, powerToken = 1, "RAGE"
+        CheckText("Rage player", 1, 0, 0)
+        group.showPlayer = false
+        CheckText("member beside a Rage player", 0, 0, 1, 1, 0, 0)
+        group.showPlayer = true
+        -- A protected resource never reaches the sample: text and bar share the readable stand-in.
+        powerType, powerToken = Secrets.New("number"), Secrets.New("string")
+        preview:Refresh("SETTINGS")
+        local cell = preview._mock._cell
+        local sample = preview._scene.groups[kind].sample
+        assert(type(sample.powerType) == "number" and type(sample.powerToken) == "string", kind .. ": a protected resource reached the sample")
+        local tr, tg, tb = (cell.powerTextCenter or cell.powerTextRight or cell.powerTextLeft):GetTextColor()
+        assert(Same(tr, tg, tb, cell.targetPowerBar:GetStatusBarColor()), kind .. ": protected resource, text and bar differ")
+        powerType, powerToken = 0, "MANA"
+        gf.SetPowerTextEnabled(kind, false)
+        gf.HidePreview(kind)
+        core.ExportPublic("MSUF2_GFPagePreviewActive", nil)
         preview:Hide()
     end
 end
