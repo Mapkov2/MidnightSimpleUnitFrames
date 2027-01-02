@@ -651,8 +651,31 @@ function Fields.ReviewFontGroup(root, key)
     if root == "general" and (key == "unitFrameText" or key == "groupFrameText") then return true end
     return (key == "fontStyle" or key == "savedFontStyle") and FrameFonts(root) or SwingHand(root, key)
 end
+-- Text sizes whose names say neither font nor text. Icon sizes end the same way, so each one is listed.
+local FRAME_TEXT_SIZES = {}
+for key in ([[levelIndicatorSize bossNumberIndicatorSize raceIndicatorSize classTextIndicatorSize raidGroupNameSize
+    stanceIndicatorSize threatIndicatorSize statusAFKTimerSize groupNumberSize]]):gmatch("%S+") do
+    FRAME_TEXT_SIZES[key] = true
+end
+-- The linked font attributes of one text, <text><attribute> (MSUF.FontLayers). Bars and borders have outlines too.
+local STYLE_ATTRIBUTES = { "Outline", "Rendering", "Shadow", "ShadowOpacity", "ShadowDistance", "Own" }
+local STYLE_TEXTS = { "[Tt]ext", "[Tt]ime", "SpellName", "TargetName", "gcdBarSpell", "combatTimer", "combatState" }
+local function LinkedTextStyle(name)
+    if type(name) ~= "string" then return false end
+    for _, attribute in ipairs(STYLE_ATTRIBUTES) do
+        local text = name:match("^(.+)" .. attribute .. "$")
+        if text then
+            for _, ending in ipairs(STYLE_TEXTS) do if text:find(ending .. "$") then return true end end
+        end
+    end
+    return false
+end
 function Fields.ReviewFontStyle(path, provider)
     local name = path[#path]
+    if not provider then
+        if #path == 2 and FRAME_TEXT_SIZES[name] and (path[1] == "general" or FrameFonts(path[1])) then return true end
+        if path[1] == "bars" and path[2] == "classPowerTextStyles" or LinkedTextStyle(name) then return true end
+    end
     if name == "outline" then return not provider and #path == 3 and SwingHand(path[1], path[2]) end
     if name ~= "boldText" and name ~= "noOutline" and name ~= "textBackdrop" then return false end
     if path[#path - 1] == "nameplates" then return true end

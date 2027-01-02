@@ -68,6 +68,56 @@ do -- Keep fonts distinguishes aura text from icon geometry in the same import.
     buff = DB(w).gf_party.auras.buff
     assert(buff.trackedStackSize == 16 and buff.trackedCooldownSize == 17, "ordinary import lost tracked text sizes")
 end
+do -- Keep fonts also keeps the texts whose saved names say neither font nor text size; icons and bar outlines still arrive.
+    local w = World(source)
+    local bench = w.core.ProfileWorkbench
+    local texts, others = {}, {}
+    local function Add(list, root, keys, theirs, own)
+        for key in keys:gmatch("%S+") do list[#list + 1] = { root = root, key = key, theirs = theirs, own = own } end
+    end
+    for _, unit in ipairs({ "player", "target" }) do
+        Add(texts, unit, "levelIndicatorSize raceIndicatorSize classTextIndicatorSize raidGroupNameSize stanceIndicatorSize"
+            .. " threatIndicatorSize statusAFKTimerSize bossNumberIndicatorSize", 24, 12)
+        Add(others, unit, "leaderIconSize raidMarkerSize eliteIconSize pvpIndicatorSize", 24, 12)
+    end
+    Add(texts, "gf_party", "groupNumberSize", 24, 12)
+    Add(others, "gf_party", "leaderIconSize", 24, 12)
+    for _, cast in ipairs({ "castbarPlayer", "castbarTarget", "castbarFocus", "bossCast", "arenaCast" }) do
+        Add(texts, "general", cast .. "SpellNameOutline " .. cast .. "TimeOutline", "THICKOUTLINE", "NONE")
+        Add(texts, "general", cast .. "SpellNameOwn " .. cast .. "TimeOwn", true, false)
+    end
+    for _, text in ipairs({ "castbarText", "castbarTimerText", "gcdBarSpell", "gcdBarTime", "focusKickText" }) do
+        Add(texts, "general", text .. "Outline", "THICKOUTLINE", "NONE")
+        Add(texts, "general", text .. "Rendering", "SHARP", "SMOOTH")
+        Add(texts, "general", text .. "Shadow", true, false)
+        Add(texts, "general", text .. "ShadowOpacity " .. text .. "ShadowDistance", 0.8, 0.4)
+    end
+    Add(others, "bars", "barOutlineThickness", 4, 1)
+    local function Fill(side)
+        for _, list in ipairs({ texts, others }) do
+            for _, item in ipairs(list) do DB(w)[item.root][item.key] = item[side] end
+        end
+        DB(w).bars.classPowerTextStyles = { shared = { Own = true, Outline = side == "own" and "NONE" or "THICKOUTLINE" } }
+    end
+    local function Check(list, side, why)
+        for _, item in ipairs(list) do
+            local value = DB(w)[item.root][item.key]
+            assert(value == item[side], ("%s: %s.%s is %s"):format(why, item.root, item.key, tostring(value)))
+        end
+    end
+    Fill("theirs")
+    local text = Export(w)
+    Fill("own")
+    local review = assert(bench.ReviewImport(text))
+    bench.Preserve(review, "fonts", true)
+    assert(bench.CommitReview(review))
+    Check(texts, "own", "Keep fonts took the imported text style")
+    assert(DB(w).bars.classPowerTextStyles.shared.Outline == "NONE", "Keep fonts took the imported resource text style")
+    Check(others, "theirs", "Keep fonts blocked an icon size or bar outline")
+    Fill("own")
+    assert(bench.CommitReview(assert(bench.ReviewImport(text))))
+    Check(texts, "theirs", "ordinary import lost a text style")
+end
 local function ImportJob(w, text, name, legacyRetail)
     local job = assert(w.core.HostAPI.Profiles_BeginImport(text, name, legacyRetail))
     local before = H.Literal(w.env.MSUF_GlobalDB)
