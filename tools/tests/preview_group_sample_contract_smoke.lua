@@ -583,6 +583,10 @@ if mode == nil then
             e.C_UnitAuras = rawget(e, "C_UnitAuras") or {}
             e.C_UnitAuras.GetUnitAuras = function() return {} end
         end
+        -- The opponent frames below need their real names and, later, an opponent that is there.
+        MenuWorld.ApplyCoreTocMetadata(world)
+        local exists = e.UnitExists
+        e.UnitExists = function(unit) return unit == world.arrived or exists(unit) end
     end, beforeOptions = function(world) world.core.Require("MSUF_EnsureDB", "preview colour test")(true) end })
     local menu2, core, general = menu.M, menu.core, menu.env.MSUF_DB.general
     local gf, config = core.GF, core.UF.Config
@@ -727,6 +731,103 @@ if mode == nil then
         gf.HidePreview(kind)
         core.ExportPublic("MSUF2_GFPagePreviewActive", nil)
         preview:Hide()
+    end
+    local parent, panel, unit = menu.env.CreateFrame("Frame", nil, menu.env.UIParent), menu.env.CreateFrame("Frame", nil, menu.env.UIParent), nil
+    parent:SetSize(900, 400)
+    panel._msufGetCurrentKey = function() return unit end
+    local builder = core.UFPreview
+    local box2 = builder._BuildPreview(parent, panel, 900, 400)
+    box2:Show()
+    box2.canvas:SetSize(400, 200)
+    for _, key in ipairs({ "player", "target" }) do
+        unit = key
+        for _, match in ipairs({ true, false }) do
+            for _, barMode in ipairs({ "gradient", "classred", "healthclassic", "class", "unified" }) do
+                general.barMode, general.powerBarBgMatchBarColor = barMode, match
+                config.Refresh()
+                builder.Refresh(box2, "SETTINGS")
+                local body, scene = box2.mock._body, box2._unitScene
+                local first
+                for _, hp in ipairs({ 0.9, 0.4, 0.4, 0.7 }) do
+                    local sample = scene:Sample()
+                    sample.hp, sample.hpCur = hp, nil
+                    scene:RefreshData()
+                    local hr, hg, hb = body.hpBar:GetStatusBarColor()
+                    local pr, pg, pb = body.powerBarBG:GetVertexColor()
+                    local label = ("%s %s match=%s at %s"):format(key, barMode, tostring(match), hp)
+                    first = first or { pr, pg, pb }
+                    if match then assert(Same(pr, pg, pb, hr, hg, hb), label .. ": the resource background left the health colour")
+                    else assert(Same(pr, pg, pb, first[1], first[2], first[3]), label .. ": an independent resource background moved") end
+                end
+                if match and barMode == "class" then
+                    -- A profile tried on in the editor brings its own class colours.
+                    local sample = scene:Sample()
+                    sample.player, sample.class = true, "ROGUE"
+                    scene.choiceProfile = setmetatable({ classColors = { ROGUE = { .11, .22, .33 } } }, { __index = menu.env.MSUF_DB })
+                    scene:RefreshData()
+                    scene.choiceProfile = nil
+                    local hr, hg, hb = body.hpBar:GetStatusBarColor()
+                    local pr, pg, pb = body.powerBarBG:GetVertexColor()
+                    assert(Same(hr, hg, hb, .11, .22, .33), key .. ": the tried-on class colour is missing")
+                    assert(Same(pr, pg, pb, hr, hg, hb), key .. ": the resource background left the tried-on class colour")
+                end
+            end
+        end
+    end
+    -- Boss and arena samples: a resource background that follows the health colour takes the sample's own.
+    local opponents = {}
+    for kind, name in pairs({ boss = "Boss", arena = "Arena" }) do
+        if core.Client.SupportsUnit(kind .. "1") then
+            opponents[kind] = assert(core.PublicGlobals["MSUF_Apply" .. name .. "UnitframePreviewState"])
+            menu.env.MSUF_DB[kind].enabled = true
+        end
+    end
+    if next(opponents) then
+        config.Refresh()
+        assert(core.UF.Factory.SpawnAll(), "the opponent frames did not spawn")
+        menu:RunTimers(500)
+    end
+    for kind, show in pairs(opponents) do
+        local independent
+        for _, match in ipairs({ true, false }) do
+            for _, barMode in ipairs({ "gradient", "classred", "healthclassic", "class", "unified" }) do
+                general.barMode, general.powerBarBgMatchBarColor = barMode, match
+                config.Refresh()
+                core.UF.Apply()
+                menu:RunTimers(500)
+                show(true)
+                menu:RunTimers(500)
+                local function Check(unit, moment)
+                    local frame = core.UF.frames[unit]
+                    local hr, hg, hb = frame.hpBar:GetStatusBarColor()
+                    local pr, pg, pb = frame.powerBarBG:GetVertexColor()
+                    local label = ("%s %s match=%s %s"):format(unit, barMode, tostring(match), moment)
+                    assert(frame:IsShown() and frame.powerBarBG:IsShown(), label .. ": no resource background")
+                    independent = independent or not match and { pr, pg, pb }
+                    if match then assert(Same(pr, pg, pb, hr, hg, hb), ("%s: the resource background is %s %s %s, the health %s %s %s"):format(label, pr, pg, pb, hr, hg, hb))
+                    else assert(Same(pr, pg, pb, unpack(independent)), label .. ": an independent resource background moved") end
+                end
+                Check(kind .. "1", "sample")
+                Check(kind .. "2", "sample")
+                -- The same sample again writes no second colour.
+                local region, writes = core.UF.frames[kind .. "1"].powerBarBG, 0
+                local native = region.SetVertexColor
+                region.SetVertexColor = function(...) writes = writes + 1; return native(...) end
+                show(true)
+                region.SetVertexColor = nil
+                assert(writes == 0, ("%s %s: %d repeated resource background writes"):format(kind, barMode, writes))
+                local arrived = kind .. "2"
+                menu.world.arrived = arrived
+                show(true)
+                menu:RunTimers(500)
+                assert(not core.UF.frames[arrived]._msufBossPreviewForced and not core.UF.frames[arrived]._msufArenaPreviewForced)
+                Check(arrived, "opponent")
+                Check(kind .. "1", "sample beside an opponent")
+                menu.world.arrived = nil
+                show(false)
+                menu:RunTimers(500)
+            end
+        end
     end
 end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))

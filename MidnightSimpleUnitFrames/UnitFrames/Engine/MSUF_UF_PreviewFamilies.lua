@@ -383,6 +383,8 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
         local classToken = paint(frame, i)
         local power = frame.MSUFSpec.power
         if power.enabled then
+          -- A background that follows the health colour takes the sample's, as a live health colour passes its own on.
+          if frame._msufPowerBgDynamic == true then MSUF.Bars.RefreshPowerBarBackgroundColor(frame) end
           local r, g, b
           if power.mode == "power" then
             -- All missing opponents share the current Mana palette for this pass.

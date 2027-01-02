@@ -1315,6 +1315,12 @@ function Health.PaintSampleBackground(frame, fraction)
   return true
 end
 
+-- Only ApplyRuntimeColor repaints a power background that follows the health colour; a colour written past it does so here.
+local function PaintSampleColor(frame, bar, r, g, b)
+  C.ApplyStatusColor(bar, r, g, b)
+  if frame._msufPowerBgDynamic == true and RefreshPowerBarBackgroundColor then RefreshPowerBarBackgroundColor(frame) end
+end
+
 --- Scene form: the health values, background and colours from a sample, with no client query.
 function Health.PaintSample(frame, unit, hp, hpMax, animate)
   local bar = frame and frame.hpBar
@@ -1341,14 +1347,14 @@ function Health.PaintSample(frame, unit, hp, hpMax, animate)
     local state = frame._msufUnitState
     local class = state and state.isPlayer and state.classToken
     local r, g, b = C.PreviewHealthGradientColor(health, hp / hpMax, health.gradientPreset, class)
-    C.ApplyStatusColor(bar, r, g, b)
+    PaintSampleColor(frame, bar, r, g, b)
     frame._msufGradStashR, frame._msufGradStashG, frame._msufGradStashB = r, g, b
     if health.gradientPreset then frame._msufGradStashAt = nil
     else frame._msufGradStashAt = GetTime and GetTime() or 0 end
   else
     local scene, state = frame._msufPreviewScene, frame._msufUnitState
     if scene and scene.choiceProfile and health and health.mode == "class" and state and state.isPlayer and state.classToken then
-      C.ApplyStatusColor(bar, UF.Config.ResolveClassColor(scene.choiceProfile, state.classToken))
+      PaintSampleColor(frame, bar, UF.Config.ResolveClassColor(scene.choiceProfile, state.classToken))
     else
       -- The background is painted from the sample below: its live refresh reads the unit's own health.
       ApplyRuntimeColor(frame, "MSUF_SAMPLE", unit, hp, hpMax, true, true, true)
