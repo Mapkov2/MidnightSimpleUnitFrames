@@ -180,6 +180,7 @@ local function IsSingleIconSlot(lane)
     return (lane.max == 1 and not lane.weaponEnchants and not lane.customPriority)
         or (not lane.initialAnchor and lane.visual == "icon")
 end
+A3.IsSingleIconSlot = IsSingleIconSlot
 
 local function UsesOverlayGrid(lane)
     return lane.showDurationBar and not lane.auraBarFill and lane.cols and lane.rows and not IsSingleIconSlot(lane)

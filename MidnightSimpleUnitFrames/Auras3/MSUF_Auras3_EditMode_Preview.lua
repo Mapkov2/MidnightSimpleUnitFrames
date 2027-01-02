@@ -843,6 +843,11 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
         lane.shownIcons = lane.shownIcons + math_min(PREVIEW_ICONS, trailingBar.max)
         lane.laneW, lane.laneH = MSUF.AuraConfig.CombinedAuraBarBounds(lane.auraBar, trailingBar)
     end
+    local source = compiledLanes and compiledLanes[kind]
+    -- Retail pins a lone aura at the lane anchor as an AuraSlot; only flowing lanes have padding.
+    if MSUF.Client.IsRetail and source and not lane.trailingAuraBar and A3.IsSingleIconSlot(source) then
+        lane.padding, lane.laneW, lane.laneH = 0, source.buttonWidth, source.buttonHeight
+    end
     local iconStyle = lane.iconStyle
     local signature = RefreshSignature(unit, kind, cfg, metrics, textCfg, lane, frameSig)
         .. "\030" .. CustomPreviewEntriesSignature(entries) .. "\030" .. tostring(chrome)
@@ -886,7 +891,6 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     end
     if layoutChanged then
         group._msufA3RefreshSignature = signature
-        local source = runtimeConfig and runtimeConfig.lanes and runtimeConfig.lanes[kind]
         group._msufA3OutlineLane = MSUF.Client.IsRetail and not lane.auraBar and source or nil
         if group._msufA3OutlineLane then
             local iw, ih, padding, gap, width, height = A3.OutlineLaneMetrics(frame, source, 1)

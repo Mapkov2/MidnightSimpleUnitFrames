@@ -216,6 +216,84 @@ if core.Client.IsClassic then
     print("aura_reminder_editmode_anchor_smoke " .. flavor .. ": PASS")
     return
 end
+-- One aura is pinned at its anchor as an AuraSlot, without "Space around icons"; a flowing lane keeps that space.
+do
+    local target = h.env.MSUF_target
+    local PAD, X, Y = 12, 7, 40
+    target:ClearAllPoints()
+    target:SetPoint("BOTTOMLEFT", h.env.UIParent, "BOTTOMLEFT", 300, 300)
+    local function Place(name, kind, anchor, flows)
+        A3.BumpRuntimeConfig()
+        A3.InvalidateUnitRuntimeConfig("target")
+        A3.EditMode.RefreshUnit("target")
+        local group = A3.EditMode.groups.target[kind]
+        local cell = group._icons[1]
+        local lane = assert(A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes[kind], name .. ": no compiled lane")
+        local _, tail = core.AuraConfig.CombinedAuraBarLanes(A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes)
+        assert(lane.padding == PAD and lane.anchor == anchor, name .. ": the fixture lost its padding or anchor")
+        local _, _, _, groupX, groupY = group:GetPoint(1)
+        local point, _, _, cellX, cellY = cell:GetPoint(1)
+        local bodyX, bodyY = A3.AnchorOffset(point, group.Body:GetWidth(), group.Body:GetHeight())
+        local ownX, ownY = A3.AnchorOffset(point, cell:GetWidth(), cell:GetHeight())
+        local cornerX, cornerY = A3.AnchorOffset(anchor, cell:GetWidth(), cell:GetHeight())
+        local baseX, baseY = A3.AnchorOffset(anchor, target:GetWidth(), target:GetHeight())
+        local x = groupX + bodyX + cellX - ownX + cornerX - baseX
+        local y = groupY + bodyY + cellY - ownY + cornerY - baseY
+        local wantX, wantY, width, height = X, Y, lane.buttonWidth, lane.buttonHeight
+        if flows then
+            -- The flow puts its first cell into the lane's growth corner, one padding inside.
+            local first = lane.initialAnchor
+            width, height = lane.width, lane.height
+            if tail then width, height = core.AuraConfig.CombinedAuraBarBounds(lane, tail) end
+            local padX, padY = A3.PaddingInset(first, PAD)
+            local firstX, firstY = A3.AnchorOffset(first, width - lane.buttonWidth, height - lane.buttonHeight)
+            local pinX, pinY = A3.AnchorOffset(anchor, width - lane.buttonWidth, height - lane.buttonHeight)
+            wantX, wantY = X + firstX + padX - pinX, Y + firstY + padY - pinY
+        end
+        assert(math.abs(x - wantX) < 1e-5 and math.abs(y - wantY) < 1e-5,
+            ("%s: the preview sits at %g/%g, the game at %g/%g"):format(name, x, y, wantX, wantY))
+        assert(group.Body:GetWidth() == width and group.Body:GetHeight() == height, ("%s: the drag surface is %gx%g, not %gx%g"):format(
+            name, group.Body:GetWidth(), group.Body:GetHeight(), width, height))
+    end
+    local S = A3.LaneKeySchema.LANE_SPECS.buff
+    local function Buff(name, bars, max, anchor, flows)
+        Model.WriteBool("target", S.showKey, true)
+        Model.WriteLaneAuraBars("target", "buff", bars)
+        Model.WriteNumber("target", S.maxKey, max, 0, 80)
+        Model.WriteLaneStyleNumber("target", "buff", "stylePadding", PAD, 0, 16)
+        Model.WriteLaneAnchor("target", "buff", anchor)
+        Model.WriteNumber("target", S.xKey, X, -2000, 2000)
+        Model.WriteNumber("target", S.yKey, Y, -2000, 2000)
+        Place(name .. " " .. anchor, "buff", anchor, flows)
+    end
+    for _, anchor in ipairs({ "TOPLEFT", "CENTER", "BOTTOMRIGHT" }) do
+        Buff("one aura bar", true, 1, anchor)
+        Buff("one icon", false, 1, anchor)
+    end
+    Buff("two aura bars", true, 2, "TOPLEFT", true)
+    -- Joined with the debuff bars, a single buff bar flows as well.
+    Model.WriteBool("target", A3.LaneKeySchema.LANE_SPECS.debuff.showKey, true)
+    Model.WriteLaneAuraBars("target", "debuff", true)
+    Model.WriteLaneAuraBarStyle("target", "buff", { combineDebuffs = true })
+    Buff("one aura bar joined with debuffs", true, 1, "TOPLEFT", true)
+    assert(core.AuraConfig.CombinedAuraBarLanes(A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes), "the fixture joined no bars")
+    Model.WriteLaneAuraBarStyle("target", "buff", {})
+    Buff("one aura bar again", true, 1, "TOPLEFT")
+    local custom = Model.CustomContainer("target", 1, true)
+    custom.enabled, custom.auraType, custom.spellIDs, custom.placed.reminderEnabled = true, "BUFF", "1459", false
+    local placed = custom.placed
+    placed.anchor, placed.x, placed.y, placed.stylePadding = "TOPLEFT", X, Y, PAD
+    placed.showDurationBar = true
+    for _, case in ipairs({ { "BAR_ONLY", 1 }, { "OVERLAY", 1 }, { "BAR_ONLY", 2, true } }) do
+        placed.durationBarDisplay, placed.max = case[1], case[2]
+        Place(("custom %s, max %d"):format(case[1], case[2]), "custom1", "TOPLEFT", case[3])
+    end
+    -- A priority list keeps its flowing group at one aura.
+    placed.max, placed.sortMethod, custom.prioritySpellIDs = 1, "CUSTOM_PRIORITY", "1459"
+    Place("custom priority, max 1", "custom1", "TOPLEFT", true)
+    assert(A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes.custom1.customPriority, "the fixture has no priority lane")
+    A3.EditMode.HideUnit("target")
+end
 local item = Model.CustomContainer("player", 1, true)
 do
     local bind = Model.SetCustomContainerReminderEnchantItem
