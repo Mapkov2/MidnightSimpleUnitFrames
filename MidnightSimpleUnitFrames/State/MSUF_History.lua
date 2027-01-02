@@ -1194,7 +1194,57 @@ local function ApplyScopedFeatureRuntime(kind, reason, scope)
     end
     return false
 end
-local function ApplyScopedHistoryRestore(reason, source)
+-- The owners an Edit Mode step moved, as sources. Shift-selected elements move in one step, and its source names only the one
+-- that was grabbed: the diff names them all. nil: the source covers the step. false: one of them has no scoped apply.
+local Step = { changes = nil }
+function Step.Owner(path)
+    local root = path[1] == "profileDB" and path[2]
+    if root == "auras3" then
+        for at = 3, #path - 1 do
+            if path[at] == "perUnit" then return "auras:" .. tostring(path[at + 1]) .. ":" end
+        end
+    elseif root == "general" then
+        return MSUF.ProfileFields.UnitOwner(path[3]) and "edit_mode:castbar"
+    elseif type(root) == "string" then
+        if root:sub(1, 3) == "gf_" then return "edit_mode:gf:" .. root end
+        return NormalizeHistoryUnit(root) == root and "edit_mode:unit:" .. root
+    end
+end
+function Step.Target(source)
+    local unit = HistoryUnitFromSource(source)
+    if unit then return unit end
+    local feature, scope = HistoryFeatureFromSource(source)
+    if feature == "castbar" then return feature end
+    return feature and feature .. ":" .. tostring(scope):gsub("^gf_", "")
+end
+function Step.Together(source)
+    local changes = Step.changes
+    if not changes or type(source) ~= "string" or source:sub(1, 10) ~= "edit_mode:" then return nil end
+    local moved, known, root = {}, true, nil
+    for i = 1, #changes do
+        -- An external element, Blizzard's own among them, was restored with its snapshot or provider and needs no apply.
+        local path = changes[i].path
+        if path[1] ~= "externalEditMode" and path[1] ~= "externalProviders" and path[1] ~= "syncLocal" and path[3] ~= "blizzardEditModeSnapshot" then
+            local owner = Step.Owner(path)
+            if not owner and root ~= path[2] then root = root == nil and path[2] end
+            known = owner and known
+            owner = owner or "other"
+            if not moved[owner] then moved[owner], moved[#moved + 1] = true, owner end
+        end
+    end
+    if #moved == 0 then return nil end
+    if #moved == 1 then
+        -- The grabbed element can be one that only rode along, or an external one: then another owner moved.
+        local target = Step.Target(source)
+        if not target or target == Step.Target(moved[1]) then return nil end
+        -- Settings without an owner of their own belong to the source only inside its own root.
+        if not known and (target == "castbar" and root == "general" or target:sub(1, 6) == "auras:" and root == "auras3") then
+            return nil
+        end
+    end
+    return known and moved or false
+end
+function Step.ApplyOwner(reason, source)
     if source == "classpower:playerPowerSource" then
         MSUF.PublicGlobals.MSUF_ApplyModules()
         _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME)
@@ -1222,6 +1272,15 @@ local function ApplyScopedHistoryRestore(reason, source)
     local feature, scope = HistoryFeatureFromSource(source)
     if feature then return ApplyScopedFeatureRuntime(feature, applyReason, scope) end
     return false
+end
+function Step.Apply(reason, source)
+    local together = Step.Together(source)
+    if together == nil then return Step.ApplyOwner(reason, source) end
+    if together == false then return false end
+    for i = 1, #together do
+        if not Step.ApplyOwner(reason, together[i]) then return false end
+    end
+    return true
 end
 RequestHistoryAurasRuntime = function(reason, scope, visuals)
     if visuals then
@@ -1507,7 +1566,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
-    local scoped = ApplyScopedHistoryRestore(reason, source)
+    local scoped = Step.Apply(reason, source)
     ResyncSetterOnlySettings(setterOnly, source, nil, not scoped)
     if scoped then
         FlushApplyServiceNow()
@@ -1561,8 +1620,9 @@ local function RunHistoryRestore(snapshot, reason, source, restore, changes)
     if IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
     historyRestoring = true
     local elements = ChangedElements(changes)
+    Step.changes = changes
     local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore, elements)
-    historyRestoring = false
+    historyRestoring, Step.changes = false, nil
     NoteWrite()
     if why == "history_snapshot_failed" then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
     return ok, why
