@@ -494,6 +494,173 @@ Case("portrait-click-regen", function()
     assert(hits > before and not pending[target], "unchanged portrait retry did not finish")
 end)
 
+Case("range-covered-movement", function()
+    local h = World()
+    local driver = Required(h.UF.Range.Driver.SetEventHandler, "eventHandler")
+    local move = Required(driver, "HandleMovement")
+    local rearm = Required(move, "RearmPoll")
+    local arm = Required(rearm, "ArmPollTimer")
+    local samples, starts, cancels, boss = 0, 0, 0, 0
+    -- Feed the real movement dispatcher a covered target and observe the
+    -- sampling/scheduler boundaries. No frame or timer is created by the test.
+    Set(move, "pollSetDirty", false)
+    Set(move, "pollCount", 1)
+    Set(move, "pollUnits", { "target" })
+    Set(move, "pollBossCount", 0)
+    Set(rearm, "pollBlindCount", 0)
+    Set(arm, "pollQueued", false)
+    Set(move, "EvaluateUnit", function(unit)
+        if unit == "boss1" then boss = boss + 1
+        elseif unit == "target" then samples = samples + 1 end
+    end)
+    Set(arm, "Scheduler", {
+        ScheduleAfter = function() starts = starts + 1 end,
+        CancelScheduled = function() cancels = cancels + 1 end,
+    })
+    local calls, vm = 0, 0
+    local function Observe(kind)
+        local info = debug.getinfo(2, "Sf")
+        if kind == "call" and info.func == rearm then calls = calls + 1 end
+        if kind == "count" and info.source:find("MSUF_UF_RangeFade.lua", 1, true) then vm = vm + 1 end
+    end
+    local n = arg[3] == "range-covered-movement" and 48 or 2
+    debug.sethook(Observe, "c", n == 48 and 1 or 0)
+    local ok, err = pcall(function()
+        for i = 1, n do
+            driver(nil, "PLAYER_STARTED_MOVING")
+            driver(nil, "PLAYER_STOPPED_MOVING")
+        end
+    end)
+    debug.sethook()
+    assert(ok, err)
+    assert(samples == n * 2 and starts == n and cancels == n and not Required(arm, "pollQueued"),
+        "covered movement lost its immediate final sample or left a wake queued")
+    if n == 48 then print(("movement: %d samples, %d starts, %d cancels, %d rearms, %d range VM"):format(samples, starts, cancels, calls, vm)) end
+    Set(rearm, "pollBlindCount", 1)
+    driver(nil, "PLAYER_STOPPED_MOVING")
+    assert(starts == n + 1 and Required(arm, "pollQueued"), "blind target lost its idle heartbeat")
+    Set(rearm, "pollBlindCount", 0)
+    driver(nil, "PLAYER_STOPPED_MOVING")
+    Set(move, "pollBossCount", 1)
+    Set(move, "pollBossUnits", { "boss1" })
+    Set(rearm, "pollBossInterval", 0.25)
+    driver(nil, "PLAYER_STOPPED_MOVING")
+    assert(boss == 1 and starts == n + 2 and Required(arm, "pollQueued"), "boss lost its sample or independent deadline")
+    assert(calls == n, "covered stops rebuilt a schedule without a deadline")
+end)
+
+Case("realtime-power-current", function()
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local id, token, value, maximum = 1, "RAGE", 30, 100
+    local h = World(false, function(w)
+        local e = w.env
+        e.issecretvalue = secrets.IsSecret
+        e.UnitPowerType = function() return id, token end
+        e.UnitPower = function(_, kind) return (kind == nil or kind == id) and value or 0 end
+        e.UnitPowerMax = function(_, kind) return (kind == nil or kind == id) and maximum or 5 end
+        e.UnitPowerPercent = function() return value * 100 / maximum end
+        local function Format(v) return secrets.IsSecret(v) and "protected" or tostring(v) end
+        e.AbbreviateNumbers, e.AbbreviateLargeNumbers, e.BreakUpLargeNumbers = Format, Format, Format
+    end)
+    local db = h.env.MSUF_DB
+    db.bars.realtimePowerText, db.general.colorPowerTextByType = true, true
+    local cfg = db.player
+    cfg.showPower, cfg.showPowerText, cfg.showPowerBar = true, true, true
+    cfg.powerTextLeft, cfg.powerTextCenter, cfg.powerTextRight = "NONE", "NONE", "CURRENT"
+    local function Apply()
+        h.UF.Config.Refresh()
+        assert(h.UF.Apply("player"))
+        h:RunDeferred()
+    end
+    Apply()
+    local f = assert(h.UF.frames.player)
+    local rt, text = f._msufTextRuntime, h.UF.elements.PowerText
+    local event, onEvent = "UNIT_POWER_FREQUENT", assert(f.scripts.OnEvent)
+    local selected = text.SelectEventUpdate(f, f.MSUFSpec, event, text.Update)
+    onEvent(f, "UNIT_DISPLAYPOWER", "player", token)
+    onEvent(f, "UNIT_MAXPOWER", "player", token)
+    local hot, calls = assert(rt.powerHot), 0
+    value = 41
+    debug.sethook(function()
+        if debug.getinfo(2, "f").func == hot then calls = calls + 1 end
+    end, "c")
+    local ok, err = pcall(onEvent, f, event, "player", token)
+    debug.sethook()
+    assert(ok, err)
+    assert(rt._lastPowerRaw == 41 and rt._lastPowerMaxRaw == nil, "realtime text missed the bar payload")
+    assert(calls == 0, "steady realtime CURRENT entered the generic power runtime")
+    local fs = rt.powerSlots[1].fs
+    local write, writes = fs.SetText, 0
+    fs.SetText = function(self, ...) writes = writes + 1; return write(self, ...) end
+    for i = 1, 2 do
+        selected(f, event, "player", secrets.New(), nil, id, token, false)
+        assert(secrets.IsSecret(rt._lastPowerRaw) and writes == i, "protected write was lost or delayed")
+    end
+    -- A queued ordinary update must yield to the realtime sample, with no second paint at drain.
+    local deferred = text.SelectEventUpdate(f, f.MSUFSpec, "UNIT_POWER_UPDATE", text.Update)
+    local flush = Required(deferred, "FlushDirtyText")
+    local previousMask = f._msufTextDirtyMask
+    deferred(f, "UNIT_POWER_UPDATE", "player", value, nil, id, token, false)
+    assert(f._msufTextDirtyQueued and f._msufTextDirtyMask ~= previousMask and writes == 2, "ordinary power update did not queue")
+    value = 46
+    onEvent(f, event, "player", token)
+    assert(f._msufTextDirtyMask == previousMask and rt._lastPowerRaw == 46 and writes == 3, "pending power survived the realtime write")
+    flush()
+    assert(not f._msufTextDirtyQueued and writes == 3 and rt._lastPowerRaw == 46, "drain replayed the superseded power update")
+    fs.SetText = write
+    f._msufTextPowerTypeKnown, f._msufPowerTextColorInitialized = nil, nil
+    id, token, value = 3, "ENERGY", 49
+    onEvent(f, "UNIT_DISPLAYPOWER", "player", token)
+    onEvent(f, event, "player", token)
+    assert(f._msufTextPowerToken == token and f._msufPowerTextColorToken == token, "stale resource identity or color")
+    -- A temporary percent source changes the native range and fill. Switch
+    -- back without Apply or another MAXPOWER, with an unchanged raw value.
+    do
+        local bar, power = assert(f.targetPowerBar), h.UF.elements.Power
+        local native, last = bar.SetValue
+        bar.SetValue = function(self, n, ...) last = n return native(self, n, ...) end
+        maximum, value = 100000, 50000
+        onEvent(f, "UNIT_MAXPOWER", "player", token)
+        assert(bar._msufMinMax == maximum)
+        power.UpdateValuePercentPath(f, event, "player", token)
+        if bar._msufMinMax == 100 then
+            assert(last == 50, "percent fixture did not paint half power")
+            onEvent(f, event, "player", token)
+            assert(bar._msufMinMax == maximum and last == value, "current route reused a percent range or value")
+        else
+            assert(flavor == "Forever", "Mainline did not use the percent source")
+        end
+        bar.SetValue = native
+        maximum, value = 100, 49
+        onEvent(f, "UNIT_MAXPOWER", "player", token)
+    end
+    -- Change only the color. Both the bar and the text still identify the same ENERGY sample.
+    local function CheckColor(byType)
+        local runtime = f._msufTextRuntime
+        assert(runtime.powerColorByType == byType and f._msufTextPowerToken == token, "wrong color fixture")
+        local slot = runtime.powerSlots[1].fs
+        local r, g, b, a = slot._msufTextR, slot._msufTextG, slot._msufTextB, slot._msufTextA
+        h.core.UFText.SetPowerTextColor(f, 0.19, 0.27, 0.35, 0.125)
+        assert(a and slot._msufTextA ~= a, "color fixture did not displace the text color")
+        if byType then f._msufPowerTextColorToken = "RAGE" else f._msufPowerTextColorType = id end
+        f.scripts.OnEvent(f, event, "player", token)
+        assert(slot._msufTextR == r and slot._msufTextG == g and slot._msufTextB == b and slot._msufTextA == a,
+            "same-resource tick did not repair the text color")
+        assert(f._msufTextPowerType == id and f._msufTextPowerToken == token and runtime._lastPowerRaw == value,
+            "color repair changed the resource")
+    end
+    CheckColor(true)
+    db.general.colorPowerTextByType, cfg.directTextLayout = false, false
+    Apply()
+    f.scripts.OnEvent(f, event, "player", token)
+    CheckColor(false)
+    cfg.powerTextRight = "CURMAX"
+    Apply()
+    selected(f, event, "player", 51, 120, id, token, false)
+    rt = f._msufTextRuntime
+    assert(rt._lastPowerRaw == 51 and rt._lastPowerMaxRaw == 120, "previous event route lost the new maximum")
+end)
+
 Case("group-power-deficit", function()
     local unit, mana, cap = "party1", 35, 100
     local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")

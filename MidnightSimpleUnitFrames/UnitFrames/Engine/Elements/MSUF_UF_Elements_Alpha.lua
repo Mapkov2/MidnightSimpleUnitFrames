@@ -33,23 +33,31 @@ local GetArenaIndexFromToken = MSUF.Require("GetArenaIndexFromToken", "UnitFrame
 -- Retail live SimpleFrame/CurveUtil APIs accept protected booleans and alpha
 -- components. Select both conditions natively, retaining the ordinary spell
 -- fallback for unchecked units. Never compare/cache the selected alpha.
-local function SetRangeBooleanAlpha(obj, frame, inAlpha, outAlpha, field)
-  if not (obj and obj.SetAlphaFromBoolean) then return end
+local function SetRangeBooleanAlpha(obj, frame, inAlpha, outAlpha, field, hasShared, sharedAlpha)
+  if not (obj and obj.SetAlphaFromBoolean) then return nil, false end
   local inRange = frame._msufRangeBooleanValue
   if frame._msufRangeBooleanCheckedSecret == true then
     local fallbackAlpha = frame._msufRangeBooleanFallback == false and outAlpha or inAlpha
     if obj._msufAppearance then
       Appearance.WriteBoolean(obj, inRange, inAlpha, outAlpha, frame._msufRangeBooleanChecked, fallbackAlpha, true)
     else
-      local rangeAlpha = EvaluateColorValueFromBoolean(inRange, inAlpha, outAlpha)
+      local rangeAlpha
+      if hasShared == true then
+        rangeAlpha = sharedAlpha
+      else
+        rangeAlpha = EvaluateColorValueFromBoolean(inRange, inAlpha, outAlpha)
+      end
       obj:SetAlphaFromBoolean(frame._msufRangeBooleanChecked, rangeAlpha, fallbackAlpha)
+      if field then obj[field] = nil end
+      return rangeAlpha, true
     end
   elseif obj._msufAppearance then
     Appearance.WriteBoolean(obj, inRange, inAlpha, outAlpha)
   else
     obj:SetAlphaFromBoolean(inRange, inAlpha, outAlpha)
   end
-  obj[field] = nil -- the ordinary numeric writer must restore this lane later
+  if field then obj[field] = nil end -- the ordinary numeric writer must restore this lane later
+  return nil, false
 end
 
 
@@ -249,7 +257,7 @@ local function CastbarRangeAlpha(frame, mul)
   return Clamp01(mul, 1)
 end
 
-local function ApplyCastbarRangeAlpha(frame, mul, force)
+local function ApplyCastbarRangeAlpha(frame, mul, force, sharedIn, sharedOut, hasShared, sharedAlpha)
   local unit = frame and frame.MSUFUnitKey
   local castbar = CastbarForUnit(unit)
   if not (castbar and castbar.SetAlpha) then
@@ -262,7 +270,9 @@ local function ApplyCastbarRangeAlpha(frame, mul, force)
   if frame._msufRangeBooleanActive == true
     and CastbarRangeAlpha(frame, frame._msufRangeBooleanOutAlpha) ~= 1 then
     local fade = castbar._msufCastbarFadeAlpha or 1
-    SetRangeBooleanAlpha(castbar, frame, fade, frame._msufRangeBooleanOutAlpha * fade, "_msufRangeCastbarAlpha")
+    local out = frame._msufRangeBooleanOutAlpha * fade
+    local reuse = hasShared == true and fade == sharedIn and out == sharedOut
+    SetRangeBooleanAlpha(castbar, frame, fade, out, "_msufRangeCastbarAlpha", reuse, sharedAlpha)
     return true
   end
 
@@ -435,6 +445,7 @@ local function CompileAlphaRuntime(frame, spec)
     ApplyPredictionFillAlpha(frame, 1)
   end
   frame._msufAlphaRangeHealthLayer = healthLayer
+  frame._msufRangeBooleanFastWhole = nil
   OocTrackFrame(frame, cfg ~= nil and cfg.oocFade == true)
   editModeAlphaFrames[frame] = cfg and Clamp01(cfg.hpAlpha, 1) < 0.35 or nil
 end
@@ -542,9 +553,11 @@ local function ResetFrameLayers(frame, force)
   frame._msufAlphaLastHP = nil
   frame._msufAlphaLastPrediction = nil
   frame._msufAlphaLastFG = nil
+  frame._msufRangeBooleanFastWhole = nil
 end
 
 local function ApplyRangeBooleanAlpha(frame, cfg, force)
+  local forceLayers = force == true
   local outAlpha = frame._msufRangeBooleanOutAlpha
   local oocMul = 1
   if cfg and cfg.oocFade == true and cfg.externalOoc ~= true then oocMul = OocMul(cfg) end
@@ -552,19 +565,24 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
   local predictionAlpha = cfg and cfg.excludePredictionBars == true and 1 or hp
   local foregroundAlpha = cfg and cfg.excludeTextPortrait == true and 1 or hp
   local wholeFrame = RangeFadesWholeFrame(frame)
+  local sharedAlpha, hasShared, sharedIn, sharedOut
   if wholeFrame then
     local frameOut = outAlpha
     if oocMul < frameOut then frameOut = oocMul end
-    SetRangeBooleanAlpha(frame, frame, oocMul, frameOut, "_msufLastAlpha")
-    if force or frame._msufAlphaLastHP ~= hp then
-      ApplyCoreHealthFillAlpha(frame, hp, force)
+    sharedAlpha, hasShared = SetRangeBooleanAlpha(frame, frame, oocMul, frameOut, "_msufLastAlpha")
+    if hasShared == true then
+      sharedIn, sharedOut = oocMul, frameOut
+    end
+    if forceLayers or frame._msufAlphaLastHP ~= hp then
+      ApplyCoreHealthFillAlpha(frame, hp, forceLayers)
       frame._msufAlphaLastHP = hp
     end
-    if force or frame._msufAlphaLastPrediction ~= predictionAlpha then
-      ApplyPredictionFillAlpha(frame, predictionAlpha, force)
+    if forceLayers or frame._msufAlphaLastPrediction ~= predictionAlpha then
+      ApplyPredictionFillAlpha(frame, predictionAlpha, forceLayers)
       frame._msufAlphaLastPrediction = predictionAlpha
     end
   else
+    frame._msufRangeBooleanFastWhole = nil
     SetFrameAlpha(frame, oocMul)
     local bar = frame.hpBar or frame.Health
     if bar then
@@ -588,15 +606,24 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
     frame._msufAlphaLastHP = nil
     frame._msufAlphaLastPrediction = nil
   end
-  ApplyCastbarRangeAlpha(frame, 1, force)
-  if force or frame._msufAlphaLastFG ~= foregroundAlpha then
-    SetTextLayerAlpha(frame, foregroundAlpha, force)
-    SetPortraitLayerAlpha(frame, foregroundAlpha, force)
+  ApplyCastbarRangeAlpha(frame, 1, forceLayers, sharedIn, sharedOut, hasShared, sharedAlpha)
+  if forceLayers or frame._msufAlphaLastFG ~= foregroundAlpha then
+    SetTextLayerAlpha(frame, foregroundAlpha, forceLayers)
+    SetPortraitLayerAlpha(frame, foregroundAlpha, forceLayers)
     frame._msufAlphaLastFG = foregroundAlpha
   end
   frame._msufAlphaActive = true
   frame._msufAlphaEffective = nil
   frame._msufAlphaLastFrame = nil
+  if wholeFrame and oocMul == 1 and not frame._msufAppearance
+    and MSUF_UnitEditModeActive ~= true
+    and frame._msufAlphaLastHP == hp
+    and frame._msufAlphaLastPrediction == predictionAlpha
+    and frame._msufAlphaLastFG == foregroundAlpha then
+    frame._msufRangeBooleanFastWhole = true
+  else
+    frame._msufRangeBooleanFastWhole = nil
+  end
 end
 
 local function ApplyAlpha(frame, cfg, force)
@@ -607,6 +634,7 @@ local function ApplyAlpha(frame, cfg, force)
     ApplyRangeBooleanAlpha(frame, cfg, force)
     return
   end
+  frame._msufRangeBooleanFastWhole = nil
 
   local mul = RangeMul(frame)
   local wholeFrame = RangeFadesWholeFrame(frame)
@@ -645,11 +673,18 @@ local function ApplyAlpha(frame, cfg, force)
   ApplyCastbarRangeAlpha(frame, mul, force)
 
   if not force
-    and frame._msufAlphaLastFrame == frameAlpha
     and frame._msufAlphaLastHP == hpAlpha
     and frame._msufAlphaLastPrediction == predictionAlpha
     and frame._msufAlphaLastFG == foregroundAlpha then
-    return
+    local last = frame._msufAlphaLastFrame
+    if last == frameAlpha then return end
+    -- A public whole-frame fade can change independently of all child layers.
+    -- A nil stamp still requires the full pass after a reset or boolean fade.
+    if wholeFrame and last ~= nil and not frame._msufUpdateGroupRangeConnection then
+      SetFrameAlpha(frame, frameAlpha)
+      frame._msufAlphaLastFrame = frameAlpha
+      return
+    end
   end
 
   if not frame._msufUpdateGroupRangeConnection then SetFrameAlpha(frame, frameAlpha) end
@@ -747,6 +782,7 @@ function Alpha.Disable(frame)
   frame._msufAlphaRuntimeCfg = nil
   frame._msufAlphaRangeActive = nil
   frame._msufAlphaRangeHealthLayer = nil
+  frame._msufRangeBooleanFastWhole = nil
   if frame._msufRangeBooleanActive == true or RangeMul(frame) ~= 1 then
     ApplyAlpha(frame, frame.MSUFSpec and frame.MSUFSpec.alpha, true)
     return
@@ -760,6 +796,7 @@ UF.ApplyRangeModifier = function(frame, mul, force)
   end
   if frame._msufRangeBooleanActive == true then
     frame._msufRangeBooleanActive = nil
+    frame._msufRangeBooleanFastWhole = nil
     frame._msufRangeBooleanValue = nil
     frame._msufRangeBooleanChecked = nil
     frame._msufRangeBooleanCheckedSecret = nil
@@ -788,15 +825,76 @@ UF.ApplyRangeBoolean = function(frame, inRange, checkedRange, force, fallbackInR
   if not (frame and frame.SetAlphaFromBoolean) then return false end
   local checkedSecret = issecretvalue(checkedRange) == true
   if checkedSecret and not EvaluateColorValueFromBoolean then return false end
+  local rawOut = frame._msufRangeOutAlpha
+  local outAlpha = rawOut
+  if type(outAlpha) ~= "number" or not (outAlpha >= 0 and outAlpha <= 1) then outAlpha = Clamp01(rawOut, 1) end
   frame._msufRangeBooleanActive = true
   frame._msufRangeBooleanValue = inRange
   frame._msufRangeBooleanChecked = checkedRange
   frame._msufRangeBooleanCheckedSecret = checkedSecret
-  frame._msufRangeBooleanOutAlpha = Clamp01(frame._msufRangeOutAlpha, 1)
+  frame._msufRangeBooleanOutAlpha = outAlpha
   frame._msufRangeBooleanFallback = fallbackInRange
   frame._msufRangeMul = 1
   local cfg = frame._msufAlphaRuntimeCfg or (frame.MSUFSpec and frame.MSUFSpec.alpha)
-  ApplyRangeBooleanAlpha(frame, cfg, force == true)
+  local hp = cfg and cfg.hpAlpha or 1
+  if force ~= true
+    and frame._msufRangeBooleanFastWhole == true
+    and frame._msufAlphaLastHP == hp
+    and frame._msufAlphaLastPrediction == (cfg and cfg.excludePredictionBars == true and 1 or hp)
+    and frame._msufAlphaLastFG == (cfg and cfg.excludeTextPortrait == true and 1 or hp)
+    and not frame._msufAppearance
+    and MSUF_UnitEditModeActive ~= true
+    and (oocInCombat == true or not cfg or cfg.oocFade ~= true or cfg.externalOoc == true) then
+    local sharedAlpha, hasShared
+    if checkedSecret then
+      local fallbackAlpha = fallbackInRange == false and outAlpha or 1
+      sharedAlpha = EvaluateColorValueFromBoolean(inRange, 1, outAlpha)
+      hasShared = true
+      frame:SetAlphaFromBoolean(checkedRange, sharedAlpha, fallbackAlpha)
+    else
+      frame:SetAlphaFromBoolean(inRange, 1, outAlpha)
+    end
+    frame._msufLastAlpha = nil
+    local unit = frame.MSUFUnitKey
+    local castbar = unit and castbarCache[unit]
+    if castbar == nil and unit then castbar = CastbarForUnit(unit) end
+    if castbar and castbar.SetAlpha and castbar._msufFocusKickSuppressed ~= true then
+      local rangeActive = frame._msufAlphaRangeActive
+      local rangeHealthLayer = frame._msufAlphaRangeHealthLayer
+      local rawFade = castbar._msufCastbarFadeAlpha
+      local fade = rawFade == nil and 1 or rawFade
+      if rangeActive == true and rangeHealthLayer ~= true and outAlpha ~= 1
+        and type(fade) == "number" and fade >= 0 and fade <= 1
+        and castbar.SetAlphaFromBoolean then
+        local cbOut = outAlpha * fade
+        if castbar._msufAppearance then
+          if checkedSecret then
+            Appearance.WriteBoolean(castbar, inRange, fade, cbOut, checkedRange,
+              fallbackInRange == false and cbOut or fade, true)
+          else
+            Appearance.WriteBoolean(castbar, inRange, fade, cbOut)
+          end
+        elseif checkedSecret then
+          local cbAlpha
+          if fade == 1 and hasShared == true then
+            cbAlpha = sharedAlpha
+          else
+            cbAlpha = EvaluateColorValueFromBoolean(inRange, fade, cbOut)
+          end
+          castbar:SetAlphaFromBoolean(checkedRange, cbAlpha, fallbackInRange == false and cbOut or fade)
+        else
+          castbar:SetAlphaFromBoolean(inRange, fade, cbOut)
+        end
+        castbar._msufRangeCastbarAlpha = nil
+      else
+        ApplyCastbarRangeAlpha(frame, 1, false, 1, outAlpha, hasShared, sharedAlpha)
+      end
+    end
+    frame._msufAlphaEffective = nil
+    frame._msufAlphaLastFrame = nil
+    return true
+  end
+  ApplyRangeBooleanAlpha(frame, cfg, force)
   return true
 end
 

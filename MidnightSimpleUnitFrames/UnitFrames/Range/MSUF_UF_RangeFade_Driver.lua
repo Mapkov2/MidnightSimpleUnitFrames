@@ -204,22 +204,33 @@ end
 local function RegisterDriver(activeUnits, activeCount, targetSpellEvents, targetSwingEvents)
   local f = EnsureDriver()
   if not f then return end
-  local unitCount, targetCount, unitMask, targetMask = BuildDriverUnitLists(activeUnits)
-
-  local targetActive = activeUnits.target == true
-  local targetDependent = targetActive or activeUnits.targettarget == true
-  local focusDependent = activeUnits.focus == true or activeUnits.focustarget == true
-  local petActive = activeUnits.pet == true or activeUnits.pettarget == true
-  local bossActive = activeUnits.boss1 == true
-    or activeUnits.boss2 == true
-    or activeUnits.boss3 == true
-    or activeUnits.boss4 == true
-    or activeUnits.boss5 == true
-  local arenaActive = false
-  for i = 1, #ARENA_UNITS do
-    if activeUnits[ARENA_UNITS[i]] == true then
-      arenaActive = true
-      break
+  local unitCount, targetCount, unitMask, targetMask
+  local targetActive, targetDependent, focusDependent, petActive, bossActive, arenaActive
+  if activeCount == 1 and activeUnits.target == true then
+    unitCount, targetCount = 1, 0
+    unitMask, targetMask = RANGE_UNIT_BITS.target, 0
+    unitEventUnits[1] = "target"
+    for i = 2, #unitEventUnits do unitEventUnits[i] = nil end
+    for i = 1, #targetEventUnits do targetEventUnits[i] = nil end
+    targetActive, targetDependent = true, true
+    focusDependent, petActive, bossActive, arenaActive = false, false, false, false
+  else
+    unitCount, targetCount, unitMask, targetMask = BuildDriverUnitLists(activeUnits)
+    targetActive = activeUnits.target == true
+    targetDependent = targetActive or activeUnits.targettarget == true
+    focusDependent = activeUnits.focus == true or activeUnits.focustarget == true
+    petActive = activeUnits.pet == true or activeUnits.pettarget == true
+    bossActive = activeUnits.boss1 == true
+      or activeUnits.boss2 == true
+      or activeUnits.boss3 == true
+      or activeUnits.boss4 == true
+      or activeUnits.boss5 == true
+    arenaActive = false
+    for i = 1, #ARENA_UNITS do
+      if activeUnits[ARENA_UNITS[i]] == true then
+        arenaActive = true
+        break
+      end
     end
   end
 

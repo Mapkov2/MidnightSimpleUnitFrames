@@ -1091,7 +1091,9 @@ local function FlushVisibilityRuntime()
   if targetShowPending then
     targetShowPending = nil
     local frame = ActiveTargetFrame()
-    if frame then TargetRefresh(true, frame) end
+    -- OnShow already forced every layer. Reseed spell checks and apply the
+    -- fresh range sample without forcing unchanged fill and text opacity.
+    if frame then TargetRefresh(false, frame) end
   end
 end
 
@@ -1340,16 +1342,52 @@ local function HandleMovement(event)
   -- Evaluate immediately at both edges, then re-arm at the cadence that
   -- matches the new state. Stopping is the player's final settled value but
   -- not the unit's, so the heartbeat stays armed at the idle interval.
-  for i = 1, pollCount do
-    local token = pollUnits[i]
-    if token == "target" and Forever.hostile and event == "PLAYER_STOPPED_MOVING" and not targetRetryStep then
-      TargetRefresh(false)
+  if pollCount == 1 and pollUnits[1] == "target" and pollBossCount == 0 and not Forever.hostile then
+    local frame = FrameForUnit("target")
+    if FrameRangeActive(frame) and MSUF_UnitEditModeActive ~= true
+      and UnitInRange and UF.ApplyRangeBoolean and UnitExistsPlain("target") then
+      local inRange, checked = UnitInRange("target")
+      if issecretvalue(checked) == true then
+        local fallback = targetInRange > 0 or targetChecked == 0
+        frame._msufRangeInRange = nil
+        frame._msufRangeMulApplied = nil
+        UF.ApplyRangeBoolean(frame, inRange, checked, false, fallback)
+      elseif checked == true or checked == 1 then
+        if issecretvalue(inRange) == true then
+          frame._msufRangeInRange = nil
+          frame._msufRangeMulApplied = nil
+          UF.ApplyRangeBoolean(frame, inRange, true, false)
+        else
+          ApplyMul(frame, inRange == true or inRange == 1, false, true)
+        end
+      else
+        local fallback, fallbackChecked
+        if targetChecked > 0 then
+          fallback = TargetSpellResult()
+        elseif Forever.minimum then
+          fallback = nil
+        elseif CLASSIC_TARGET_SAMPLING then
+          fallback, fallbackChecked = DirectRange("target")
+        else
+          fallback = frame._msufRangeInRange
+        end
+        ApplyMul(frame, fallback, false, fallbackChecked)
+      end
     else
-      EvaluateUnit(token)
+      EvaluateUnit("target")
     end
-  end
-  for i = 1, pollBossCount do
-    EvaluateUnit(pollBossUnits[i])
+  else
+    for i = 1, pollCount do
+      local token = pollUnits[i]
+      if token == "target" and Forever.hostile and event == "PLAYER_STOPPED_MOVING" and not targetRetryStep then
+        TargetRefresh(false)
+      else
+        EvaluateUnit(token)
+      end
+    end
+    for i = 1, pollBossCount do
+      EvaluateUnit(pollBossUnits[i])
+    end
   end
   pollFallbackNextAt, pollBossNextAt = nil, nil
   if event == "PLAYER_STARTED_MOVING" then
@@ -1357,6 +1395,9 @@ local function HandleMovement(event)
     RearmPoll(true)
   else
     pollSettlePending = false
+    -- Both deadlines were cleared after the settled samples. With every
+    -- unit event-covered and no boss cadence, only the old wake remains.
+    if pollBlindCount <= 0 and pollBossCount <= 0 then return CancelPollTimer() end
     RearmPoll(false)
   end
 end

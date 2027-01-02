@@ -179,6 +179,14 @@ for _, unit in ipairs(flavor == "Vanilla" and { "target" } or { "target", "focus
     -- The range the client keeps to itself is painted by the client; hiding drops it as well.
     assert(UF.ApplyRangeBoolean(frame, false, true))
     Seen("protected range, frame shown", OUT)
+    local cfg = assert(frame._msufAlphaRuntimeCfg or frame.MSUFSpec.alpha)
+    local saved = cfg.hpAlpha
+    cfg.hpAlpha = .63
+    assert(UF.ApplyRangeBoolean(frame, true, true))
+    assert(frame._msufAlphaLastHP == .63, "a range-only repaint ignored an in-place fill change")
+    cfg.hpAlpha = saved
+    assert(UF.ApplyRangeBoolean(frame, false, true))
+    Seen("protected range after changing fill", OUT)
     Flip(false)
     Seen("protected range, frame hidden", 1)
     Flip(true)
@@ -584,6 +592,75 @@ do
     for _, unit in ipairs({ "target", second }) do
         for _, key in ipairs(PARTS) do assert(methods.GetAlpha(Part(unit, key)) == 1, unit .. " " .. key .. " stayed faded in range") end
     end
+end
+
+-- A shown target needs an immediate paint and a fresh spell/range sample after
+-- registration. Only the range-dependent layers need that second sample.
+if flavor == "Mainline" or flavor == "Forever" then
+    local opaque = Secrets.New("boolean")
+    local near, restricted, reads, writes = true, true, 0, 0
+    local world = Harness.New(root, flavor, { beforeBoot = function(w)
+        MenuWorld.InstallNativeUnitInputs(w.world)
+        local env = w.env
+        env.MAX_BOSS_FRAMES = 5
+        env.issecretvalue = Secrets.IsSecret
+        env.C_Spell.EnableSpellRangeCheck = function() end
+        local exists = env.UnitExists
+        env.UnitExists = function(unit) return unit == "target" or exists(unit) end
+        env.UnitInRange = function(unit)
+            if unit == "target" then
+                reads = reads + 1
+                if restricted then return opaque, true end
+                return near, true
+            end
+            return true, true
+        end
+        function w.widgets.Methods:SetAlphaFromBoolean(flag, yes, no)
+            if rawequal(flag, opaque) then flag = near end
+            self:SetAlpha(flag and yes or no)
+        end
+    end })
+    local uf = world.UF
+    local cfg = uf.Config.GetDB().target
+    cfg.enabled, cfg.rangeFadeEnabled, cfg.rangeFadeAlpha = true, true, OUT
+    cfg.oocFadeEnabled, cfg.hpBarAlpha = false, FILL
+    uf.Config.dirty = true
+    uf.Config.Refresh()
+    assert(uf.Factory.SpawnAll())
+    uf.Apply("target")
+    local driver = world.core.Scheduler.frame
+    local function Tick()
+        local update = driver:GetScript("OnUpdate")
+        if update then world.RunInsecure(update, driver, 1 / 60) end
+    end
+    Tick()
+    local frame = assert(uf.frames.target)
+    MenuWorld.FireVisibilityScripts(frame)
+    local label = assert(frame.nameText)
+    local setAlpha = label.SetAlpha
+    function label:SetAlpha(a)
+        writes = writes + 1
+        setAlpha(self, a)
+    end
+    local function Show(first, second)
+        frame:Hide()
+        Tick()
+        near, reads, writes = first, 0, 0
+        frame:Show()
+        assert(reads > 0 and writes > 0 and frame:GetAlpha() == (first and 1 or OUT), "missing initial range paint")
+        local before, initial = reads, writes
+        near = second
+        Tick()
+        assert(reads > before and frame:GetAlpha() == (near and 1 or OUT), "skipped the fresh range sample")
+        assert(writes == initial, "visibility flush repeated static alpha writes: " .. (writes - initial))
+    end
+    Show(true, false)
+    Show(false, true)
+    restricted = false
+    Show(false, false)
+    Show(false, true)
+    Show(true, false)
+    assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 
 print("PASS " .. flavor .. ": frames are visible while Edit Mode is open and keep their own opacity outside it")
