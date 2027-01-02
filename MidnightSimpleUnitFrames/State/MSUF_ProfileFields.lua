@@ -351,10 +351,12 @@ local function Key(value)
     return (type(value) == "string" and #value > 0 and #value <= 128)
         or (type(value) == "number" and value >= 1 and value <= MAX_NUMERIC_KEY and value == math.floor(value))
 end
--- A leading underscore marks metadata, migration stamps and session caches; they never travel as fields. One such key is
--- a setting: a custom group spell's "Only show my casts" counts only together with this marker.
+-- A leading underscore marks metadata, migration stamps and session caches; they never travel as fields. Two such keys
+-- are settings: a custom group spell's "Only show my casts" counts only together with its marker, and the group frame
+-- compiler places and shortens names by the other.
+local SETTING_MARKERS = { _msufCustomOnlyOwnExplicit = true, _msufLegacyNameAnchorToFrame = true }
 local function Private(key)
-    return type(key) == "string" and key:match("^_") ~= nil and key ~= "_msufCustomOnlyOwnExplicit"
+    return type(key) == "string" and key:match("^_") ~= nil and not SETTING_MARKERS[key]
 end
 Fields.IsPrivateKey = Private
 

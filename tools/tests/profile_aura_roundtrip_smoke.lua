@@ -118,6 +118,32 @@ do -- Keep fonts also keeps the texts whose saved names say neither font nor tex
     assert(bench.CommitReview(assert(bench.ReviewImport(text))))
     Check(texts, "theirs", "ordinary import lost a text style")
 end
+do -- A reviewed import places group names like a direct one: the marker of a pre-6.0 profile comes and goes with the frames.
+    local marker = "_msufLegacyNameAnchorToFrame"
+    local function Side(legacy, width)
+        local w = World(source)
+        for _, root in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+            DB(w)[root][marker], DB(w)[root].width = legacy or nil, width
+        end
+        return w
+    end
+    for _, legacy in ipairs({ true, false }) do
+        local text = Export(Side(legacy, 177))
+        for _, keepPlaces in ipairs({ false, true }) do
+            local w = Side(not legacy, 133)
+            local bench = w.core.ProfileWorkbench
+            local review = assert(bench.ReviewImport(text))
+            if keepPlaces then bench.Preserve(review, "positions", true) end
+            assert(bench.CommitReview(review))
+            for _, root in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+                local conf = DB(w)[root]
+                assert(conf.width == 177, root .. " did not take the reviewed width")
+                assert((conf[marker] == true) == (legacy ~= keepPlaces), ("%s: reviewed %s names%s, marker %s"):format(root,
+                    legacy and "old" or "new", keepPlaces and " with Keep positions" or "", tostring(conf[marker])))
+            end
+        end
+    end
+end
 local function ImportJob(w, text, name, legacyRetail)
     local job = assert(w.core.HostAPI.Profiles_BeginImport(text, name, legacyRetail))
     local before = H.Literal(w.env.MSUF_GlobalDB)
