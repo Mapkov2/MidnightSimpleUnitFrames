@@ -1,26 +1,44 @@
 # Midnight Simple Unit Frames Changelog
 
-## 8.0.0 - 2026-12-28
+## 8.0.0 - Development preview
 
-Changes since 7.10, the last stable release.
+Changes since 7.10, the last stable release. This Core preview covers Beta 12 and subsequent changes through January 2, 2027 (d03c3997d).
 
 ### Highlights
 
-- **Edit your frames right in the preview.** Click a name, aura or castbar to open its settings. Use Sample to try long names, low health, full aura rows and long casts without changing your profile.
+- **Try a layout before you commit.** Compare recommended presets with your current profile. Full setup lets you choose frames, bars and colors before applying anything.
 <!-- msuf-menu-link: none -->
-- **Set a shared look and keep individual changes.** Use All frames to change shared settings. Hover over an override to compare both values. Click it to follow All frames again.
+- **Edit the preview.** Click a name, portrait, aura or cast time to open its settings. Use Sample to try long names, low health and crowded aura rows without changing your profile.
 <!-- msuf-menu-link: none -->
-- **Move frames and auras together.** Shift-click several elements in Edit Mode, drag them as a group and check the gaps to nearby frames. Search by name to find a covered element.
+- **Set a shared style and keep exceptions.** Use All frames to share fonts, bars and colors. Compare individual overrides and return just the ones you choose to the shared style.
 <!-- msuf-menu-link: none -->
-- **Find a setting and change it right there.** Switch options on or off in search results, look up a spell by name or ID, or jump straight to the matching control.
+- **Move frames and auras together.** Shift-click several elements in Edit Mode, check gaps while dragging and find covered elements in the list.
 <!-- msuf-menu-link: none -->
-- **See your class resource on Target.** Add a second view of your own resource, give it a separate size and position, and keep it visible even with the Player frame hidden.
+- **Change settings from search.** Look up a spell by name or ID, ask in your language and toggle options directly in the results.
 <!-- msuf-menu-link: none -->
-- **Preview your layout before applying it.** Compare presets with your current profile. With MSUF Suite installed, you can also preview your modules before choosing Quick setup or Full setup.
+- **See crowd control on portraits.** Show it on unit and group portraits even when your usual aura filters would hide it.
+<!-- msuf-menu-link: none -->
+- **Track your resource on Target.** Size and position a second view of your own class resource. Keep it visible even with Player hidden.
+<!-- msuf-menu-link: none -->
+- **See more at a glance in groups.** Attach targets to party members, show missing power in group text and track incoming heals on group pets.
+<!-- msuf-menu-link: none -->
+- **Decide what appears on top.** Set layers for frames, castbars and resources. Fit artwork to health bars and choose separate damage and shield flashes.
+<!-- msuf-menu-link: none -->
+- **Follow channels and crafting queues.** Color the final tick, hear supported channel ticks and see progress and time remaining while crafting.
+<!-- msuf-menu-link: none -->
+- **Review what an import will change.** Keep your positions or fonts. Undo and Redo survive closing the menu until you switch profiles or reload.
+<!-- msuf-menu-link: none -->
+- **Use your own media and shortcuts.** Enter paths for local fonts and textures, and bind MSUF actions from the menu.
+<!-- msuf-menu-link: none -->
+- **Choose whether to share usage data.** Anonymous reporting to Wago is off until you opt in.
 <!-- msuf-menu-link: none -->
 
 ### Setup and Dashboard
 
+- First setup suggests four starting points. Jump right in, pick a familiar WoW layout, leave more room to explore or try a classic RPG look. All presets opens the complete list.
+- Looks marks edited presets as Customized. Original look brings back the previous appearance without moving or resizing frames. Open setup from the same page to change the complete layout.
+- The default layout sits closer to the action bars. Setup shows castbars in their final positions and coordinates initial placement with Suite when installed.
+- The instance layout shows player names and healer mana.
 - Compare layouts before applying them, both during first setup and from the Dashboard.
 - Start with your current profile, try a preset or import a community profile.
 - With MSUF Suite installed, preview your modules alongside your frames before choosing Quick setup or Full setup.
@@ -46,6 +64,10 @@ Changes since 7.10, the last stable release.
 
 ### Frame editors and All frames
 
+- Choose Auto or set a layer yourself to decide what appears on top. Frames, castbars, resources and gameplay indicators share the same controls in the editor and layer list.
+- Write custom health and power labels on unit and group frames. Override shared text on one frame and clear the override with its text slot.
+- Header and portrait links open the relevant section. Selection and size controls stay with the chosen frame when you switch layouts.
+- The layer list opens on the row you clicked, preserves custom container and nameplate labels and lists each whole-frame effect once. Power bars respect their minimum layer.
 - Edit each unit next to its preview. Party, Raid and Mythic Raid each have their own editor.
 - Edit buffs, debuffs, filters, spell lists and indicators on the frame that displays them.
 - All frames has ten steps. Choose colors, textures, fonts, borders and shapes, then set up text, portraits, aura icons, castbars, status icons and absorb effects.
@@ -69,9 +91,12 @@ Changes since 7.10, the last stable release.
 - Maximum health loss samples refresh immediately. Portrait visibility overrides identify their frame. Move and resize actions remain available across pages.
 - Disabled Unit Frames stay off through zone changes, menu edits and Motion until restarted.
 - Group look controls are disabled when required unit frames are unavailable.
+- Border controls show the selected thickness even on detached power bars. New widths override legacy outline switches. Highlight rows appear only on frames that support them.
+- Cooldown Manager widths and resource prediction appear only on supported clients. Member target controls follow the active layout. Number shortening is available only for numeric text.
 
 ### Menus and navigation
 
+- Hints explain which sections reset, how effects overlap and what right-click does for each indicator. Invisible background warnings survive collapsing the section. Thickness controls appear only for borders, glow and pulse.
 - Updated tab animations, dropdown arrows, menu click sounds, setup buttons and the group layout grid caption.
 - Status tile checkboxes respond directly to clicks. Outline buttons sit beside their color swatches without covering the label.
 - Replaced rows disappear when the editor updates. The scrollbar follows the visible settings.
@@ -85,9 +110,12 @@ Changes since 7.10, the last stable release.
 - Module switches hide their labels when space is tight. Descriptions and row heights adjust to the window width.
 - The editor identifies the text layer for Ebon Might, wraps the Elemental Shaman label and distinguishes helper switches from main controls.
 - Search uses the window close symbol to clear a query. Hovered controls light up and hidden switches clear old highlights.
+- Typed values survive navigation and stepping. Scrolling continues at list edges, and the preview follows the section you open.
 
 ### Search
 
+- Search gives priority to the frame and action you ask for. Translated synonyms and different ways of asking for a unit’s buffs or debuffs lead to the same switches.
+- Find numbered textures and containers, aura timers and stacks, or a Forever variant’s input mode. Font searches ignore capitalization. Results distinguish party, raid, pet and friendly boss settings.
 - Find spells by name or ID in aura presets, custom auras and spell indicators.
 - Filter results by Settings, Pages, Help or Suite. Use Show more results to see additional matches.
 - Search understands more everyday English and German questions, joined words and typos. Results show the path to each setting.
@@ -109,9 +137,14 @@ Changes since 7.10, the last stable release.
 - Status icon and frame switch results open and change the exact setting you selected.
 - Both search views recognize numbered sections, mixed letters and numbers, and translated texture layer paths.
 - Bar outline overrides open in the editor for the selected frame.
+- Saved spell results open the correct list, group and specialization. Raid debuff sizes and separate raid aura bar textures lead to the right controls.
+- Results open the GCD anchor, the right Colors tab, castbar text colors or the matching Dashboard card. Hidden setup steps stay out of results.
+- Escape preserves recent actions. Reopened switches use current values. Hints identify the correct timer and what Undo all covers. Data bar names ending in “>” work again.
 
 ### Window size, themes and fonts
 
+- Preview font, outline, shadow and baseline changes under Global Font. Override individual frames or return just the selected text to the global style.
+- Enter a font or texture path under `Interface/AddOns`. The optional `local_media.py` tool checks and converts images and flags conflicting names. Missing texture warnings identify the file. Restart WoW after adding files.
 - Choose Modern MSUF or keep the original Midnight Blue menu theme.
 - Added AvantGarde LT Book, Gotham Narrow Ultra, five Gilroy weights and ITC Avant Garde Gothic Book.
 - Below 1044 pixels wide, the navigation bar folds into an icon strip. Use the menu button to show the full list temporarily.
@@ -132,6 +165,8 @@ Changes since 7.10, the last stable release.
 - Input borders appear only while typing. Duration fields accept localized units and display 90 seconds as 1:30.
 - Profiles, release notes, Colors and the right side of Gameplay fit narrower windows.
 - Back and Forward clear outdated dropdown rows and tooltips.
+- Older profiles retain name formats and inherited shadows. Font styles reach class power, secondary mana and player health. Syncing nameplate fonts preserves individual name and color choices.
+- Disabling MSUF scaling restores the game’s scale. Clicking the resize handle or closing during the opening animation preserves window size. Tooltips and flashes clear when the menu closes. Violet navigation labels stay readable.
 
 ### Preview controls
 
@@ -173,9 +208,15 @@ Changes since 7.10, the last stable release.
 - Changing filters clears leftover aura icons. Selection hints remain visible below color controls. Zoom and layout survive restricted size changes.
 - Updated the hints and shortcuts for global fonts, opacity and Motion. Older group profiles show the heal and loss effect styles they actually use.
 - Focus and preview updates resume after closing the menu. Old test states and keyboard controls from the Focus preview are cleared.
+- The All frames sample fits the portrait and shows the active step’s custom text, borders, status icons and row values.
+- Group samples show the selected status text or skull. Bars, backgrounds and labels use the sample class, health and resource colors, including after layout changes.
+- Boss and arena samples show deficits, absorbs, mana and class colors. Rune previews show all six runes. Stagger uses the selected severity. Resource-only samples hide maximum health loss, and Extra Health stays opaque.
+- Scaled status icons, spell tiles and reversed health labels follow the cursor. Narrow spell bars have matching handles. Dropping outside the grid leaves spell order intact.
+- Only supported castbars appear in previews. Layout edits restore the selected sample. Boss and arena samples survive closing the menu page in Edit Mode. Inline target-of-target names follow their color rule and live power text returns after testing.
 
 ### Edit Mode
 
+- Choose a frame anchor for gameplay timers in the editor.
 - Choose Move on screen to minimize the menu and select the frame or group you are editing. The menu returns when you finish unless you move it yourself or enter combat.
 - Shift-click frames and aura groups to drag or nudge them together.
 - Search the element list by name to find covered frames and aura groups. Only show this isolates an element while its popup is open.
@@ -221,9 +262,16 @@ Changes since 7.10, the last stable release.
 - Docking to the left no longer conflicts with chat links. Groups keep fractional coordinates. Shared aura handles use translated row names.
 - Resource resizing starts from the saved width. Anchored frames and their selection boxes stay aligned when released.
 - Restricted regions no longer block the anchor picker or overlap list.
+- Popup nudges move the current selection by the exact step, even after dragging a different frame. Group selection and anchor fields stay in sync. A missing anchor no longer changes the untouched axis.
+- Raid and Mythic Raid previews respect column limits and use the live group block when available. Raid pets anchor to the entire block. Ending a raid mid-drag releases its hit area.
+- If combat closes Edit Mode mid-drag, the live castbar follows the move. Range fading and conditional textures continue working. Open GCD and add-on popups refresh settings and palette labels.
+- Boss markers, totems, combat text and timers use the same limits for dragging, keys and sliders. Nudging a timer or resource keeps fractional offsets on the other axis.
+- Frame settings remain usable with a missing anchor. Layers fall back to the frame when their target is disabled. Class bars settle before combat lockdown. Extra Health can load in combat and detaches from disabled class bars.
 
 ### Looks, shapes and textures
 
+- Slant the segments of a health bar and fit artwork to its edges. Include embedded power if you want the artwork to surround both bars. Add a slanted banner behind the name.
+- Fade artwork in or out as combat starts or ends. Turn on separate flashes for incoming damage and new shields.
 - Compare unit and group styles in Looks. Blizzard, Modern Dark, Wayfarer and Yulu are available alongside the default without MSUF Suite.
 - Trying a look creates one undo step. You can restore the previous global font.
 - Choose Square, Rounded or Slanted for frames, supported resources, castbars and icons together. Adjust slant strength across five levels and fine-tune rounded icons.
@@ -244,9 +292,11 @@ Changes since 7.10, the last stable release.
 - Shaped frames keep their highlights when the outline is hidden. Class-colored texture layers update with their class color.
 - The boss target highlight stays visible in the preview when you resize the frame or change its border.
 - Registered texture names work even when they resemble file paths. Custom target layers are ready before combat.
+- Inherited textures update with their default. Light sweeps start even when the frame first appears in combat. Layers follow detached bar sizes, gradients stay inside shaped bars and banners contrast with inherited name colors.
 
 ### Colors and resets
 
+- Compare each color with a fresh profile and reset it individually. The picker validates input, copies the current HEX value while you type and respects locked colors.
 - A palette stays with the frame or corner you opened it for. Name swatches distinguish individual and inherited colors.
 - The default skin reaches every available area. Canceling a group border change preserves each bar's icon shape.
 - The color picker reopens where you left it at any menu scale. All outlines updates the affected frames even in an open popup.
@@ -268,9 +318,12 @@ Changes since 7.10, the last stable release.
 - Color swatches can repair damaged segment colors. Extra health previews use the profile you are editing.
 - Resetting Colors includes individual status text colors. Shared name colors and initial threat text opacity now apply correctly.
 - Resource previews and live bars use the same fallback colors. Disabled swatches ignore clicks. Timer and text samples refresh correctly.
+- Canceling a color leaves no saved value or undo step. Aura opacity changes leave other color channels alone. The first custom accent matches the picker. Reset and Undo prompt for a reload when needed.
 
 ### Health, absorbs and range fading
 
+- Show the absorb amount on its own or add a shield icon of your choice to health text on unit, party and raid frames.
+- Group frame text can show how much mana, energy or other power is missing.
 - Health effects, absorb text and incoming heal ranges handle restricted health and shield values.
 - Health and power text fit shorter frames. Detached power text is easier to read on bright fills.
 - Compact health and power values on Retail 12.2 support decimal commas without changing percentage formatting.
@@ -288,9 +341,14 @@ Changes since 7.10, the last stable release.
 - Player health text can be white again. Full bar opacity no longer overrides heal and loss effect strength. Color changes preserve fill opacity.
 - Switching to a unit with identical values clears the previous unit's heal and loss effects and refreshes health and power text.
 - Offline units no longer show stale heals or shields with class colors. Taking damage or changing colors preserves effect opacity and range fading.
+- Shields stay aligned when incoming heals are hidden. Prediction bars and overflow follow changes in bar size, shape, maximum health and incoming heals. Recoloring preserves opacity. Predictions disappear on disconnect.
+- Full health clears the deficit. Health text handles disconnects, and backgrounds follow the active unit and fill animation. Temporary maximum health loss takes the bar’s shape and fades with out-of-range group members.
+- Smooth player power stays current. Changing units clears the previous loss trail. Returning frames read the correct power, maximum and text color. Bosses without a resource hide the bar even during preview.
 
 ### Names, portraits and status icons
 
+- Turn on Show crowd control in portrait for unit or group frames. A control effect temporarily covers the portrait independently of your other aura filters. The previous portrait returns when it ends.
+- Choose a shield-shaped portrait on individual frames. In parties and raids, replace the Dead label with a skull.
 - Northern Sky nicknames distinguish players with the same name on different realms and recognize cached names on your own realm.
 - Names first seen or changed in combat update afterward. Pets and NPCs no longer pick up a player's nickname.
 - Inline Target of Target text follows nickname changes, its own color and the target's Show Name setting.
@@ -311,9 +369,12 @@ Changes since 7.10, the last stable release.
 - Hidden classes retain their name colors.
 - Group name formats preserve the visible length limit. Individual and shared name sizes inherit correctly.
 - Reused frames refresh names, status, health and opacity for the new unit.
+- Portraits and elite dragons refresh on unit changes. Portrait auras follow size, shape and visibility. Lighting leaves the shield rim in place. Turning a portrait off preserves its side.
+- Large text offsets and legacy name shortening survive reloads. Ghost, AFK and DND labels keep their positions. AFK time follows the same player. Target of target refreshes its status and hidden names clear from aura overlays.
 
 ### Party, raid and pet frames
 
+- New profiles start Mythic raids with the Raid layout. You can still choose a separate Mythic Raid layout.
 - Attach party targets to any side of each member or keep a separate target block. Choose the gap, texture and color. Attached bars follow their members in previews.
 - Rounded group styles also apply to member targets, group pets and allied boss bars.
 - Show incoming heals on group pet frames.
@@ -343,6 +404,9 @@ Changes since 7.10, the last stable release.
 - Reset and Undo prompt for a reload when switching frame providers. Resetting one group preserves the shared Raid Manager choice.
 - Spell indicators track specialization changes only while enabled. Setup and Edit Mode use the correct shared or individual power colors.
 - Blizzard raid frames return when you stop replacing Party. Solo layouts skip unsupported Mythic Raid settings.
+- Clicking a frame while a player is in a vehicle targets the unit shown on that frame.
+- Changing difficulty, rejoining or leaving a raid restores the appropriate MSUF or Blizzard frames, sizes and borders. Protected roster changes wait for combat to end. Ready checks skip retired groups.
+- Returning members regain auras and target or focus highlights during combat. Layout changes refresh names, opacity and inherited shield settings. Pet colors follow the pet’s own health and connection.
 
 ### Priority Frames and group previews
 
@@ -354,9 +418,12 @@ Changes since 7.10, the last stable release.
 - Attached target samples appear with their members and disappear with them. They respect the option to include yourself.
 - Priority Frames dock to the active Party preview.
 - Pending group changes survive preview updates. Power loss trails appear only on visible group samples.
+- Trying a profile uses its own group settings. Edit the active raid size in preview. Pet names leave room for HoTs, and the group list reflects hidden Priority Frames in housing. Companion groups follow the active solo raid layout.
 
 ### Auras and filters
 
+- Show or hide Blizzard’s buffs and debuffs from the Player editor independently of MSUF’s aura rows. When the relevant Suite feature is available, Customize Blizzard Auras opens its settings.
+- Choose a circular shadow for aura icons.
 - On supported Retail 12.2 clients, Hide debuffs Blizzard hides filters out the same debuffs as Blizzard's party and raid frames.
 - Round Up Duration Text applies to unit and group frames. With decimals off, 1.1 seconds displays as 2 when enabled or 1 when disabled. Decimal timers keep their precision.
 - Added the filters Important by me, Crowd control by me and Raid in combat by me where supported.
@@ -377,6 +444,9 @@ Changes since 7.10, the last stable release.
 - The icon limit stays editable at zero. Custom buff and debuff rows offer their own sort choices. Blacklisting one spell no longer hides other frame effects.
 - Fixed debuffs use the selected dispel borders and symbols. Scrolling rows and fixed reminders keep separate opacity settings.
 - Custom offsets stay within the visible range. Invalid sort orders are caught before they affect the display.
+- Shaped icons respect Pandemic border thickness. Duration bars stay inside icons. Dispel corners and symbols retain opacity. Purge colors, shadows and default borders update across mixed icon styles.
+- Edit imported filter lists even when spell IDs contain spaces, are stored as text or appear twice. Scanning keeps your selection. Re-adding a spell uses its ID and avoids stale same-name ranks.
+- Priority moves start from the displayed order. Tracked auras stay in the regular row when their container has Max 0. Normal buffs clear the defensive filter. Whole-frame effects and custom priority follow the Big Defensive list.
 
 ### Spell indicators and aura fixes
 
@@ -402,6 +472,9 @@ Changes since 7.10, the last stable release.
 - Resetting Boss frames also resets every aura row and custom container.
 - Group aura rows return to the right frame when re-enabled. Swing timers show saved colors and color searches open the correct setting.
 - Spell indicator widths match the bars you see. Moving a slider preserves the indicator layer you selected.
+- Spell indicators retain IDs, slots, orientation and selection across specialization edits. Empty lists, hidden icons and indicators disabled in older profiles stay off.
+- Previews show fixed reminders, individual spells, stack anchors, timer colors and dispel types correctly. Combined rows retain debuff bars. A lone aura bar uses its live anchor. Closing Party leaves Player samples intact.
+- New raid buff timers leave names and health clear. Dispel symbols stay within position limits and use the login variant’s shape. Custom lists explain rejected entries. Hidden HUD auras stay hidden.
 
 ### Buff Reminders and weapon enchants
 
@@ -413,9 +486,11 @@ Changes since 7.10, the last stable release.
 - Previewing another profile keeps your active profile's spell reminders running.
 - Clicking a weapon oil reminder applies the oil to the intended weapon.
 - Weapon enchant timers appear above the cooldown swipe. Reminder icons use the shared border, shadow and skin.
+- Reminder click areas disappear with their icons when a unit changes reaction. Invalid item IDs preserve the binding. Tooltips explain linked items and fallback spells. Classic previews hide incompatible Retail weapon reminders.
 
 ### Castbars, channels and the global cooldown
 
+- When crafting several items in a row, the player castbar shows your place in the queue and the time remaining.
 - Pick a color for the highlighted last channel tick and check it in the castbar preview.
 - Play a sound on each tick of supported player channels, including the first bolt of Penance. Decorative tick lines do not add sounds.
 - Drag or nudge a detached global cooldown bar from its actual position in the player preview. Edit Mode follows the change.
@@ -445,6 +520,8 @@ Changes since 7.10, the last stable release.
 - Disabled castbars no longer produce Edit Mode samples or Boss and Arena test casts.
 - Player, Target and Focus text and artwork adjust when the width source changes. With spell size on Auto, time follows the shared text size.
 - Every castbar previews the fill for an unavailable interrupt. Empower markers handle restricted bar heights.
+- Castbars pick up late-loading textures and the current scale. Target and Focus bars start in place even with their frames off. Empower markers follow width changes. The longest time value fits beside the spell name.
+- Channels keep their time format with restricted cast data. Names shorten by visible characters. Narrow GCD bars fit the spell name and countdown. Preview fill follows the chosen direction.
 
 ### Interrupts
 
@@ -462,9 +539,13 @@ Changes since 7.10, the last stable release.
 - Ready box size and placement are available only with the box style selected.
 - Resetting a castbar resets its interrupt indicator. A Boss reset also restores the full boss target marker.
 - Undo, profile changes, shared resets and combat transitions update connected interrupt indicators, including those on supported nameplates.
+- The focus interrupt icon stays where you drop it. Nudges change only one axis. Profile changes move it to the new anchor, and re-enabling it restores the correct layer.
+- Interrupt feedback clears latency text and shading. Previews respect disabled cast time and shake. Nameplate interrupt indicators run only when in use.
 
 ### Class resources and detached bars
 
+- Set detached power width separately for each unit, independently of health. Setup, editing and sync keep those widths separate.
+- Pick the resource mark to edit. Adding one selects it immediately. Upcoming spell costs appear on the appropriate bar, and marks follow fill direction, width and maximum.
 - Show a second view of your own class resource on Target. Set its size and position independently, even with the Player frame hidden.
 - MSUF Suite can also display your resource on nameplates. The Target frame option works with Core alone.
 - The player preview starts with your class and shows configured Extra health and Alt mana bars. Appearance, colors, text, placement, visibility and class options have their own sections.
@@ -476,7 +557,7 @@ Changes since 7.10, the last stable release.
 - Astral Power and Soul Shard predictions stay visible during casts. Resources can first appear in combat. Hide when empty keeps partial Destruction shards visible.
 - Warrior stacks get their texture after a spec switch. Bear Form mana follows the power bar. Ironfur hides again when Edit Mode closes.
 - Health bars keep their class resource width when the maximum changes. Moving a resource preserves automatic width.
-- Editing a frame preserves the shared width mode for detached power. Resize a detached player orb with its orb size.
+- Resize a detached player orb with its orb size.
 - Class resources stay square with slanted bars when rounding is off. Combo points, Soul Shards and Warrior counts use the selected text colors and shadows.
 - Arcane Surge updates its GCD calculation and warning after haste changes. Ironfur picks up talent changes in Bear Form.
 - Balance predictions follow the fill direction. Astral Power effects stay off Mana. Mana updates resume after Edit Mode.
@@ -502,6 +583,7 @@ Changes since 7.10, the last stable release.
 - The last resource mark returns when your maximum increases.
 - Maelstrom Power colors the Elemental Shaman bar. Removed the unused Astral Power entry from class resource colors.
 - Visibility changes blocked by combat take effect afterward, including hiding class resources.
+- Ironfur stays visible while active with Hide when full. Counters and Ebon Might timers sit above fills. Moving bars preserves segment backgrounds. Stagger, Eclipse and Alternative Mana respect backgrounds. Extra Health follows matching player power width.
 
 ### Arena, bosses and PvP
 
@@ -514,9 +596,12 @@ Changes since 7.10, the last stable release.
 - Frames finish appearing after delayed or rejected profile changes and interrupted setup.
 - Disabling Arena clears stealth overlays and pending preparation and castbar displays.
 - Preparation health stays full until real opponent data arrives. The bar then uses the opponent's actual health range.
+- Arena preparation clears the previous opponent and leaves health and power blank until the match. Class colors and preparation frames return after closing Arena settings.
+- The PvP trinket scales with its arena frame and resets independently. Boss target arrows hide with the frame. PvP visibility updates after combat. On Retail, hiding Blizzard arena frames also hides their separate battleground flag carrier list.
 
 ### Copy, reset and undo
 
+- Copy review includes linked aura settings. Group bars carry shields, heal prediction, colors, gloss and gradients. Single-setting copies skip hidden controls in either direction.
 - Copy individual settings between compatible frames in either direction. Choose appearance, dimensions and positions separately.
 - Compare current and proposed sizes, font sizes and overrides before copying. The destination list shows compatible resources and swing timers.
 - Reset a part, a frame or a group. Include the frame's castbar if you wish. Switching sections cancels an outdated reset prompt.
@@ -540,9 +625,14 @@ Changes since 7.10, the last stable release.
 - Copying a detached player bar preserves border thickness even with the border off. Older power text colors can be copied and reset.
 - Temporary group selections and opening a style for the first time no longer add undo steps.
 - Switching views alone no longer adds undo steps.
+- Applying a look preserves timers, weapon enchants, level visibility, hidden role icons, combined aura bars, castbar provider and interrupt feedback. Copying carries backgrounds and zero-strength gradients.
+- Position resets use fresh-profile anchors for the current screen height. Partial resets include text offsets, each hand’s swing layer, pet colors, icon borders and shadows, class resource colors and segments, and docked power text.
+- Partial resets return frames to All frames. Shared values survive changes to the defaults they inherit. Linking a group frame respects earlier resets.
+- Undo a slider drag or a group move with its anchors in one step. Selecting a font scope adds no step. Undo preserves unrelated position resets and /msuf absorb changes, and keeps deleted profiles out of specialization assignments.
 
 ### Profiles and transfers
 
+- Import review tells you whether a profile includes Suite settings. More exports with text strings are accepted. Refused reviews, imports and variant changes explain why.
 - Choose general and character macros separately. Import asks for confirmation, skips existing names and reports how many macros were added or skipped.
 - Macros only exports macros without a frame profile. If neither category is selected, it includes both tabs. Key bindings only is available for supported Suite action bars.
 - Include key bindings in Suite profiles and action bar transfers when Suite action bars are available. Import asks before changing your bindings.
@@ -562,6 +652,9 @@ Changes since 7.10, the last stable release.
 - Every change is reachable in import review. Related values appear under the setting that controls them. Drafts are preserved and an empty selection applies nothing.
 - The receiving module checks selected values before saving. Import review preserves individual font styles, frame overrides and WoW Forever swing timer outlines.
 - Import review opens without replacing active editors. Variant editors and profile tools return to their correct positions afterward.
+- Oversized exports stop before producing an unusable string. Portable exports include Focus Target and swing timers. Selected frames carry their own castbar extras and associated Boss or Pet settings.
+- Keep fonts preserves text sizes, outlines and aura labels. Keep positions respects castbar attachment and screen reference. Unit frame imports preserve startup and minimap preferences. Legacy group names retain their placement through review.
+- Raid-only resource marks survive sync and removal of a shared mark. New marks sync with their base values. Undo restores imported sync settings, and reverted values reach linked profiles.
 
 ### Variants and recovery
 
@@ -578,9 +671,12 @@ Changes since 7.10, the last stable release.
 - Active variants keep inherited aura tooltips. Saving preserves untouched Suite overrides and resets.
 - Switching or replacing a profile requires fresh confirmation, even when the replacement has the same name.
 - Copies on the same account retain variants. Variant snapshots preserve the original castbar switches.
+- Startup loads the selected profile and recovers from failed loads. Import backups appear immediately under Restore points. Reusing a name no longer brings back deleted variants or cleared aura overrides.
+- Resizing preserves import names and drafts. Refreshing another section keeps unsaved variant and sync group choices. Escape restores the previous draft.
 
 ### Tooltips and gameplay
 
+- Move Details! windows again in Edit Mode. Docked Dominos bars stay put. Forever reads NSRT nicknames. Duplicate frame warnings also identify X-Perl, Z-Perl and LUI.
 - Unit tooltips can now appear normally outside combat and require Alt, Ctrl or Shift during a fight.
 - On Retail 12.2, MSUF uses its own unit tooltip. Classic and reminder tooltips close when you leave or hide the frame.
 - Fixed conflicts with other addons hiding the same Blizzard frames. Frame moves wait until Blizzard Edit Mode closes.
@@ -596,6 +692,9 @@ Changes since 7.10, the last stable release.
 - The crosshair preview uses your chosen color. Totem samples match the live position and frame scale.
 - /msuf absorb updates group frames immediately.
 - Externally positioned tooltips stay with the frame that opened them.
+- Attached Blizzard pet frames and castbars keep the player frame they need. Turning Unit Frames off leaves Blizzard totems in place. Blizzard’s Target frame handles target sounds when in use.
+- Boss tooltips show level ?? and classification. Modifier changes apply to open tooltips. The crosshair follows zoom changes and previews without a range spell. Totems follow Player and leave preview when the menu closes.
+- Empty and conditionally hidden frames respect module visibility. Older profiles retain disabled borders. Turning off the last group removes its remaining frame shapes.
 
 ### Retail, Classic and WoW Forever
 
@@ -609,6 +708,8 @@ Changes since 7.10, the last stable release.
 - On Classic, Dispellable by group no longer highlights debuffs your group cannot remove.
 - WoW Forever player tooltips show the class only once. Classic countdowns and duration bars use the default font color and update while running.
 - On Classic, auras placed at the portrait stay there when the portrait is off.
+- On Classic, icons and effects follow their layers. Dispel corners light up again. Dispellable by me only marks units you can assist. DoTs follow portrait shape and icon height. Countdown fonts and sizes match your settings.
+- Classic respects own-aura sorting by name or expiry and the selected rank priority. Bar Only clears icon decorations and counters. Buff spacing stays in its own row. Imports anchor auras to the new frames.
 
 ### Swing timers and gamepad controls
 
@@ -619,9 +720,11 @@ Changes since 7.10, the last stable release.
 - /msufgp off restores previous prediction updates. Conflicting lean modes cannot be enabled together.
 - Use a controller to open the selected mover directly, answer prompts and return to the menu.
 - Restricted Blizzard frames no longer block gamepad anchor selection. Keyboard and gamepad layouts with matching names stay separate. The factory reset prompt stays open until reload.
+- Forever previews include combined off-hand swings. Swing labels clear left-aligned timers and compact Focus names leave room for threat. Y moves the selection. Mouse lists close after disabling gamepad mode. The keyboard preserves accents and includes missing Cyrillic letters.
 
 ### Translations
 
+- Updated setup, font, portrait, aura, status, size and reset labels, including search terms and missing language pack warnings. Pandemic help explains the refresh window and whole-frame effect.
 - Updated all twelve language packs for the editor, search, anchoring, resources, bars, dispels, filters, gradients, commands and recovery.
 - Added missing translations for menu opacity, My dots, weapons and targets. The opacity warning matches the color picker.
 - When a saved language is unavailable, live text and bindings use the fallback language. Search results are translated before you first visit a page.
@@ -633,6 +736,7 @@ Changes since 7.10, the last stable release.
 
 ### Commands, messages and privacy
 
+- Assign MSUF shortcuts directly in Key bindings. Click and press a key combination. Right-click, Backspace or Delete clears it. MSUF asks before replacing an existing binding.
 - Anonymous usage reporting to Wago is off by default. If an older version enabled reporting automatically, MSUF turns it off at login. To opt in, use the menu or /msuf analytics on.
 - The version notification and anonymous usage switches explain what they do and identify Wago as the recipient of usage data.
 - The welcome message includes the version, website and a Move & resize tip when relevant. Update notices show your version, the newer version and where to update.
@@ -643,9 +747,14 @@ Changes since 7.10, the last stable release.
 - The game menu and minimap open MSUF the same way. The minimap tooltip explains left-click, right-click and Shift-click. Key bindings use the translated MSUF category.
 - An open editor reflects changes made with /msuf reset and /msuf absorb.
 - /msuf reset, /msuf default, /msuf fullreset and backup restoration allow 30 seconds to confirm. Deleting a profile also requires confirmation.
+- Group commands open the requested tab. /msuf reset restores the power text switch. Disabling version messages takes effect on the first attempt.
+- Diagnostics recognize registered editors and report the correct hidden-frame defaults. GroupPulse separates measurement runs and excludes internal updates from event totals.
 
 ### Performance
 
+- Hidden castbars, resources, portraits and unused aura rows skip updates while focus interrupts and running timers stay current. Classic skips weapon enchant checks when player buffs are off.
+- Range fading, prediction, text and resource colors reuse results. Only changed anchors refresh after combat. Inactive Forever raid checks and disabled Mists arena trinkets stop listening for updates.
+- Recovery snapshots share repeated data. Search stores fewer duplicate strings. Hidden previews, unchanged gamepad prompts and font edits trigger fewer updates.
 - Undo history and backups now share unchanged data. Recovery limits stay the same.
 - Search text and translated spell names load as needed. Canceling a search frees temporary data.
 - Looks loads the selected preset on demand. Closed color sections and palette buttons wait until needed.
