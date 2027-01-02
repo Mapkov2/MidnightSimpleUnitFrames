@@ -809,10 +809,14 @@ local function ApplyRouteSectionsInPlace(pageKey, route)
     if type(accordion) ~= "table" or not (entry and entry.sections) then return end
     local prefix = tostring(pageKey) .. ":"
     local pending = M._msuf2SearchRouteOpenSections
+    local shown, hidden
     for key, value in pairs(accordion) do
         if type(key) == "string" and key:sub(1, #prefix) == prefix then
             if pending then pending[key] = nil end
-            local section = entry.sections[key:sub(#prefix + 1)]
+            local sectionId = key:sub(#prefix + 1)
+            local section = entry.sections[sectionId]
+            if value and section and section:IsVisible() then shown = true
+            elseif value and (not hidden or sectionId < hidden) then hidden = sectionId end
             local collapsible = section and section._msuf2CollapsibleEntry
             local wanted = value and true or false
             if collapsible and collapsible.SetOpenImmediate and (collapsible.open == true) ~= wanted then
@@ -820,6 +824,8 @@ local function ApplyRouteSectionsInPlace(pageKey, route)
             end
         end
     end
+    -- Colors keeps the wanted section under another tab: show that tab.
+    if hidden and not shown and entry._msuf2ResolveMissingSection then entry._msuf2ResolveMissingSection(hidden) end
 end
 local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
     if SearchCombatLocked() then return end
