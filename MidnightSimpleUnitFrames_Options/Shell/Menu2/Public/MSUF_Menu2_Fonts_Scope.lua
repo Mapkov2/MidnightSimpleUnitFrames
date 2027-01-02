@@ -8,7 +8,7 @@ local ROW, HEADER, PAD = 40, 32, 10
 UI.rowHeight = ROW
 local floor, max, min = math.floor, math.max, math.min
 local Pixel = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_Menu2_Fonts_Scope.lua")
-local Tr = M.Tr
+local Tr, FoldText = M.Tr, M.Search.Text.FoldSearchCase
 local providers, providerRevision = {}, 0
 
 -- Like the outline overview, the host knows only the provider protocol. Nothing here loads a Suite module.
@@ -278,8 +278,8 @@ local function Collect(ui)
             groups[#groups + 1] = { value = item.group, text = item.group, translate = false }
         end
         item.rank, item.index = rank[item.group], i
-        item.sortLabel = item.label:lower()
-        item.words = (item.group .. " " .. item.label .. " " .. item.id .. " " .. (item.search or "")):lower()
+        item.sortLabel = FoldText(item.label)
+        item.words = FoldText(item.group .. " " .. item.label .. " " .. item.id .. " " .. (item.search or ""))
         ui.byId[item.id] = item
     end
     for _, item in ipairs(ui.items) do
@@ -317,11 +317,11 @@ local function UpdateRow(ui, row)
     end
 end
 
-local nameTerms = ("truncate shorten names short names names too long max characters initials ellipsis "
-    .. Tr("Name Shortening") .. " " .. Tr("Max name length") .. " " .. Tr("Max characters")):lower()
-local styleTerms = ("style outline shadow rendering text opacity baseline " .. Tr("Text Style") .. " "
-    .. Tr("Outline") .. " " .. Tr("Text shadow") .. " " .. Tr("Rendering") .. " " .. Tr("Text opacity") .. " " .. Tr("Baseline")):lower()
-local colorTerms = ("color colors colour colours " .. Tr("Text Colors")):lower()
+local nameTerms = FoldText("truncate shorten names short names names too long max characters initials ellipsis "
+    .. Tr("Name Shortening") .. " " .. Tr("Max name length") .. " " .. Tr("Max characters"))
+local styleTerms = FoldText("style outline shadow rendering text opacity baseline " .. Tr("Text Style") .. " "
+    .. Tr("Outline") .. " " .. Tr("Text shadow") .. " " .. Tr("Rendering") .. " " .. Tr("Text opacity") .. " " .. Tr("Baseline"))
+local colorTerms = FoldText("color colors colour colours " .. Tr("Text Colors"))
 local function Match(ui, item)
     if item.unavailable or ui.group ~= "" and ui.group ~= item.group then return false end
     if ui.query == "" then return true end
@@ -330,9 +330,9 @@ local function Match(ui, item)
     if not saved and item.mod and value and value ~= "" and value ~= item.face then
         saved = ui.media[Parts.Core.MSUF_ResolveFontKeyPath(value)]
     end
-    local font = (item.fontText .. " " .. (item.source or "") .. " " .. (value or "")
+    local font = FoldText(item.fontText .. " " .. (item.source or "") .. " " .. (value or "")
         .. " " .. (saved and saved.text or "") .. " " .. ((item.names or item.sharedNames) and nameTerms or "")
-        .. " " .. (item.scope and styleTerms or "") .. " " .. (item.hasColors and colorTerms or "")):lower()
+        .. " " .. (item.scope and styleTerms or "") .. " " .. (item.hasColors and colorTerms or ""))
     for word in ui.query:gmatch("%S+") do
         if not item.words:find(word, 1, true) and not font:find(word, 1, true) then return false end
     end
@@ -944,7 +944,7 @@ local function Toolbar(ui)
     search:HookScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
         hint:SetShown(text == "")
-        text = text:lower():match("^%s*(.-)%s*$")
+        text = FoldText(text):match("^%s*(.-)%s*$")
         if ui.query == text then return end
         ui.query = text
         Filter(ui)
@@ -1102,7 +1102,7 @@ function UI.Build(ctx)
             ui.expanded, ui.more = CopyExpansion(state.expanded), CopyExpansion(state.more)
             ui.scope = ui.byId[state.scope] or ui.global
             GP.G()._fontScopeKey = ui.scope.category and "shared" or ui.scope.id == "gf_mythicraid" and "gf_raid" or ui.scope.id
-            ui.query = state.query:lower():match("^%s*(.-)%s*$")
+            ui.query = FoldText(state.query):match("^%s*(.-)%s*$")
             ui.search:SetText(state.query)
             ui.module:SetValue(state.group)
             ui.sort:SetValue(ui.order)
