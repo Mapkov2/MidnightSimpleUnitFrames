@@ -1115,7 +1115,7 @@ L["Click Move & resize (Edit Mode, top right), select a frame, and drag it. Use 
 L["Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options."] = "Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options."
 L["Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames."] = "Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames."
 L["Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames."] = "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames."
-L["Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened."] = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened."
+L["Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since you last reloaded or switched profiles."] = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since you last reloaded or switched profiles."
 L["Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar."] = "Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar."
 L["Opens: Dashboard (use Move & resize, top right, to move frames)"] = "Opens: Dashboard (use Move & resize, top right, to move frames)"
 L["Undo and Redo sit under every page"] = "Undo and Redo sit under every page"
@@ -2920,6 +2920,9 @@ L["Provider & Surface"] = "Provider & Surface"
 L["Reset failed: defaults unavailable"] = "Reset failed: defaults unavailable"
 L["Reset unavailable"] = "Reset unavailable"
 L["Reset %s"] = "Reset %s"
+L["A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame."] = "A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame."
+L["The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode."] = "The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode."
+L["Unavailable font: %s"] = "Unavailable font: %s"
 L["Selected Status Text Settings"] = "Selected Status Text Settings"
 L["Turns off MSUF frames for this scope and forces Blizzard group frames visible. Use this only when Blizzard's frames do not appear with the normal WoW settings option."] = "Turns off MSUF frames for this scope and forces Blizzard group frames visible. Use this only when Blizzard's frames do not appear with the normal WoW settings option."
 L["Turns off MSUF frames for this scope and returns control to WoW. Blizzard's own Party or Raid Frame settings decide when its frames appear."] = "Turns off MSUF frames for this scope and returns control to WoW. Blizzard's own Party or Raid Frame settings decide when its frames appear."
@@ -6388,6 +6391,7 @@ L["Presets lets you preview combat. A second layer can animate HP while the fram
 end
 
 -- English overrides and named messages.
+L["Reset %s (button)"] = "Reset %s"
 local background = L["change background color unit frames"]
 if background == nil or background == "change background color unit frames" then
     L["change background color unit frames"] = "change background colour unit frames"

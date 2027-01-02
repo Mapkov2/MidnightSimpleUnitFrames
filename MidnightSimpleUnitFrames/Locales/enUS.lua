@@ -1239,7 +1239,7 @@ L["Click Move & resize (Edit Mode, top right), select a frame, and drag it. Use 
 L["Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options."] = "Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options."
 L["Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames."] = "Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames."
 L["Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames."] = "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames."
-L["Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened."] = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened."
+L["Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since you last reloaded or switched profiles."] = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since you last reloaded or switched profiles."
 L["Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar."] = "Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar."
 L["Opens: Dashboard (use Move & resize, top right, to move frames)"] = "Opens: Dashboard (use Move & resize, top right, to move frames)"
 L["Undo and Redo sit under every page"] = "Undo and Redo sit under every page"
@@ -3084,6 +3084,9 @@ L["Provider & Surface"] = "Provider & Surface"
 L["Reset failed: defaults unavailable"] = "Reset failed: defaults unavailable"
 L["Reset unavailable"] = "Reset unavailable"
 L["Reset %s"] = "Reset %s"
+L["A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame."] = "A Blizzard castbar locked to the player frame keeps that frame visible. Unlock the castbar in Blizzard Edit Mode to hide the frame."
+L["The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode."] = "The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode."
+L["Unavailable font: %s"] = "Unavailable font: %s"
 L["Resource Bar Colors"] = "Resource Bar Colors"
 L["Selected Status Text Settings"] = "Selected Status Text Settings"
 L["Target Highlight Color"] = "Target Highlight Color"
@@ -6574,6 +6577,7 @@ L["Presets lets you preview combat. A second layer can animate HP while the fram
 end
 
 -- English overrides and named messages.
+L["Reset %s (button)"] = "Reset %s"
 L.EM_HELP_DRAG    = "Drag a mover to reposition its frame. Release to save; X/Y shows the current offset."
 L.EM_HELP_NUDGE   = "Arrow keys nudge the active target: 1 px; Shift 5; Ctrl 10; Alt uses grid spacing."
 L.EM_HELP_POPUP   = "Click a mover without dragging to open quick settings. Castbar and aura movers open focused popups."
