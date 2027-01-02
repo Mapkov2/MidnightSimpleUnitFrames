@@ -206,6 +206,59 @@ if flavor == "Mainline" then
     end
     assert(#failures == 0, table.concat(failures, ", "))
 end
+-- One own shadow setting: restoring a version and importing keep the other one following All frames.
+do
+    local w = World()
+    local api, gf, bench = w.core.PublicGlobals, w.core.GF, w.core.ProfileWorkbench
+    local function Copy(action, step)
+        if action == "restore" then
+            local ok, id = bench.Checkpoint("Shadow")
+            assert(ok, id)
+            assert(bench.Restore(id))
+        else
+            assert(api.MSUF_ImportIntoNewProfile("Shadow " .. step, assert(api.MSUF_ExportSelectionToString("all"))))
+        end
+    end
+    local function Expect(kind, alpha, x, step)
+        local db = w.env.MSUF_DB
+        local _, gotAlpha, gotX = gf.ResolveFontShadow(kind, db["gf_" .. kind], db.general)
+        assert(gotAlpha == alpha and gotX == x, ("%s: %s shadow is %s / %s"):format(step, kind, gotAlpha, gotX))
+    end
+    for _, own in ipairs({ "fontShadowOpacity", "fontShadowDistance" }) do
+        for _, switch in ipairs({ true, false }) do
+            for _, action in ipairs({ "restore", "import" }) do
+                local step = ("%s, own %s, switch %s"):format(action, own, tostring(switch))
+                local missing = own == "fontShadowOpacity" and "fontShadowDistance" or "fontShadowOpacity"
+                local db = w.env.MSUF_DB
+                local g = db.general
+                g.textBackdrop, g.fontShadowOpacity, g.fontShadowDistance = true, .5, 2
+                if own == "fontShadowOpacity" then g.fontShadowOpacity = .8 else g.fontShadowDistance = 1 end
+                for _, kind in ipairs({ "party", "raid" }) do
+                    local conf = db["gf_" .. kind]
+                    conf.fontOverride, conf.fontStyle = switch, { [own] = true }
+                    conf[own], conf[missing] = own == "fontShadowOpacity" and .5 or 2, nil
+                    Expect(kind, .5, 2, "before " .. step)
+                end
+                -- Filled in by an older version, and a style from before single settings had owners: both stay as they were.
+                local mythic, target = db.gf_mythicraid, db.target
+                mythic.fontOverride, mythic.fontStyle = true, { fontShadowOpacity = true }
+                mythic.fontShadowOpacity, mythic.fontShadowDistance = .6, 1
+                if target then
+                    target.fontOverride, target.fontStyle = true, nil
+                    target.fontShadowOpacity, target.fontShadowDistance = .7, nil
+                end
+                Copy(action, step)
+                db = w.env.MSUF_DB
+                for _, kind in ipairs({ "party", "raid" }) do
+                    Expect(kind, .5, 2, step)
+                    assert(db["gf_" .. kind][missing] == nil and db["gf_" .. kind].fontOverride == switch, step .. " claimed " .. missing)
+                end
+                Expect("mythicraid", .6, 1, step)
+                assert(not db.target or db.target.fontShadowOpacity == .7 and db.target.fontShadowDistance == 1, step .. " changed an old style")
+            end
+        end
+    end
+end
 if flavor == "Mainline" then
     local w = World()
     local api, config, db = w.core.PublicGlobals, w.core.UF.Config, w.env.MSUF_DB

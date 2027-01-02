@@ -305,8 +305,8 @@ local function MSUF_Defaults_NormalizeFontShadowScope(scope, populateDefaults)
     end
     if populateDefaults or scope.fontShadowOpacity ~= nil or scope.fontShadowDistance ~= nil then
         local opacity, distance = MSUF_ResolveFontShadowMetrics(scope.fontShadowOpacity, scope.fontShadowDistance)
-        -- Do not turn the missing half of an individually edited shadow into a legacy override.
-        local owners = not populateDefaults and scope.fontOverride == nil and scope.fontStyle
+        -- The missing half of an individually edited shadow follows All frames, whatever the frame's text style switch says.
+        local owners = not populateDefaults and scope.fontStyle
         if type(owners) == "table" and (owners.fontShadowOpacity ~= nil or owners.fontShadowDistance ~= nil) then
             if scope.fontShadowOpacity ~= nil then scope.fontShadowOpacity = opacity end
             if scope.fontShadowDistance ~= nil then scope.fontShadowDistance = distance end
