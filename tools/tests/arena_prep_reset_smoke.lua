@@ -357,4 +357,36 @@ for _, known in ipairs(opt.delegate and { true } or { true, false }) do
     Prep()
     assert(clears == 3, "the opponents were released " .. clears .. " times instead of once each")
 end
+-- A menu page that closes takes only its own samples away, not those of an open Edit Mode.
+End()
+inArena, state, specs = false, 0, 0
+world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+Settle()
+local preview, public = core.UF.Preview, core.PublicGlobals
+local families = { { "arena", "Arena", 650000 } }
+if client ~= "TBC" then families[2] = { "boss", "Boss", 550000 } end
+local function CheckSamples(what, shown)
+    Settle()
+    for _, family in ipairs(families) do
+        local value = F[family[1] .. "1"].hpBar.value
+        assert((value == family[3]) == shown, ("%s: %s1 stands at %s"):format(what, family[1], tostring(value)))
+    end
+end
+local function Page(on)
+    for _, family in ipairs(families) do
+        public["MSUF_Apply" .. family[2] .. "UnitframePreviewState"](on, "MSUF2_" .. family[1]:upper() .. (on and "_PAGE" or "_PAGE_OFF"))
+    end
+end
+local function EditMode(on)
+    preview.SetEditMode(on)
+    preview.SetAll(on)
+    for _, family in ipairs(families) do public["MSUF_Sync" .. family[2] .. "UnitframePreviewWithUnitEdit"]() end
+end
+Page(true) CheckSamples("page open", true)
+Page(false) CheckSamples("page closed", false)
+EditMode(true) CheckSamples("Edit Mode open", true)
+Page(false) CheckSamples("another page opened in Edit Mode", true)
+Page(true) CheckSamples("own page opened in Edit Mode", true)
+Page(false) CheckSamples("own page closed in Edit Mode", true)
+EditMode(nil) CheckSamples("Edit Mode left", false)
 print("PASS " .. client .. ": the preparation room shows the next opponents alone")

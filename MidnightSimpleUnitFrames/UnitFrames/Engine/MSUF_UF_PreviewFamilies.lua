@@ -535,6 +535,9 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
     end
     return ApplyUnlocked(active, reason)
   end
+  local function EditModeWants()
+    return state.editMode == true and (state[kind] == true or state.all == true)
+  end
   local function ApplyPage(active, reason)
     if BossPreviewCombatLocked() then
       ClearCombat()
@@ -547,6 +550,8 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
       if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
     else
       clearPage()
+      -- A page that closes ends only its own request.
+      if EditModeWants() then active, reason = true, syncReason end
     end
     return ApplyUnlocked(active, reason or baseReason)
   end
@@ -555,8 +560,7 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
       ClearCombat()
       return false
     end
-    local active = state[pageKey] == true
-      or (state.editMode == true and (state[kind] == true or state.all == true))
+    local active = state[pageKey] == true or EditModeWants()
     return ApplyUnlocked(active, active and syncReason or offReason, opts)
   end
   local function SyncEditSamples()
