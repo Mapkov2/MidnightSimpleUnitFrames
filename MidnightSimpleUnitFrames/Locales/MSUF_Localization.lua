@@ -5,7 +5,7 @@
 --- - MSUF.L: active translation table with fallback to the key itself.
 --- - MSUF.LOCALE: locale selected from SavedVariables at ADDON_LOADED.
 --- - Core registers compact loaders for all possible saved languages.
----   Options carries the client pack and requests the companion for overrides.
+---   Options carries the client pack and English wording. Other overrides use the companion.
 --- - Changing locale requires ReloadUI.
 --- - MSUF.SetLocale(locale): records whether a reload is required. It never rebuilds
 ---   translation tables during play.
@@ -388,12 +388,20 @@ end
 -- Options calls this before any menu file caches translated labels. The
 -- active pack writes into the same table used by Core and Suite throughout.
 MSUF.LocaleAddonName = "MidnightSimpleUnitFrames_Locales"
-function MSUF.EnsureFullLocaleLoaded(clientLoader, builtin)
+function MSUF.EnsureFullLocaleLoaded(clientLoader, builtin, englishLoader)
     if MSUF.LocaleAddonLoaded then return true end
     if not MSUF.LocaleFinalized or loadingFullLocale then return false end
     local client = NormalizeLocale(CLIENT_LOCALE)
     local requested = MSUF.LOCALE
     if requested ~= client or not clientLoader then
+        -- English needs only wording overrides when identity keys fall through
+        -- to the original text. Keep full packs for custom dictionaries.
+        if englishLoader and IDENTITY_FREE_LOCALES[requested] then
+            local meta = getmetatable(L)
+            if meta and meta.__newindex == SkipIdentityWrite then
+                return MSUF.RegisterLocaleLoader(requested, englishLoader, nil, true)
+            end
+        end
         local inCombat = MSUF.HostAPIPlayerInCombat or InCombatLockdown
         local loadAddon = C_AddOns and C_AddOns.LoadAddOn
         if inCombat() then

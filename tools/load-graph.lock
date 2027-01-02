@@ -399,8 +399,8 @@ MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
 @ Mainline MidnightSimpleUnitFrames_Options (301 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
-MidnightSimpleUnitFrames/Locales/enUS.lua
-MidnightSimpleUnitFrames/Locales/enGB.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua
 MidnightSimpleUnitFrames/Locales/deDE.lua
 MidnightSimpleUnitFrames/Locales/esES.lua
 MidnightSimpleUnitFrames/Locales/esMX.lua
@@ -1113,8 +1113,8 @@ MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
 @ Forever MidnightSimpleUnitFrames_Options (301 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
-MidnightSimpleUnitFrames/Locales/enUS.lua
-MidnightSimpleUnitFrames/Locales/enGB.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua
 MidnightSimpleUnitFrames/Locales/deDE.lua
 MidnightSimpleUnitFrames/Locales/esES.lua
 MidnightSimpleUnitFrames/Locales/esMX.lua
@@ -1768,8 +1768,8 @@ MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
 @ Vanilla MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
-MidnightSimpleUnitFrames/Locales/enUS.lua
-MidnightSimpleUnitFrames/Locales/enGB.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua
 MidnightSimpleUnitFrames/Locales/deDE.lua
 MidnightSimpleUnitFrames/Locales/esES.lua
 MidnightSimpleUnitFrames/Locales/esMX.lua
@@ -2420,8 +2420,8 @@ MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
 @ Mists MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
-MidnightSimpleUnitFrames/Locales/enUS.lua
-MidnightSimpleUnitFrames/Locales/enGB.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua
 MidnightSimpleUnitFrames/Locales/deDE.lua
 MidnightSimpleUnitFrames/Locales/esES.lua
 MidnightSimpleUnitFrames/Locales/esMX.lua
@@ -3074,8 +3074,8 @@ MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
 @ TBC MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
-MidnightSimpleUnitFrames/Locales/enUS.lua
-MidnightSimpleUnitFrames/Locales/enGB.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua
+MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua
 MidnightSimpleUnitFrames/Locales/deDE.lua
 MidnightSimpleUnitFrames/Locales/esES.lua
 MidnightSimpleUnitFrames/Locales/esMX.lua

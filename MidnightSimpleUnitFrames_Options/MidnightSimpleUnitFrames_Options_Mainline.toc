@@ -13,8 +13,8 @@
 
 State\MSUF_Changelog.lua
 State\MSUF_ChangelogFull.lua
-..\MidnightSimpleUnitFrames\Locales\enUS.lua [AllowLoadTextLocale enUS, ptPT]
-..\MidnightSimpleUnitFrames\Locales\enGB.lua [AllowLoadTextLocale enGB]
+..\MidnightSimpleUnitFrames\Locales\MSUF_EnglishMenu.lua
+..\MidnightSimpleUnitFrames\Locales\MSUF_EnglishTemplate.lua [AllowLoadTextLocale enUS, enGB, ptPT]
 ..\MidnightSimpleUnitFrames\Locales\deDE.lua [AllowLoadTextLocale deDE]
 ..\MidnightSimpleUnitFrames\Locales\esES.lua [AllowLoadTextLocale esES]
 ..\MidnightSimpleUnitFrames\Locales\esMX.lua [AllowLoadTextLocale esMX]

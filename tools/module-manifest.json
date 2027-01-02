@@ -8505,26 +8505,6 @@
           "document": "MidnightSimpleUnitFrames_Locales/MidnightSimpleUnitFrames_Locales_Vanilla.toc",
           "order": 14,
           "line": "{file}\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mainline.toc",
-          "order": 16,
-          "line": "{file} [AllowLoadTextLocale enGB]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mists.toc",
-          "order": 16,
-          "line": "{file} [AllowLoadTextLocale enGB]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_TBC.toc",
-          "order": 16,
-          "line": "{file} [AllowLoadTextLocale enGB]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Vanilla.toc",
-          "order": 16,
-          "line": "{file} [AllowLoadTextLocale enGB]\n"
         }
       ]
     },
@@ -8557,26 +8537,6 @@
           "document": "MidnightSimpleUnitFrames_Locales/MidnightSimpleUnitFrames_Locales_Vanilla.toc",
           "order": 13,
           "line": "{file}\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mainline.toc",
-          "order": 15,
-          "line": "{file} [AllowLoadTextLocale enUS, ptPT]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mists.toc",
-          "order": 15,
-          "line": "{file} [AllowLoadTextLocale enUS, ptPT]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_TBC.toc",
-          "order": 15,
-          "line": "{file} [AllowLoadTextLocale enUS, ptPT]\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Vanilla.toc",
-          "order": 15,
-          "line": "{file} [AllowLoadTextLocale enUS, ptPT]\n"
         }
       ]
     },
@@ -13536,6 +13496,49 @@
           "document": "MidnightSimpleUnitFrames/UnitFrames/Embeds/MSUF_UFCore/MSUF_UFCore_Elements.xml",
           "order": 23,
           "line": "  <Script file=\"{file}\"/>\n"
+        }
+      ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames/Locales/MSUF_EnglishMenu.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames/Locales/MSUF_EnglishTemplate.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "loads": [
+        {
+          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mainline.toc",
+          "order": 15,
+          "line": "{file} [AllowLoadTextLocale enUS, enGB, ptPT]\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Mists.toc",
+          "order": 15,
+          "line": "{file} [AllowLoadTextLocale enUS, enGB, ptPT]\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_TBC.toc",
+          "order": 15,
+          "line": "{file} [AllowLoadTextLocale enUS, enGB, ptPT]\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames_Options/MidnightSimpleUnitFrames_Options_Vanilla.toc",
+          "order": 15,
+          "line": "{file} [AllowLoadTextLocale enUS, enGB, ptPT]\n"
         }
       ]
     },

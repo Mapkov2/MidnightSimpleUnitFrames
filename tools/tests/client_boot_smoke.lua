@@ -82,6 +82,24 @@ local function CheckRuntimeTranslations(supported)
         pack("MidnightSimpleUnitFrames_Options", options)
         options.clientLocaleLoader(full)
         CheckLivePack(lang, options.clientLocaleLoader, full)
+        if lang == "enUS" or lang == "enGB" then
+            local generated, env = {}, setmetatable({ _G = { MSUF = { LOCALE = lang } } }, { __index = _G })
+            for _, name in ipairs({ "MSUF_EnglishMenu", "MSUF_EnglishTemplate" }) do
+                local chunk = assert(loadfile(folder .. name .. ".lua"))
+                setfenv(chunk, env)("MidnightSimpleUnitFrames_Options", generated)
+            end
+            CheckLivePack(lang, generated.clientLocaleLoader, full)
+            for _, seed in ipairs({ false, true }) do
+                local original, actual = {}, {}
+                if seed then
+                    for k in pairs(full) do original[k], actual[k] = "Suite", "Suite" end
+                end
+                options.clientLocaleLoader(original)
+                generated.clientLocaleLoader(actual)
+                for k, v in pairs(original) do Check(actual[k] == v, lang .. " changed fallback: " .. k) end
+                for k in pairs(actual) do Check(original[k], lang .. " unexpected fallback: " .. k) end
+            end
+        end
         for key in pairs(keys) do
             local expected = full[key]
             if (lang == "enUS" or lang == "enGB") and expected == key then expected = nil end
@@ -218,6 +236,39 @@ if flavor == "Forever" then
     press(",")
     press("layout:text")
     press("ь")
+end
+
+-- A saved English override needs only the live wording and search data.
+-- Check both load orders and every value against the authoritative full pack.
+for _, lang in ipairs({ "enUS", "enGB" }) do
+    local w = World.New(root, flavor, { locale = "deDE" })
+    local addon, suffix = "MidnightSimpleUnitFrames", w.client.tocSuffix
+    local gameType = w.client.isForever and "camelot" or w.client.gameType
+    w:LoadGraph(addon, World.Graph(root, World.CoreTOC(suffix), "deDE", gameType), w.core)
+    local ns, calls = w.core, 0
+    w.env.MSUF_DB = { general = { menuLocale = lang } }
+    w.env.C_AddOns.LoadAddOn = function() calls = calls + 1 return false, "DISABLED" end
+    if lang == "enUS" then
+        ns.FinalizeLocale()
+        local shared = ns.RegisterLocale(lang)
+        shared.SuiteOnly, shared.Edit = "Suite", "Suite Edit"
+    end
+    w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(suffix), "deDE", gameType), w.options)
+    Check(not w:FirstFailure(), w:FirstFailure() and w:FirstFailure().message)
+    ns.FinalizeLocale()
+    Check(calls == 0 and ns.LocaleAddonLoaded and ns.LOCALE == lang, lang .. " requested the full companion")
+    Check(not w.options.englishLocaleLoader and not w.options.clientLocaleLoader, "retained a menu loader")
+    if lang == "enUS" then
+        Check(ns.L.SuiteOnly == "Suite" and ns.L.Edit == "Suite Edit", "overwrote a Suite translation")
+    else
+        Check(ns.MenuSearchLocale and ns.MenuSearchLocale.locale == lang, "missing UK search examples")
+    end
+    local pack = assert(loadfile(root .. "/" .. addon .. "/Locales/" .. lang .. ".lua"))
+    setfenv(pack, setmetatable({ _G = { MSUF = {} } }, { __index = _G }))
+    local private, expected = {}, {}
+    pack(addon .. "_Options", private)
+    private.clientLocaleLoader(expected, {})
+    for k, v in pairs(expected) do Check(ns.L[k] == v, lang .. " missing override: " .. k) end
 end
 
 -- The client language ships with Options even when the companion is disabled.

@@ -10,12 +10,12 @@ if type(main) ~= "table" or type(private) ~= "table" then return end
 main.OptionsAddonName = addonName
 -- A direct Options load can also precede the Core ADDON_LOADED callback.
 -- In that order the saved profile must win over the provisional client locale.
-local clientLoader = private.clientLocaleLoader
-private.clientLocaleLoader = nil
+local clientLoader, englishLoader = private.clientLocaleLoader, private.englishLocaleLoader
+private.clientLocaleLoader, private.englishLocaleLoader = nil, nil
 if main.LocaleFinalized then
-    main.EnsureFullLocaleLoaded(clientLoader, true)
+    main.EnsureFullLocaleLoaded(clientLoader, true, englishLoader)
 else
-    main.RegisterLocaleCallback("Options", function() main.EnsureFullLocaleLoaded(clientLoader, true) end)
+    main.RegisterLocaleCallback("Options", function() main.EnsureFullLocaleLoaded(clientLoader, true, englishLoader) end)
 end
 
 if private ~= main then
