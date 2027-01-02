@@ -563,6 +563,12 @@ end
 local function RegisterTimers()
     local Bars, Preview = MSUF.TimerBars, M.TimerBarPreview
     for _, id in ipairs(Bars.Order) do
+        -- The first local edit copies the linked style in FontLayers.Begin.
+        -- All six controls share these writes, but keep their own search keys.
+        local prefix = "general.castbarTimers." .. id .. ".time"
+        local paths = { prefix .. "Own" }
+        for _, name in ipairs(MSUF.FontLayers.fields) do paths[#paths + 1] = prefix .. name end
+        local textWrites = M.ControlSchema.Family(paths)
         for _, field in ipairs(TimerFields(Preview, id)) do
             if not field.counts or Bars.States[id].numbersAt then
                 local key, kind = field[1], field[2]
@@ -573,6 +579,7 @@ local function RegisterTimers()
                     local decl = { kind = KIND[kind], row = TimerRow(Bars, id, key, kind, RowArgs(kind, field[3], field)),
                         switch = kind == "switch" or nil, dependents = field.dependents, enabled = enabled, reason = reason,
                         state = kind == "color" and TimerColorState(id) or nil, outsideFrame = true }
+                    if field.style or key == "timeFont" then decl.row.writeTargets = textWrites end
                     if not field.style then return decl end
                     return Specs.BindTextChoice(decl, field.style, function() return Bars.ResolveTextStyle(id) end,
                         function(mode) return Bars.Store(id, "timeRendering", mode) end)

@@ -641,10 +641,27 @@ do
             assert(timer.flags:find("MONOCHROME", 1, true))
             local homes = menu.UnitEditorHomes.For("player")
             local parentPart = assert(homes.partByKey["timer:feign"])
-            local face
+            local face, checked = nil, 0
+            local prefix = "general.castbarTimers.feign.time"
+            local style = { Font = true, Outline = true, Rendering = true, Shadow = true, ShadowOpacity = true, ShadowDistance = true }
             for _, row in ipairs(parentPart.settings) do
-                if row.savedKey == "general.castbarTimers.feign.timeFont" then face = menu.EditorSpecs.RowAccess(row, "player") end
+                local field = row.savedKey:match("^general%.castbarTimers%.feign%.time(%a+)$")
+                if style[field] or field == "Color" or field == "Size" then
+                    local access = assert(menu.EditorSpecs.RowAccess(row, "player"))
+                    local spec = access.declaration
+                    assert(spec.setting == row.savedKey, "timer search target changed: " .. field)
+                    local writes = spec.writes
+                    assert(#writes.patterns == 0 and #writes.keys == (style[field] and 7 or 1), "timer write scope: " .. field)
+                    assert(menu.ControlSchema.MatchesWrite(spec, row.savedKey))
+                    if style[field] then
+                        assert(menu.ControlSchema.MatchesWrite(spec, prefix .. "Own"))
+                        for key in pairs(style) do assert(menu.ControlSchema.MatchesWrite(spec, prefix .. key)) end
+                    end
+                    if field == "Font" then face = access end
+                    checked = checked + 1
+                end
             end
+            assert(checked == 8, "missing timer style, color or size declaration")
             assert(face).set("FRIZQT")
             face.set("")
             assert(not owner.get() and face.get() == "ARIALN")
