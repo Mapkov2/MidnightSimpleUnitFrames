@@ -170,7 +170,6 @@ local function SetPrepBar(bar, r, g, b)
 end
 
 local function SeedPrepFrameState(frame, classToken, className)
-    frame._msufArenaPrepForced = true
     local state = frame._msufUnitState
     if type(state) ~= "table" then return end
     state.exists = true
@@ -187,6 +186,9 @@ local function SeedPrepFrameState(frame, classToken, className)
 end
 
 local function ApplyPrepFrame(frame, index)
+    -- The roster can arrive before the first spec, and that slot is released again too.
+    frame._msufArenaPrepForced = true
+    MSUF.UFText.SetArenaPrepHeld(frame, true)
     local util = UnitFrameUtil
     local updateDisplay = util and util.UpdateArenaOpponentSpecDisplay
     if type(updateDisplay) == "function" then
@@ -236,7 +238,8 @@ local function FinishPrepDisplay(frame, live)
         frame._msufArenaPrepLabel = nil
         setShown(label, false)
     end
-    -- Combat and shutdown release only font strings, without a live-unit check.
+    MSUF.UFText.SetArenaPrepHeld(frame, nil)
+    -- Shutdown, and combat without an opponent, release only font strings.
     if live ~= nil then
         if not live and frame.Hide then
             frame:Hide()
@@ -319,9 +322,11 @@ local function SyncPrepDisplay(event, keepSpecs)
         prepActive = false
         for index = 1, MAX_ARENA do
             local frame = ArenaFrame(index)
-            if frame and frame._msufArenaPrepLabel then
-                if index > prepCount or LiveUnitExists("arena" .. index) then
-                    FinishPrepDisplay(frame)
+            if frame and frame._msufArenaPrepHeld then
+                local live = LiveUnitExists("arena" .. index)
+                -- Classic ends the room with the first opponent. The others wait for their own event: a missing unit prints as 0.
+                if live or index > prepCount and not classicMatchEngaged then
+                    FinishPrepDisplay(frame, live or nil)
                 else
                     prepActive = true
                 end

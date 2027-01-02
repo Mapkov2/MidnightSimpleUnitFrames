@@ -227,9 +227,10 @@ local function SetTextSlotShown(fs, show, mode)
   end
 end
 
-local function ApplyValueSlotVisibility(frame, spec, text, powerEbonMight)
-  local showHealth = spec and spec.showHealthText ~= false
-  local showPower = spec and spec.showPowerText ~= false and not powerEbonMight
+-- held: an opponent of the preparation room has no health or power yet.
+local function ApplyValueSlotVisibility(frame, spec, text, powerEbonMight, held)
+  local showHealth = not held and spec and spec.showHealthText ~= false
+  local showPower = not held and spec and spec.showPowerText ~= false and not powerEbonMight
   local healthLeft, healthCenter, healthRight = ResolveHealthTextModes(text)
   SetTextSlotShown(frame.hpTextLeft, showHealth, healthLeft)
   SetTextSlotShown(frame.hpTextCenter, showHealth, healthCenter)
@@ -237,6 +238,14 @@ local function ApplyValueSlotVisibility(frame, spec, text, powerEbonMight)
   SetTextSlotShown(frame.powerTextLeft, showPower, text.powerLeft)
   SetTextSlotShown(frame.powerTextCenter, showPower, text.powerCenter)
   SetTextSlotShown(frame.powerTextRight, showPower, text.powerRight)
+end
+
+-- The preparation display takes and returns the value slots without a new layout.
+function Text.SetArenaPrepHeld(frame, held)
+  if frame._msufArenaPrepHeld == held then return end
+  frame._msufArenaPrepHeld = held
+  local spec = frame.MSUFSpec
+  ApplyValueSlotVisibility(frame, spec, spec.text or EMPTY_EVENTS, frame._msufPowerEbonMight == true, held)
 end
 
 local function EnsureDotsFS(frame, key, template, layer)
@@ -1578,7 +1587,7 @@ function Text.Apply(frame, spec)
     and frame._msufTextApplySignature == signature
   then
     if released then
-      ApplyValueSlotVisibility(frame, spec, text, powerEbonMight)
+      ApplyValueSlotVisibility(frame, spec, text, powerEbonMight, frame._msufArenaPrepHeld)
       frame._msufTextLayoutRevision = layoutRevision
     end
     RefreshAppliedTextColors(frame, spec, text)
@@ -1654,6 +1663,8 @@ function Text.Apply(frame, spec)
   frame._msufPowerTextColorToken = nil
   frame._msufHealthTextR, frame._msufHealthTextG, frame._msufHealthTextB, frame._msufHealthTextA = nil, nil, nil, nil
   local rt = CompileTextRuntime(frame, spec, text)
+  -- Only shown slots compile, and the live opponent needs them, so the preparation hides them afterwards.
+  if frame._msufArenaPrepHeld then ApplyValueSlotVisibility(frame, spec, text, powerEbonMight, true) end
   if UpdateHealthTextColor then
     UpdateHealthTextColor(frame, rt, frame.MSUFUnitKey)
   end
