@@ -256,6 +256,94 @@ do
     assert(styles == 3, "a changed Mana text was not styled once")
 end
 
+-- The extra Player health bar stands on a shown class resource or a place kept for Player Power, else on the Player frame:
+-- in a running session exactly as after a login with the same settings.
+do
+    local KEPT = { powerBarDetached = true, detachedPowerBarAnchorToClassPower = true }
+    local function Login(toc, class, spec, primary, form, classOn, playerDB, targetCopy)
+        local t = World.Start(repo, toc, class, spec, primary, {
+            showClassPower = classOn, classPowerWidthMode = "custom", classPowerWidth = 120, classPowerOffsetY = 60,
+            playerHPBarEnabled = true, showTargetClassPower = targetCopy,
+        }, {
+            beforeLoad = function(_, state) state.form = form end,
+            afterCollaborators = function() MSUF_player:SetSize(275, 40) end,
+        })
+        if playerDB then
+            MSUF_DB.player = playerDB
+            t.CP.RefreshPublic()
+            t.env:RunTimers()
+        end
+        return t
+    end
+    local function Place(t)
+        local bar = t.ns.UF.PlayerHP.State.frame
+        local _, region = bar:GetPoint(1)
+        return (region == MSUF_player and "player" or region == t.CP.container and "class" or "other") .. " " .. bar:GetWidth()
+    end
+    local function Check(t, expected, label)
+        assert(Place(t) == expected, ("extra health bar: %s, wants %s %s"):format(Place(t), expected, label))
+    end
+    for _, toc in ipairs({ "Mainline", "Vanilla" }) do
+        -- The copy on the target keeps the resource running; the Player's own bar is hidden all the same.
+        for _, copy in ipairs({ false, true }) do
+            local label = toc .. (copy and ", shown on the target," or "") .. " class resource "
+            Check(Login(toc, "ROGUE", 1, PT_ENERGY, nil, false, nil, copy), "player 275", label .. "off at login")
+            local t = Login(toc, "ROGUE", 1, PT_ENERGY, nil, true, nil, copy)
+            for _, on in ipairs({ true, false, true, false, true }) do
+                MSUF_DB.bars.showClassPower = on
+                MSUF_ClassPower_Apply({ full = true, cdm = true })
+                t.env:RunTimers()
+                Check(t, on and "class 120" or "player 275", label .. (on and "on" or "off"))
+                assert(t.CP.visible == (on or copy), label .. "runs for the target")
+            end
+        end
+    end
+
+    Check(Login("Mainline", "MAGE", 2, PT_MANA, nil, true), "player 275", "login as Fire")
+    local mage = Login("Mainline", "MAGE", 1, PT_MANA, nil, true)
+    Check(mage, "class 120", "as Arcane")
+    mage.S.spec = 2
+    Dispatcher(mage, "PLAYER_SPECIALIZATION_CHANGED", "player")()
+    mage.env:RunTimers()
+    Check(mage, "player 275", "from Arcane to Fire")
+
+    for _, kept in ipairs({ false, true }) do
+        local caster = kept and "class 120" or "player 275"
+        Check(Login("Mainline", "DRUID", 2, PT_MANA, nil, true, kept and KEPT), caster, "login in caster form")
+        local druid = Login("Mainline", "DRUID", 2, PT_ENERGY, 1, true, kept and KEPT)
+        local function Form(primary, form)
+            druid.S.primary, druid.S.form = primary, form
+            druid.env:FireEvent("UPDATE_SHAPESHIFT_FORM")
+            druid.env:AdvanceTime(0.2)
+            druid.env:RunTimers()
+        end
+        Check(druid, "class 120", "in Cat Form")
+        Form(PT_MANA, nil)
+        Check(druid, caster, "after leaving Cat Form")
+        Form(PT_ENERGY, 1)
+        Check(druid, "class 120", "back in Cat Form")
+        -- In a fight a bar something secure hangs on stays; the place follows at its end.
+        local bar, moves = druid.ns.UF.PlayerHP.State.frame, 0
+        bar.IsProtected = function() return druid.S.inCombat == true end
+        local setPoint, setSize = bar.SetPoint, bar.SetSize
+        bar.SetPoint = function(...) moves = moves + 1 return setPoint(...) end
+        bar.SetSize = function(...) moves = moves + 1 return setSize(...) end
+        druid.S.inCombat = true
+        druid.env:FireEvent("PLAYER_REGEN_DISABLED")
+        Form(PT_MANA, nil)
+        assert(moves == 0, "a form change in combat moved a protected extra health bar")
+        Check(druid, "class 120", "after leaving Cat Form in combat")
+        druid.S.inCombat = false
+        druid.env:FireEvent("PLAYER_REGEN_ENABLED")
+        druid.env:RunTimers()
+        Check(druid, caster, "after combat")
+        moves = 0
+        druid.CP.RefreshPublic()
+        druid.env:RunTimers()
+        assert(moves == 0, "an unchanged place was laid out again")
+    end
+end
+
 local function CheckClassMarks(toc, vehicle)
     local client = dofile(repo .. "/tools/tests/client_world.lua").New(repo, toc)
     local originalHook, originalMax, originalType = hooksecurefunc, UnitPowerMax, UnitPowerType

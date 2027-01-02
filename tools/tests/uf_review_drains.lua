@@ -977,6 +977,42 @@ Case("class-resource-hidden-repeat", function()
     assert(#s.h.violations == 0, tostring(s.h.violations[1]))
 end)
 
+-- Edit Mode keeps an empty class resource for its mover. The extra health bar stands on it only when Player Power does too.
+for _, kept in ipairs({ false, true }) do
+    Case("player-hp-edit-session" .. (kept and "-power" or ""), function()
+        local s = Druid(function(s)
+            s.bars.showClassPower, s.bars.playerHPBarEnabled = true, true
+            s.bars.classPowerWidthMode, s.bars.classPowerWidth = "custom", 333
+            s.player.powerBarDetached, s.player.detachedPowerBarAnchorToClassPower = kept, kept
+        end)
+        s.Login(); s.Form(1); s.Form(nil)
+        local session = assert(s.h.core.EditModeController).State
+        local bar = s.h.UF.PlayerHP.State.frame
+        local function Check(onClass, why)
+            local _, anchor = bar:GetPoint(1)
+            local wanted = onClass and s.Bar() or s.h.UF.frames.player
+            assert(anchor == wanted and math.abs(bar:GetWidth() - wanted:GetWidth()) < 1,
+                why .. ": the extra health bar stands on the " .. (anchor == s.Bar() and "class resource" or "other place"))
+        end
+        Check(kept, "caster before Edit Mode")
+        assert(session.Enter("player") ~= false, "Edit Mode did not open")
+        s.Settle(); Check(kept, "Edit Mode opened")
+        s.Form(1); Check(true, "Cat Form in Edit Mode")
+        s.Form(nil); Check(kept, "caster in Edit Mode")
+        local moves = 0
+        for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetSize" }) do
+            local native = bar[name]
+            bar[name] = function(...) moves = moves + 1; return native(...) end
+        end
+        session.Exit(); s.Settle(); s.Settle()
+        Check(kept, "Edit Mode closed")
+        s.Apply(); Check(kept, "full refresh afterwards")
+        assert(moves == 0, "closing Edit Mode laid out an unchanged extra health bar: " .. moves)
+        s.Form(1); Check(true, "Cat Form afterwards")
+        assert(#s.h.violations == 0, tostring(s.h.violations[1]))
+    end)
+end
+
 Case("player-hp-combat-login", function()
     local s = Druid(function(s)
         s.bars.showClassPower, s.bars.playerHPBarEnabled = true, true

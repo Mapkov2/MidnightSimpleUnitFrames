@@ -940,11 +940,8 @@ end
 
 --- Layout-only refreshes and Edit Mode can also create the first hidden anchor.
 function CP.EnsureHiddenAnchor(playerFrame, height, forEditMode)
-    local built = CP.container ~= nil
     local placed, maintained = CPSurface.EnsureHiddenAnchorGeometry(playerFrame, height, forEditMode)
     CP.hiddenPlace = placed
-    --- Built for an anchored element alone, it is no class resource to the Player Health bar yet.
-    if maintained then CP.placeOnly = nil elseif placed and not built then CP.placeOnly = true end
     if CP.container then CP.container._msufAnchorOnly = maintained or nil end
     if maintained then CP.RefreshDetachedPower(playerFrame, CP.container) end
     return placed, maintained
@@ -1282,7 +1279,6 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP_RunActiveUpdate(powerType, maxP)
 
     CP.container._msufAnchorOnly = nil
-    CP.placeOnly = nil
     CP_SetContainerShown(b.showClassPower ~= false and not CP._oocContainerHidden)
     CP.SyncNativeAuras()
     if CP.augCompositeActive == true then

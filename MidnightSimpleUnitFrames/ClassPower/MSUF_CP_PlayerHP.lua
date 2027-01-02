@@ -661,8 +661,19 @@ local function ApplyBarOutline(outline)
     end
 end
 
+--- The container outlives its resource: it counts while shown or kept for Player Power, as after a login.
+--- A target or nameplate copy keeps the resource running with the Player's own bar off.
 local function ClassBar()
-    if CP and not CP.placeOnly then return CP.container end
+    local container = CP and CP.container
+    if not container then return end
+    if container._msufAnchorOnly then
+        -- Edit Mode keeps an empty place too, but only for its mover and only until it closes.
+        local player = PlayerConfig()
+        if player and player.powerBarDetached == true and player.detachedPowerBarAnchorToClassPower == true then return container end
+        return
+    end
+    local bars = _cpDB.bars
+    if CP.visible and not (bars and bars.showClassPower == false) then return container end
 end
 
 local function ResolveAnchor(playerFrame, mode)
