@@ -620,6 +620,20 @@ local function TextFlags(shared, role, globalFlags)
     return ComposeFlags(outline, sharp, slug)
 end
 
+local function TextColor(role, shared, general, r, g, b)
+    local color = shared[role .. "Color"]
+    if MSUF.Client.IsClassic and role == "stackText" and type(color) ~= "table" then
+        r, g, b = 1, 1, 1
+        color = general.aurasStackCountColor
+    end
+    if type(color) == "table" then
+        r = DurationColorComponent(color[1] or color.r or r)
+        g = DurationColorComponent(color[2] or color.g or g)
+        b = DurationColorComponent(color[3] or color.b or b)
+    end
+    return r, g, b
+end
+
 local function TextStyle(role, shared, general, font)
     local key = shared[role .. "Font"]
     local path = font[1]
@@ -636,17 +650,7 @@ local function TextStyle(role, shared, general, font)
     end
     local shadow = enabled == true and not flags:find("SLUG", 1, true)
     local opacity, distance = ShadowMetrics(shared[role .. "ShadowOpacity"], shared[role .. "ShadowDistance"], nil, font[7], font[8])
-    local color = shared[role .. "Color"]
-    local r, g, b = font[3], font[4], font[5]
-    if MSUF.Client.IsClassic and role == "stackText" and type(color) ~= "table" then
-        r, g, b = 1, 1, 1
-        color = general.aurasStackCountColor
-    end
-    if type(color) == "table" then
-        r = DurationColorComponent(color[1] or color.r or r)
-        g = DurationColorComponent(color[2] or color.g or g)
-        b = DurationColorComponent(color[3] or color.b or b)
-    end
+    local r, g, b = TextColor(role, shared, general, font[3], font[4], font[5])
     return { path = path, key = key, flags = flags, shadow = shadow, opacity = opacity, distance = distance, r = r, g = g, b = b }
 end
 
@@ -776,9 +780,14 @@ function A3.NotifyPreview(reason, scope)
     return false
 end
 
-function A3.GetStackCountColor()
-    -- Native count text and the existing group previews default to white.
-    return 1, 1, 1
+--- Live colour of a "countdownText" or "stackText" role. `profile`: one a preview tries on; nil reads the active one.
+function A3.GetAuraTextColor(role, profile)
+    if not profile then
+        local style = A3.GetAuraFontInputs()[role]
+        return style.r, style.g, style.b
+    end
+    local general = profile.general or {}
+    return TextColor(role, profile.auras3 and profile.auras3.shared or {}, general, MSUF.MSUF_GetConfiguredFontColor(general))
 end
 
 function A3.UnitFrameAuraEnabled()

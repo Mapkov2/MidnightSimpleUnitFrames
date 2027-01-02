@@ -217,7 +217,7 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
     and (lane.cooldownX or 0) == 0 and (lane.cooldownY or 0) == 0
   local still = AuraPainter.AuraState(visual, stateKind, compact and 2 or slot + 1, lane, 0, duration)
   local stillTimer, stillStacks = still.text, still.stacks
-  swipe = PaintIconLayers(visual, lane, size, barOnly, PreviewLayerOn("auraText", scene),
+  swipe = PaintIconLayers(frame, visual, lane, size, barOnly, PreviewLayerOn("auraText", scene),
     stillTimer, textAlphas and textAlphas[descriptor.key], sample and sample.font, stillStacks, cellWidth, cellHeight)
 
   if type(A3.ApplyAuraIconShape) == "function" then

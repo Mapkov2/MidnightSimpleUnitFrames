@@ -181,7 +181,7 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample, use
     durationBar:SetTexture(PREVIEW_WHITE)
     durationBar:SetVertexColor(r, g, b, a)
     durationBar:Show()
-    if slot.showCooldownText == true then ShowPreviewTimer(visual, slot, "12", sample and sample.font) end
+    if slot.showCooldownText == true then ShowPreviewTimer(frame, visual, slot, "12", sample and sample.font) end
   elseif visualType == "square" then
     texture:SetTexture(PREVIEW_WHITE)
     texture:SetTexCoord(0, 1, 0, 1)
@@ -204,7 +204,7 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample, use
     texture:SetVertexColor(1, 1, 1, 1)
     texture:SetShown(not barOnly)
 
-    swipe = PaintIconLayers(visual, slot, size, barOnly, true, "12", nil, sample and sample.font)
+    swipe = PaintIconLayers(frame, visual, slot, size, barOnly, true, "12", nil, sample and sample.font)
 
     if A3 and type(A3.ApplyIconStylePreview) == "function" then
       local selectedValue1

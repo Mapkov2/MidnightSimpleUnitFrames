@@ -137,23 +137,30 @@ local function EnsurePreviewFontString(visual, key)
   return fontString
 end
 
-local function ShowPreviewTimer(visual, cfg, text, font)
+--- A profile tried on in the menu is not the active one and brings its own text colours.
+local function SetPreviewTextColor(frame, fontString, role)
+  local scene = frame._msufGFPreviewScene or frame._msufPreviewScene
+  local r, g, b = Auras.GetAuraTextColor(role, scene and scene.choiceProfile)
+  fontString:SetTextColor(r, g, b, 1)
+end
+
+local function ShowPreviewTimer(frame, visual, cfg, text, font)
   local timer = EnsurePreviewFontString(visual, "_timer")
   SetPreviewFont(timer, cfg.cooldownSize or 8, cfg.font or font)
   timer:SetText(text)
-  timer:SetTextColor(1, 1, 1, 1)
+  SetPreviewTextColor(frame, timer, "countdownText")
   AuraPainter.PlaceText(timer, visual, cfg.cooldownAnchor or "CENTER", cfg.cooldownX or 0, cfg.cooldownY or 0, "POINT_ONLY")
   timer:Show()
 end
 
 --- Swipe, timer, stack and duration bar of an icon-type lane aura or indicator;
 --- both read the same field names. Returns the icon's swipe region, if any.
-local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, textAlpha, font, stackText, width, cellHeight)
+local function PaintIconLayers(frame, visual, cfg, size, barOnly, textOn, timerText, textAlpha, font, stackText, width, cellHeight)
   if cfg.showCooldownSwipe == true and not barOnly then
     AuraPainter.TopSwipe(EnsurePreviewTexture(visual, "_swipe", "OVERLAY", 1), visual, size, 0.42)
   end
   if cfg.showCooldownText == true and textOn then
-    ShowPreviewTimer(visual, cfg, timerText, font)
+    ShowPreviewTimer(frame, visual, cfg, timerText, font)
     visual._timer:SetAlpha(textAlpha or 1)
   end
   if cfg.showStacks == true and textOn then
@@ -161,9 +168,7 @@ local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, te
     SetPreviewFont(stack, cfg.stackSize or 10, cfg.font or font)
     stack:SetText(stackText or cfg.stackText or "2")
     stack:SetAlpha(textAlpha or 1)
-    local r, g, b
-    if type(Auras.GetStackCountColor) == "function" then r, g, b = Auras.GetStackCountColor() end
-    stack:SetTextColor(r or 1, g or 1, b or 1, 1)
+    SetPreviewTextColor(frame, stack, "stackText")
     AuraPainter.PlaceText(stack, visual, cfg.stackAnchor or "BOTTOMRIGHT", cfg.stackX or 0, cfg.stackY or 0, "POINT_ONLY")
     stack:Show()
   end

@@ -91,6 +91,43 @@ do
     dots.placed.showDurationBar, dots.placed.durationBarDisplay = true, "BAR_ONLY"
     CheckBar(4, true, false, true) -- Presets ignore a stale reminder flag.
 
+    -- Sample stack counts wear the live colour: Classic reads its saved stack colour (white by default), Retail the font colour.
+    local general, classic = env.MSUF_DB.general, core.Client.IsClassic
+    local function RGB(region)
+        local r, g, b = region:GetTextColor()
+        return ("%.2f/%.2f/%.2f"):format(r or -1, g or -1, b or -1)
+    end
+    local function StackColor(label, r, g, b, saved, expected)
+        general.useCustomFontColor = true
+        general.fontColorCustomR, general.fontColorCustomG, general.fontColorCustomB = r, g, b
+        general.aurasStackCountColor = saved
+        local font = ("%.2f/%.2f/%.2f"):format(r, g, b)
+        expected = classic and expected or font
+        A3.EditMode.HideUnit("target")
+        A3.BumpRuntimeConfig()
+        A3.EditMode.RefreshUnit("target")
+        for _, kind in ipairs({ "buff", "debuff" }) do
+            if classic then
+                local config = A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes[kind]
+                local lane = { config = config, frame = target, root = target, unit = "target", mine = {}, visibleByID = {} }
+                local count = A3._ClassicBackend.Buttons.EnsureButton(lane, 1).Count
+                assert(RGB(count) == expected, label .. ": live " .. kind .. " stacks are " .. RGB(count))
+            end
+            local icon = A3.EditMode.groups.target[kind]._icons[1]
+            assert(RGB(icon.Count) == expected,
+                label .. ": Edit Mode " .. kind .. " stacks are " .. RGB(icon.Count) .. ", live " .. expected)
+            assert(RGB(icon.CooldownText) == font, label .. ": Edit Mode " .. kind .. " timer is " .. RGB(icon.CooldownText))
+        end
+        local color = ("%.2f/%.2f/%.2f"):format(A3.GetAuraTextColor("stackText"))
+        assert(color == expected, label .. ": group preview stacks are " .. color .. ", live " .. expected)
+    end
+    StackColor("white font", 1, 1, 1, nil, "1.00/1.00/1.00")
+    StackColor("red font", 1, 0, 0, nil, "1.00/1.00/1.00")
+    StackColor("red font, saved green stacks", 1, 0, 0, { 0, 1, 0 }, "0.00/1.00/0.00")
+    general.useCustomFontColor, general.aurasStackCountColor = false, nil
+    general.fontColorCustomR, general.fontColorCustomG, general.fontColorCustomB = nil, nil, nil
+    A3.BumpRuntimeConfig()
+
     -- Icon height: a container without a compiled lane is as high as the live one, icons and lane body alike.
     local function Height(index, enabled, spells)
         local container = Model.CustomContainer("target", index, true)

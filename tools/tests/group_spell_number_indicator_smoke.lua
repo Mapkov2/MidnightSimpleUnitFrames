@@ -51,12 +51,13 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraGroup", "SetAuraSlotFilterString",
         "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint",
         "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize", "SetIcon", "ClearIcon",
-        "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar", "SetDurationText",
+        "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar",
         "ClearDurationText", "ClearApplicationCount", "AddDispelTypeTexture", "ClearDispelTypeTextures",
         "SetDispelTypeText", "ClearDispelTypeText", "SetCancelAuraButtons" }) do
         M[name] = Noop
     end
     function M:SetApplicationCount(region, options) self.count, self.formatter = region, options and options.formatter end
+    function M:SetDurationText(region) self.timer = region end
     function M:AddAuraSlot(_, _, options) options.initializeFrame(env.CreateFrame("Button", nil, self)) end
     function M:SetEnabled(enabled) self.nativeEnabled = enabled end
     function M:IsEnabled() return self.nativeEnabled ~= false end
@@ -172,12 +173,14 @@ buff.applications = 3
 h:Event("UNIT_AURA", "party1", { isFullUpdate = true })
 h:RunTimers()
 local function IconSlot()
-    local icon, config
+    local icon, config, owner
     for _, button in ipairs(h.widgets.frames) do
         local cfg = button._msufA3LayoutConfig or button._msufA3SpellIndicatorSlot
-        if cfg and cfg.visual == "icon" and cfg.unit == "party1" and cfg.size == 30 then icon, config = button.Count, cfg end
+        -- A container of an earlier style is switched off and kept for its return.
+        local off = button:GetParent() and button:GetParent().nativeEnabled == false
+        if cfg and not off and cfg.visual == "icon" and cfg.unit == "party1" and cfg.size == 30 then icon, config, owner = button.Count, cfg, button end
     end
-    return icon, config
+    return icon, config, owner
 end
 local icon = IconSlot()
 assert(icon and Look(icon):find("^14.00 px 1.0/1.0/1.0 TOPRIGHT 2 3$"), "the icon's stack count lost the Spell Icon Style: "
@@ -186,6 +189,85 @@ conf.spellIndicators.style.showStacks = false
 Apply()
 local _, bare = IconSlot()
 assert(bare.showStacks == false, "Show Stack Count off leaves the count on an icon")
+
+-- The counts of the samples have the colour of the live ones: the font colour, on Classic the saved stack colour.
+local general, colors = env.MSUF_DB.general, h.core._colorsAPI
+local lanes = conf.auras.buff
+conf.auras.enabled, lanes.enabled, lanes.showStacks, lanes.showCooldownText = true, true, true, true
+conf.spellIndicators.style = {}
+local menuScene = scene:Group("party", 2, { immediate = true })
+
+local function Colour(region)
+    return ("%.1f/%.1f/%.1f"):format(region:GetTextColor())
+end
+--- Every shown `key` text of the samples' aura icons and Spell Icons.
+local function CheckSamples(frames, key, want, label)
+    for _, pool in ipairs({ "_msufGFFrameAuraPreviews", "_msufGFSpellIndicatorPreviews" }) do
+        local seen = 0
+        for _, frame in ipairs(frames) do
+            for _, visual in ipairs(frame[pool] or {}) do
+                local text = visual:IsShown() and visual[key]
+                if text and text:IsShown() then
+                    seen = seen + 1
+                    assert(Colour(text) == want, ("%s: %s%s is %s instead of %s"):format(label, pool, key, Colour(text), want))
+                end
+            end
+        end
+        assert(seen > 0, label .. ": " .. pool .. " shows no " .. key)
+    end
+end
+--- One colour setup on the live Spell Icon, in the menu, in Edit Mode and on a selected Spell Icon.
+local function CheckColours(key, want, label)
+    Apply()
+    if classic then h:Event("UNIT_AURA", "party1", { isFullUpdate = true }) h:RunTimers() end
+    local count, cfg, button = IconSlot()
+    local live = key == "_stack" and count or button.timer
+    -- Classic colours the countdown of the Cooldown widget from the compiled lane.
+    live = live and Colour(live) or ("%.1f/%.1f/%.1f"):format(cfg.cooldownNormalR, cfg.cooldownNormalG, cfg.cooldownNormalB)
+    assert(live == want, label .. ": the live Spell Icon" .. key .. " is " .. live .. " instead of " .. want)
+    menuScene:Refresh()
+    CheckSamples(menuScene:Frames(), key, want, label .. ", menu")
+    env.MSUF_UnitEditModeActive = true
+    assert(GF.ShowPreview("party", 2, { immediate = true }) ~= false, "Edit Mode samples did not open")
+    h:RunTimers()
+    CheckSamples(GF._previewFrames.party, key, want, label .. ", Edit Mode")
+    GF.HidePreview("party")
+    env.MSUF_UnitEditModeActive = nil
+    for _, visual in ipairs(key == "_timer" and { "icon", "bar" } or { "icon" }) do
+        local selected = GF.PreviewSpellSample(menuScene:Frames()[1], host, { visual = visual, size = 30, width = 30, height = 30,
+            anchor = "TOPLEFT", x = 0, y = 0, color = { 0, 1, 1, 1 }, showStacks = true, showCooldownText = true })
+        assert(Colour(selected[key]) == want, label .. ": the selected " .. visual .. key .. " is " .. Colour(selected[key]))
+    end
+end
+--- A profile tried on in the menu brings its own colours; the active one is back afterwards.
+local function CheckTriedOn(key, want, active)
+    menuScene.choiceProfile = setmetatable({ general = setmetatable({ useCustomFontColor = true, fontColorCustomR = 0,
+        fontColorCustomG = 0, fontColorCustomB = 1, aurasStackCountColor = { 1, 1, 0 } }, { __index = general }) },
+        { __index = env.MSUF_DB })
+    menuScene:RefreshData()
+    CheckSamples(menuScene:Frames(), key, want, "tried-on profile")
+    menuScene.choiceProfile = nil
+    menuScene:RefreshData()
+    CheckSamples(menuScene:Frames(), key, active, "active profile again")
+end
+CheckColours("_stack", "1.0/1.0/1.0", "default")
+colors.SetGlobalFontColor(1, 0, 0)
+CheckColours("_stack", classic and "1.0/1.0/1.0" or "1.0/0.0/0.0", "red font")
+general.aurasStackCountColor = { 0, 1, 0 }
+CheckColours("_stack", classic and "0.0/1.0/0.0" or "1.0/0.0/0.0", "red font, green stacks saved")
+CheckTriedOn("_stack", classic and "1.0/1.0/0.0" or "0.0/0.0/1.0", classic and "0.0/1.0/0.0" or "1.0/0.0/0.0")
+local numbered = GF.PreviewSpellSample(menuScene:Frames()[1], host, { visual = "number", size = 30, anchor = "TOPLEFT", color = { 0, 1, 1, 1 } })
+assert(Colour(numbered._stack) == "0.0/1.0/1.0", "a Number indicator lost its own colour")
+general.aurasStackCountColor = nil
+colors.ResetGlobalFontToPalette()
+CheckColours("_stack", "1.0/1.0/1.0", "font colour reset")
+-- Countdowns start in the font colour on every client.
+CheckColours("_timer", "1.0/1.0/1.0", "default")
+colors.SetGlobalFontColor(1, 0, 0)
+CheckColours("_timer", "1.0/0.0/0.0", "red font")
+CheckTriedOn("_timer", "0.0/0.0/1.0", "1.0/0.0/0.0")
+colors.ResetGlobalFontToPalette()
+CheckColours("_timer", "1.0/1.0/1.0", "font colour reset")
 
 if flavor == "Mainline" then
     local si = conf.spellIndicators
