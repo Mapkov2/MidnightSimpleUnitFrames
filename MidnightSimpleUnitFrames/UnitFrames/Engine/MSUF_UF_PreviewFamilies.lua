@@ -497,6 +497,8 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
     UF.UpdateRuntime(kind, refreshReason)
     if active then applyFrames(true) end
     if reapplyAlpha(refreshReason, keepSpecs) == false then applied = false end
+    -- An opponent of the preparation room gets its own display back in place of the sample.
+    if not active and count > 0 and kind == "arena" then MSUF.Require("MSUF_ArenaMatch_SyncPrepDisplay", FILE)(nil, true) end
     if not (active and type(opts) == "table" and opts.deferAuras == true) then
       MSUF.MSUF_Auras3.RequestScope(kind, baseReason)
     end

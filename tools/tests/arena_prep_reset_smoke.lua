@@ -248,6 +248,13 @@ InRoom("power text on", function() db.arena.showPowerText = true end)
 for _, mode in ipairs({ "dark", "gradient", "class" }) do
     InRoom(mode .. " bars", function() db.general.barMode = mode end)
 end
+local page = core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState
+page(true, "MSUF2_ARENA_PAGE")
+Settle()
+assert(F.arena1.hpBar.value == 650000, "the Arena page shows no sample")
+page(false, "MSUF2_ARENA_PAGE_OFF")
+Settle()
+CheckPrep("Arena page closed in the room")
 InRoom("health text off", function() db.arena.showHP = false end)
 world:FireEvent("PLAYER_ENTERING_WORLD", false, true)
 Settle()
