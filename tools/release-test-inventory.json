@@ -2,6 +2,28 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/editmode_group_undo_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_sync_import_undo_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/arena_prep_reset_smoke.lua",
       "phase": "edit",
       "clients": [
