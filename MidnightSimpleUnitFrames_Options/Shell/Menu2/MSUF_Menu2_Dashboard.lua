@@ -1399,7 +1399,7 @@ local function BuildCredits(ctx)
             { "DPS QA", "Skaffun" },
             { "DPS Feedback", "Kuro" },
             { "Range DPS Feedback", "Cruzen" },
-            { "Warlock Feedback", "Kev-Nikuki, Jaye" },
+            { "Warlock Feedback", "Kevwl - Niuki, Jayee" },
         },
         {
             { "Patreon Supporters", "Sha, ArchRomfour" },
