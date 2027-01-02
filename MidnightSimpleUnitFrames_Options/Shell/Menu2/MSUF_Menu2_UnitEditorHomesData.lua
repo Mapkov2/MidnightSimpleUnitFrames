@@ -8,10 +8,10 @@ local M = MSUF.MSUF2
 -- section shows as its switch (control end or saved field); a part's own switch in its section is that section's switch anyway.
 local Data = {}
 M.UnitEditorHomesData = Data
-local sections1 = { "+Show as", "+Set up", "~Which buffs", "Show only", "Spells", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown",
+local sections1 = { "+Show as", "+Set up", "+Blizzard Auras", "~Which buffs", "Show only", "Spells", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown",
     "Stack count", "Duration bar", "Pandemic", "~How they look", "Rows and place", "Icon look", "Glow effect", "Bars: color and outline",
     "Bars: shape and icon" }
-local sections2 = { "+Show as", "+Set up", "~Which debuffs", "Show only", "Spells", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown",
+local sections2 = { "+Show as", "+Set up", "+Blizzard Auras", "~Which debuffs", "Show only", "Spells", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown",
     "Stack count", "Duration bar", "Pandemic", "~How they look", "Rows and place", "Icon look", "Glow effect", "Bars: color and outline",
     "Bars: shape and icon" }
 local sections3 = { "+Picture", "+Place and size", "+Animation", "Color and opacity", "When shown" }
@@ -234,8 +234,8 @@ rules["Buffs"] = {
     ["Buffs/Never show"] = "auras.unit-workspace.lane.buff.filters.@hide-permanent max-duration",
     ["Buffs/Rows and place"] = "auras.unit-workspace.lane.buff.layout.@anchor growth icon-size layer max-icons per-row spacing visible",
     ["Buffs/Show as"] = "auras.unit-workspace.lane.buff.layout.show-as-bars",
-    ["Buffs/Set up"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-buffs "
-        .. "auras3_styling.auras.style.appearance.native-flow.weapon-enchants unit.pet_frames.hots unit.pet_frames.hots_only_mine",
+    ["Buffs/Set up"] = "auras3_styling.auras.style.appearance.native-flow.weapon-enchants unit.pet_frames.hots unit.pet_frames.hots_only_mine",
+    ["Buffs/Blizzard Auras"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-buffs auras.unit-workspace.open-blizzard-auras",
 }
 rules["Cast target text"] = {
     ["Castbar/Target name"] = "unit.castbar.@detail.msuf2_castbar_target_name_align detail.msuf2_castbar_target_name_position "
@@ -414,7 +414,7 @@ rules["Debuffs"] = {
     ["Debuffs/Never show"] = "auras.unit-workspace.lane.debuff.filters.@hide-permanent max-duration",
     ["Debuffs/Rows and place"] = "auras.unit-workspace.lane.debuff.layout.@anchor growth icon-size layer max-icons per-row spacing visible",
     ["Debuffs/Show as"] = "auras.unit-workspace.lane.debuff.layout.show-as-bars",
-    ["Debuffs/Set up"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-debuffs",
+    ["Debuffs/Blizzard Auras"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-debuffs auras.unit-workspace.open-blizzard-auras",
 }
 rules["Defensive Buffs"] = {
     ["Buffs/Spells"] = "aura_lists.card",
@@ -515,7 +515,7 @@ rules["Text settings"] = {
 rules["Portrait"] = {
     ["Portrait/Background and opacity"] = "opt.colors.advanced.portrait.background.color opt.colors.advanced.portrait.border.color "
         .. "unit.portrait.portraitalpha unit.portrait.portraitbgalpha unit.portrait.portraitbgcolormode unit.portrait.portraitbgenabled",
-    ["Portrait/Picture"] = "unit.portrait.@enabled portraitcastspellicon portraitclassstyle portraitclickable portraitflip portraitrender "
+    ["Portrait/Picture"] = "unit.portrait.@enabled portraitcastspellicon portraitcrowdcontrol portraitclassstyle portraitclickable portraitflip portraitrender "
         .. "portraitshape position",
     ["Portrait/Dragon artwork"] = "unit.portrait.@portraitblizzardcorner portraitblizzarddirection portraitblizzardelite portraitdragonartwork "
         .. "portraitdragonflip portraitdragonininstances portraitdragonlayer portraitdragonlevel portraitdragonscale portraitdragonx "

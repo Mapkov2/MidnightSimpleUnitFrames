@@ -2278,3 +2278,5 @@ menu2.opt.castbar.global.timers.fatigue.anchor	erschoepfungsleiste offenes meer 
 menu2.opt.castbar.global.timers.feign.anchor	totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken
 menu2.classpower.advanced.resource.extras.marks.select	markierung schwelle trennstrich linie waehlen energie punkt balken
 menu2.profile.tools.profiles.inspector.revert	rueckgaengig zuruecksetzen standard wiederherstellen einzelwert profil zurueck verwerfen
+menu2.gf_layout.group.portrait.portraitcrowdcontrol	cc kontrolle kontrollverlust betaeubung stun furcht angst verwandlung schaf dauer timer debuff symbol
+menu2.uf_*.unit.portrait.portraitcrowdcontrol	cc kontrolle kontrollverlust betaeubung stun furcht angst verwandlung schaf dauer timer debuff symbol

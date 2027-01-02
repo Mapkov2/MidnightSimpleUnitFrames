@@ -2278,3 +2278,5 @@ menu2.opt.castbar.global.timers.fatigue.anchor	exhaustion meter deep water open 
 menu2.opt.castbar.global.timers.feign.anchor	hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus
 menu2.classpower.advanced.resource.extras.marks.select	marker threshold divider tick line select breakpoint power bar
 menu2.profile.tools.profiles.inspector.revert	undo reset restore default discard single option roll back previous value
+menu2.gf_layout.group.portrait.portraitcrowdcontrol	cc stun stunned fear feared sheep polymorph incapacitate incapacitated duration timer debuff icon
+menu2.uf_*.unit.portrait.portraitcrowdcontrol	cc stun stunned fear feared sheep polymorph incapacitate incapacitated duration timer debuff icon

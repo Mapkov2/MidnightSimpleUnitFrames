@@ -7610,6 +7610,7 @@ menu2.opt.castbar.global.timers.fatigue.anchor
 menu2.opt.castbar.global.timers.feign.anchor
 menu2.classpower.advanced.resource.extras.marks.select
 menu2.profile.tools.profiles.inspector.revert
+menu2.gf_layout.group.portrait.portraitcrowdcontrol,menu2.uf_*.unit.portrait.portraitcrowdcontrol
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  einblenden auftauchen bewegung effekt erscheinen schweben huepfen gleiten fliegen schieben pop aufpoppen sanft springen flackern poppen |
@@ -10087,6 +10088,7 @@ menu2.profile.tools.profiles.inspector.revert
  totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken |
  markierung schwelle trennstrich linie waehlen energie punkt balken |
  rueckgaengig zuruecksetzen standard wiederherstellen einzelwert profil zurueck verwerfen |
+ cc kontrolle kontrollverlust betaeubung stun furcht angst verwandlung schaf dauer timer debuff symbol |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 12k 1k 1m 20er 2160p 2973 2d 2k 30 3d 40er 5er 90 ab abbau abbild abblenden abbrechbar abbrechbarer abbrechen abbrecher abbruch
@@ -10278,13 +10280,13 @@ klassenstatus klassenstil klassensymbol klassentext klassenton klassenumriss kla
 klein kleine kleinen kleiner kleineres kleines kleriker klerus klick klickbar klickbereich klicken klickflaeche klicks klickziel klinge klingen klon klonen
 klopfen knacken knapp knoepfchen knoepfe knopf ko koepfe koernung kollegen kolorieren kolorierung kolorit kombi kombinationspunkte kombinieren kombiniertes
 kombo kombopunkte komma kommandos kommas kommastelle kommastellen kommawert kommawerte kommazahl kommende kompakt kompakte kompaktzahl kompass komplett
-komplettes konfig konfiguration konfigurieren konterfei kontextmenue kontrast kontrolle kontrolleffekte kontrollieren kontur konturdicke konturstaerke
-konzentration konzentrieren koordinate koordinaten kopf kopfart kopfbild kopfgrund kopfrahmen kopfrueckseite kopfseite kopfstil kopfteil kopie kopieren koppeln
-korn kosenamen kosten kostenblick kostenvorschau kostuem kraefte kraeftig kraeftiger kraenklich kraft kraftbalken kraftleiste kraftpunkte kraftverlust kraftwert
-kraftzahl kraftzeit krank krankes krankheit kreatur kreaturen kreis kreisdrehung kreisen kreisform kreisrichtung kreisrund kreisschlag kreuz kreuzfarbe
-kreuzritter krieger kriegs kriegsfaehnchen kriegsfahne kriegsform kriegsrot kriegsrufe kriterien kriterium kritisch kritische kroenchen krone kronensymbol
-kronenzeichen kuenftig kuenftiger kuenftiges kuerzbar kuerzel kuerzen kuerzer kugel kugelbalken kugelgroesse kugelig kugeln kumpels kung kurz kurze kurzes
-kurzform kurzinfo kurzname kurzschreibweise kurzzahlen label lack lade ladebalken laden ladestufe ladezeit ladung ladungen laedt laehmung laenge laenger
+komplettes konfig konfiguration konfigurieren konterfei kontextmenue kontrast kontrolle kontrolleffekte kontrollieren kontrollverlust kontur konturdicke
+konturstaerke konzentration konzentrieren koordinate koordinaten kopf kopfart kopfbild kopfgrund kopfrahmen kopfrueckseite kopfseite kopfstil kopfteil kopie
+kopieren koppeln korn kosenamen kosten kostenblick kostenvorschau kostuem kraefte kraeftig kraeftiger kraenklich kraft kraftbalken kraftleiste kraftpunkte
+kraftverlust kraftwert kraftzahl kraftzeit krank krankes krankheit kreatur kreaturen kreis kreisdrehung kreisen kreisform kreisrichtung kreisrund kreisschlag
+kreuz kreuzfarbe kreuzritter krieger kriegs kriegsfaehnchen kriegsfahne kriegsform kriegsrot kriegsrufe kriterien kriterium kritisch kritische kroenchen krone
+kronensymbol kronenzeichen kuenftig kuenftiger kuenftiges kuerzbar kuerzel kuerzen kuerzer kugel kugelbalken kugelgroesse kugelig kugeln kumpels kung kurz kurze
+kurzes kurzform kurzinfo kurzname kurzschreibweise kurzzahlen label lack lade ladebalken laden ladestufe ladezeit ladung ladungen laedt laehmung laenge laenger
 laenglich laengs laengste laengstens laeuft lag lagband lage lagenfarbe lagenton lagern lagerung lagometer lagstreifen lagton lagzone lagzonen landesidiom lang
 lange langer langsam langsamer latenz laufbalken laufen laufend laufende laufrichtung lauftext laufzeit laune lautlos layer layout leader leave leben lebendig
 lebens lebensabzug lebensanzeige lebensbalken lebensbeschriftung lebensbuff lebensdauer lebensebene lebensfaerbung lebensfarbe lebensgrenze lebensgruen
@@ -10364,7 +10366,7 @@ sachte saemtliche saeubern saeuberungston saeule saeulen saeure saeurefarbe saeu
 sanfte sanfter sanftere sanitaet sanitaeter sattel satz sauerstoff saum scale scan schablone schaden schadenmacher schadensbalken schadensbereich schadensblitz
 schadenseffekt schadenseffekte schadensfarbe schadenshaendler schadensicon schadenskaempfer schadensleuchten schadensliste schadensmesser schadensobergrenze
 schadensreflex schadensrolle schadensrot schadenstabelle schadenstick schadenswert schadenswerte schadenszaehler schaedel schaedlich schaedliche schaedlichen
-schaedlicher schaedliches schaerfe schaetzung schalten schalter schamane schamanen schamanentotems scharf schatten schattenausdehnung schattenenergie
+schaedlicher schaedliches schaerfe schaetzung schaf schalten schalter schamane schamanen schamanentotems scharf schatten schattenausdehnung schattenenergie
 schattenintensitaet schattenklinge schattenleiste schattenmacht schattenmagie schattenpriester schattenpunkte schattenrand schattenritter schattentiefe
 schattenwurf schattieren schattiert schattierung schaut schein scheintod schema schemen schicht schichtebene schichtfarbe schichthoehe schichtnummer schichtton
 schichtung schieben schieberegler schiebt schiebung schief schiefe schiene schiessen schild schildanzeige schildbalken schildchen schilde schilder schildfarbe
@@ -12740,6 +12742,7 @@ menu2.opt.castbar.global.timers.fatigue.anchor
 menu2.opt.castbar.global.timers.feign.anchor
 menu2.classpower.advanced.resource.extras.marks.select
 menu2.profile.tools.profiles.inspector.revert
+menu2.gf_layout.group.portrait.portraitcrowdcontrol,menu2.uf_*.unit.portrait.portraitcrowdcontrol
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  fade pop slide bounce motion appear effect glide flash zoom movement springy |
@@ -14918,6 +14921,7 @@ menu2.profile.tools.profiles.inspector.revert
  hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus |
  marker threshold divider tick line select breakpoint power bar |
  undo reset restore default discard single option roll back previous value |
+ cc stun stunned fear feared sheep polymorph incapacitate incapacitated duration timer debuff icon |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 1k 1m 20 2160p 2973 2d 2k 2nd 30 3d 40 abbreviate abbreviated abc abilities ability able abort abortable about above abridged absent
@@ -14971,113 +14975,114 @@ enough enrage enter entered entering entrance entry equal erase esc escape essen
 everywhere evoker exact example examples exception exceptions excess exchange exclude excluded exclusion exempt exhausted exhaustion exit exp expand expected
 expense experience expert expire expires expiring expiry explanation explore export extend extended extends extent external extra extras extreme eye fabric face
 facing faction factor factory fade faded fades fading faint fainter faintness faith fake fall fallback fallen falling familiar fancy far faraway farewell
-farther fast fasten faster fat fatigue fatter favorite favourite fd fear feast feather feathering feed feel feeling feign fel feline feral fever fewer fhd field
-fields fifth fight fighter fighting fights figure figures file fill filled filler filling film filter filtered filtering final finale find finder finds fine
-finish finisher fire first fist fit five fix fixed fizz flag flair flame flare flash flat flatter flecks flicker flickering flip flipped float floating flood
-floor flourish flow flowing flows fluid flush flying focus foe foes fold follow following follows font fonts food foot footer footing force forced forecast
-foreground foreign foresight forest forever fork form format forms forth fortitude forum forward four fraction fractional fractions frame frameless frames free
-freed freedom freely freeze frequency frequent fresh friend friendly friends fringe front frontline frontliner frontliners frost frozen fu full fullscreen fully
-function fur further fury fuse fused future fuzzy fx gain gallery game gameplay gap gaps gates gather gathering gauge gcd gear general gentle gently german get
-gets getting gg ghost ghostly gif gilded girth github give giver gives gladiator glare glaze gleam glide glider gliding glimmer glimpse glint glints glitter
-global globally globe gloomier gloss glossiness glossy glow glowing glue glyph glyphs gnosis go goal goes gold golden gone good goodbye gore grace grade
-gradient gradients gradual gradually graduation grafic grain graphic graphics grave gray greater greatest green greet greeting grey greyed grid grid2 grim grit
-groove grooves ground group grouped grouping groups grove grow growing grows growth guard guarded guardian guardians guards guide guidelines guides guise gutter
-hair half halfway halo halt halted halts hand handle handler handpicked hands handwriting hang hangout happy hard harmful harmless has hatch hatching hate havoc
-haze hd he head headcount header heading headline heads headshot heal healable healbot healer healers healing heals health healthy heart heat heavenly heavier
-heaviness heavy heft height held hellfire hello help helper helpers helpful helping hem hemorrhage henchman here heritage hero heroes hex hexed hflip hh hidden
-hide high higher highest highlight highlighted highlights hinge hint his history hit hitch hits hitter hold holder hole holes holy home homeland homepage homes
-homestead hook horizontal horizontally horse horseback host hostile hostiles hostility hot hotbar hotkey hots hotspot hours house housing hover hovered hovering
-hp hub hue hues huge human hundred hunter hunts hurry hurt hurts hush hyphen ice icon icons id identifier identify idioms idle idling ids ignite ignore illidari
-illness image immobile immovable immune impact impacted import importance important inactive inbound incapacitate incapacitates include included incoming
-increase independent index indicator indicators individual infection infill infilling infinite inflicted inflow influence influenced info infusion inherit
-initial injured inline inn inner input insanity insert inset inside inspect install instance instances instant instead int integer integrate intellect
-intelligence intense intensity interactive interface internet interrupt interruptable interrupted interruptible interrupts into intro inverse invert inverted
-invisibility invisible invitation invite inward iron ironfur item items jade jagged jinx jinxed jitter job jobs join joined joint jolt joy jumpy just
-justification justified justify jut juts keep keeps kept key keybind keyboard keyline keys keyword kick kickable kicked kicker kilo kin kind kinds king kit
-knife knight knob knock knockback knockdowns knocked knot ko kung label labels ladder lag lagging lane lanes large larger last lasting latch late latency later
-lateral lattice lay layer layering layout layouts lead leader leading leads leaf leafy lean leaning learn leave leaving ledge left leftover leftward length
-lengthwise lengthy lens less lesser let letter letterform letterforms lettering letters level leveling levels library lie life lifebar lifeless lifesaver
-lifetime lift light lighter lightning lights like likeness lime limit line lineage linear lined liner lines lineup linger lingering lingo link linked lip liquid
-list listed listing lit little live lively load loaded loading loadout loadouts locale localisation localization location lock locked lockout locks log logged
-logic login logo lone long longer longest look looks lookup loop looping loose looser loot losecontrol loss lost lounging low lower lowest loyalty lt luminance
-luminosity luminous luna lunar lurker lustre lvl macro made madness maelstrom mage magic magnet magnetic magnification magnify magnitude main mainhand maintank
-major make malady malice malus maluses man mana manual manually many map mapping margin mark marked marker markers marks marksman marksmanship maroon martial
-mask masked masque mass master mastery match matches matching material mates matter max maxed maximal maximum meal measure measures meat med medal medallion
-media medic medical medium meetup mega melee member members mend mender mending menu menus merge merged merging mesh message meter method metrics mid middle
-middling midpoint midtone midway might mighty mil million millions milliseconds min mind mine mingle mini minimal minimap minimize minion minor mins mint minus
-minute minutes mirror mirrored misc miscellaneous misplaced missing mistweaver mix mixed mm mob mobs mock mod mode model modifier modify module mold moment
-moments moniker monitor monotone monster monstrous mood moon moonkin moor more moss most motif motion motionless mount mouse mouseover movable move moved
-movement moves movie moving ms msuf mt much muffle multi multicolour multiple multiplier munch munching must muted myself mystic mythic name named nameplate
-nameplates names nametag narrow narrower narrowing native nature nav navi navigation near nearby nearer nearest nearly neat neater necrotic needed needtoknow
-negative negatives nested net network neutral never new newcomers news next nick nickname nicknames nicks night nil nobody noise non none normal north northern
-northward notable notation notch notches note notes nothing notice notices notification notify now noxious npc nsc nsrt nudge nuke numb number numbering numbers
-numeral numerals numeric oblique occupied off offense offensive offhand offline offset often oil ok old omit once oncoming one ones ongoing online only ons onto
-onward opacity opaque open opener opening operation opponent opponents opposite opposition opt optics option options orange orb orbit orbs order ordered
-ordering ordinal ordinary organize orientation origin original ornament ornate other others our out outbound outdated outer outfit outlaw outline outlook output
-outside outsider outward oval over overabsorb overall overflow overflowing overhang overhangs overhead overlap overlay overlays overload overlord override
-overrule overshield overshoot overview overwrite owl own owned owner oxygen pace pack packed pact pad padding page pain paint painted painting pair paired pala
-paladin pale paler palette pally pandemic panel panels panther paper par parallel parent part partial particles parts party pass passenger passes passive
-passthrough paste patch path pathfinder patreon pattern pause paused pausing paw paypal peace peaceful peak pecking pedestal peek peer penalty pendant pending
-pennant pennon people per percent percentage period periodic perk perks perl permanent persist persistent person personal pest pet petty phantom phase phased
-phases phasing pi pic pick pickable picked picker picking pictogram picture pictures pie piece pieces pill pillars pin ping pink pinned pinpoint pious pip pipe
-pipeline pips pitbull pivot pixel pixelated pixels place placed placeholder placeholders placement places placing plague plain plan plane planned plate plates
-play playback player players please plenty plot plots plug plugin plus point pointed pointer pointing points poison poisoned poisons poke pokes polish poll
-polling pool pop popup portal portrait portraits pos pose position positioning positions positive positives possible post posture potion power powerful pox
-practice pre precedence precise precision predator predict predicted prediction preferred prefix premade prep prepared present preservation preset presets press
-pressing prettier prevent preview previous priest primary prime primed print prio prior prioritize priority privacy profession profile profiles progress
-progression progressive project projected projectile projection promote prompt proof proportional proportions prot protanopia protect protected protecting
-protection protective protector protectors protrude protrudes provider prowler pull pulltimer pulse punch purge purgeable purple push put pve pvp px qi quake
-quality quantity quarters quartz query quest queue queued quick quiet quit quiver race radial radiance radius rage raid raids rail raise ramp range ranged
-ranger rank ranking rare rarity raster rate rating rattle raw rdy reach reachable react reaction reacts read readability readable readiness reading readme
-readout reads ready real realm reaper reappear reapply rear rebirth reboot rebuild recall receive receiver recenter recharge recharging recipient recognize
-recolor recolour recolouring recover recovered recovering recovery rectangle rectangular red redraw reduce reduced reduction reference refill reflect reflection
-reflex refresh refreshable refreshed refreshment regain regardless regen region regional regrowth rejuvenation relative relax relaxed relaxing release reliant
-relief reload reloading relocate relog remain remainder remaining remains remember remind reminder removable removal remove removed rename render reopen reorder
-repeat repeated repeats replace replacement replenish replica replicate report reposition request res rescue reserve reserved reset reshuffle residence resist
-resize resolution resource resources respec responds responsive rest restart rested restful resting resto restoration restore restyle resurrect resurrection
-resuscitate reticle retribution return returning reuse reveal reverse reversed revert revival revive reviving revolve rewind rez rgb rid ride rider rides riding
-right rightward rigid rim ring ripple rise rising risk ritual rival rivals rmb robust rock rods rogue role roll rollback rollover roman room root roots roster
-rotate rotating rotation rotten round rounded rounder rounding route routing row rows rule ruler rulers rules run rune runeblade runes runic running runs
-runtime rush saddle saddled safe safety same sample samples sandbox save saved saving scale scaling scan scarce scarlet scene scheme school schools scope score
-scout scrap screen script sea seal seam search seat seats sec second secondary seconds secret secs section sections secure see seen sees segment segmentation
-segmented segments select selectable selected selection selector self semi send sender sense sensei senses separate separated separately separation separator
-sequence sequences sequencing sergeant series server servers set sets setting settings setup setups seven seventh several shade shaded shades shading shadow
-shadowed shake shaman shaolin shape shapes shapeshift shapeshifter shard shards share shared sharedmedia sharing sharp sharpening sharpness sheared sheen sheet
-shield shielded shielding shields shift shifted shifting shifts shimmer shine shininess shining shiny shooting shop short shortcut shorten shortened shorter
-shortfall shorthand shortly shot shout shouts show showcase showing shown shows showy shrink shrinking shrug shush shut sick sickly sickness side sidehand
-sidekick sides sidestep sideways siege sieve sight sign signal signs silence silences silent silhouette silky sim simple simulate simulator since single sink
-sinking sip sipping sit site sits sitting situation size sizes sizing skew skewed skill skilling skills skin skinnier skinny skins skip skull sky slack slain
-slant slash slashes slate sleep sleeping slice slices slide slider sliding slim slimmer slit slope sloped sloping slosh slot slots slow slowdown slower slowly
-small smaller smolder smooth smoothing snack snake snap snapping snapshot sneak sneaking sneaky sniper soft soften softer soldier solid solo some soon sorcerer
-sorcery sort sorted sorting sorts soul sound sounds source space spacer spacing span spare spark sparkle sparks spatial spec special specialisation
-specialization specialty species specific specks specs spectral spectre speech speed spell spellbook spellcaster spellcasting spelled spelling spells spellsteal
-spend sphere spike spikes spiky spill spin spinner spinning spiral spirit splash splatter split splitter spot spotlight spots spray spread springy squad squads
-square squeeze squeezed squished ss stable stack stacked stacking stacks stage stages stagger stalker stall stamina stamp stance stand standalone standard
-standby standing star start started starter starting starts startup stat state stats status statusbar stay stays steady steal stealable steals stealth stealthy
-steed steel step stepped steps stick sticker sticks sticky still sting stock stocked stoic stone stop stoplight stoppable stopped stopper stops stopwatch store
-storm straight strata stratum streak strength stretch stretched strife strike striker strikes string strip stripe striped stripes strips stroke strong stronger
-structure stubby stuck stun stunned stuns stutter style styles sub subdued subgroup subsec substitute subtle suf suffix summon summoned summoning summons
-superior supplier supply support supporter supporting suppress sure surface surge surname surplus surround survival survive sustenance swap swatch swatches sway
-sweep sweeping swim swimming swing swipe switch switches switching swivel swoosh sword swords swordsman symbol symbols sync system tab table tag tagged tags tai
-tail tailored take taken takeover talent talents talk tall taller tallies tally tame tank tanks tap taper tappable tapped target targeted targeting task taunt
-team teamed teammate teammates teams telemetry teleport tellmewhen template templates tempo temporary ten tenth tenths term test testers tether tethered text
-texture than thanks theme themes there they thick thicker thickness thief thin things thinner third thousand thousands threat threatened threats three threshold
-through throw thru thumbnail thunder tick ticker ticking ticks tidal tidy tie tied tier tiers tiger tight tighten tighter tilde tile tiles tilt tilted time
-timed timeleft timeless timeline timeout timer timers times timing tinge tint tinted tinting tints tiny tip tipped tips tired tiredness title together toggle
-token tone toned tones tongue tool tools tooltip top topmost topped tot total totally totem totemframe totems touching tough tougher toward townsfolk toxic
-track tracked tracker tracking trade tradeskill traffic trail trailer trailing transfer transform transition transitions translate translation translators
-translucency translucent transparency transparent transport trash tray tree tremble trial triangle trigger triggers trim trimmed trinket trip trivial trough
-truncate truncation try tube tune tuning turn turned turning tutorial tv tweak tweaks tween tweened twice twin twinkle twirl two type typed typeface types
-typeset typical typo typography uf uhd ui ultra un unaccompanied unassigned unattach unavailable unbind uncancelable uncommon uncouple under undercoat underlay
-underneath underwater undo undock unengaged unfilled unfix unfriendly unhide unholy unhook unified uniform unify unimportant uninterruptible uninvolved unique
-unit unitframes units universal unkickable unknown unlimited unlink unlinked unlock unmark unmovable unpin unreachable unscaled unseen unselect unset unshown
-unshrink unstoppable untethered until untimed unused unwanted up upcoming update updates upgrade upload upper upright upside upsides upward upwards urgency
-urgent ursa ursine ursol usable usage use used user users usual vacant validate value values vanilla vanish vanished vanishes variant variants veil vendor
-vendors vengeance venom venomous verdant verify version vertical vertically very vibrate victim video videos view viewable viewer viewing vignette villagers
-villains violet vip visibility visible visual visuals vital vitality void vuhdo wago wait waiting wall wallpaper wand wander war warlock warn warning warnings
-warp warrior wash waste watch watched water wave waves way waypoint waypoints weak weakauras weaken weakened weakening weakens weaker weakness weaknesses weapon
-weary weave web website weight welcome well west westward whatever whats wheel whenever where while whisper white whitelist who whole whom wide widen wider
-width wield wiggle wiki wild wind windfury window windows windup windwalker wins wipe wish wished witch within without wizard wobble wolf word wording words
-working works world wound wounded wounds wraith wrap wrapper writing wyrm xp xperl yaw yellow yes yet yours zap zeal zen zero zone zoom zzz
+farther fast fasten faster fat fatigue fatter favorite favourite fd fear feared feast feather feathering feed feel feeling feign fel feline feral fever fewer
+fhd field fields fifth fight fighter fighting fights figure figures file fill filled filler filling film filter filtered filtering final finale find finder
+finds fine finish finisher fire first fist fit five fix fixed fizz flag flair flame flare flash flat flatter flecks flicker flickering flip flipped float
+floating flood floor flourish flow flowing flows fluid flush flying focus foe foes fold follow following follows font fonts food foot footer footing force
+forced forecast foreground foreign foresight forest forever fork form format forms forth fortitude forum forward four fraction fractional fractions frame
+frameless frames free freed freedom freely freeze frequency frequent fresh friend friendly friends fringe front frontline frontliner frontliners frost frozen fu
+full fullscreen fully function fur further fury fuse fused future fuzzy fx gain gallery game gameplay gap gaps gates gather gathering gauge gcd gear general
+gentle gently german get gets getting gg ghost ghostly gif gilded girth github give giver gives gladiator glare glaze gleam glide glider gliding glimmer glimpse
+glint glints glitter global globally globe gloomier gloss glossiness glossy glow glowing glue glyph glyphs gnosis go goal goes gold golden gone good goodbye
+gore grace grade gradient gradients gradual gradually graduation grafic grain graphic graphics grave gray greater greatest green greet greeting grey greyed grid
+grid2 grim grit groove grooves ground group grouped grouping groups grove grow growing grows growth guard guarded guardian guardians guards guide guidelines
+guides guise gutter hair half halfway halo halt halted halts hand handle handler handpicked hands handwriting hang hangout happy hard harmful harmless has hatch
+hatching hate havoc haze hd he head headcount header heading headline heads headshot heal healable healbot healer healers healing heals health healthy heart
+heat heavenly heavier heaviness heavy heft height held hellfire hello help helper helpers helpful helping hem hemorrhage henchman here heritage hero heroes hex
+hexed hflip hh hidden hide high higher highest highlight highlighted highlights hinge hint his history hit hitch hits hitter hold holder hole holes holy home
+homeland homepage homes homestead hook horizontal horizontally horse horseback host hostile hostiles hostility hot hotbar hotkey hots hotspot hours house
+housing hover hovered hovering hp hub hue hues huge human hundred hunter hunts hurry hurt hurts hush hyphen ice icon icons id identifier identify idioms idle
+idling ids ignite ignore illidari illness image immobile immovable immune impact impacted import importance important inactive inbound incapacitate
+incapacitated incapacitates include included incoming increase independent index indicator indicators individual infection infill infilling infinite inflicted
+inflow influence influenced info infusion inherit initial injured inline inn inner input insanity insert inset inside inspect install instance instances instant
+instead int integer integrate intellect intelligence intense intensity interactive interface internet interrupt interruptable interrupted interruptible
+interrupts into intro inverse invert inverted invisibility invisible invitation invite inward iron ironfur item items jade jagged jinx jinxed jitter job jobs
+join joined joint jolt joy jumpy just justification justified justify jut juts keep keeps kept key keybind keyboard keyline keys keyword kick kickable kicked
+kicker kilo kin kind kinds king kit knife knight knob knock knockback knockdowns knocked knot ko kung label labels ladder lag lagging lane lanes large larger
+last lasting latch late latency later lateral lattice lay layer layering layout layouts lead leader leading leads leaf leafy lean leaning learn leave leaving
+ledge left leftover leftward length lengthwise lengthy lens less lesser let letter letterform letterforms lettering letters level leveling levels library lie
+life lifebar lifeless lifesaver lifetime lift light lighter lightning lights like likeness lime limit line lineage linear lined liner lines lineup linger
+lingering lingo link linked lip liquid list listed listing lit little live lively load loaded loading loadout loadouts locale localisation localization location
+lock locked lockout locks log logged logic login logo lone long longer longest look looks lookup loop looping loose looser loot losecontrol loss lost lounging
+low lower lowest loyalty lt luminance luminosity luminous luna lunar lurker lustre lvl macro made madness maelstrom mage magic magnet magnetic magnification
+magnify magnitude main mainhand maintank major make malady malice malus maluses man mana manual manually many map mapping margin mark marked marker markers
+marks marksman marksmanship maroon martial mask masked masque mass master mastery match matches matching material mates matter max maxed maximal maximum meal
+measure measures meat med medal medallion media medic medical medium meetup mega melee member members mend mender mending menu menus merge merged merging mesh
+message meter method metrics mid middle middling midpoint midtone midway might mighty mil million millions milliseconds min mind mine mingle mini minimal
+minimap minimize minion minor mins mint minus minute minutes mirror mirrored misc miscellaneous misplaced missing mistweaver mix mixed mm mob mobs mock mod mode
+model modifier modify module mold moment moments moniker monitor monotone monster monstrous mood moon moonkin moor more moss most motif motion motionless mount
+mouse mouseover movable move moved movement moves movie moving ms msuf mt much muffle multi multicolour multiple multiplier munch munching must muted myself
+mystic mythic name named nameplate nameplates names nametag narrow narrower narrowing native nature nav navi navigation near nearby nearer nearest nearly neat
+neater necrotic needed needtoknow negative negatives nested net network neutral never new newcomers news next nick nickname nicknames nicks night nil nobody
+noise non none normal north northern northward notable notation notch notches note notes nothing notice notices notification notify now noxious npc nsc nsrt
+nudge nuke numb number numbering numbers numeral numerals numeric oblique occupied off offense offensive offhand offline offset often oil ok old omit once
+oncoming one ones ongoing online only ons onto onward opacity opaque open opener opening operation opponent opponents opposite opposition opt optics option
+options orange orb orbit orbs order ordered ordering ordinal ordinary organize orientation origin original ornament ornate other others our out outbound
+outdated outer outfit outlaw outline outlook output outside outsider outward oval over overabsorb overall overflow overflowing overhang overhangs overhead
+overlap overlay overlays overload overlord override overrule overshield overshoot overview overwrite owl own owned owner oxygen pace pack packed pact pad
+padding page pain paint painted painting pair paired pala paladin pale paler palette pally pandemic panel panels panther paper par parallel parent part partial
+particles parts party pass passenger passes passive passthrough paste patch path pathfinder patreon pattern pause paused pausing paw paypal peace peaceful peak
+pecking pedestal peek peer penalty pendant pending pennant pennon people per percent percentage period periodic perk perks perl permanent persist persistent
+person personal pest pet petty phantom phase phased phases phasing pi pic pick pickable picked picker picking pictogram picture pictures pie piece pieces pill
+pillars pin ping pink pinned pinpoint pious pip pipe pipeline pips pitbull pivot pixel pixelated pixels place placed placeholder placeholders placement places
+placing plague plain plan plane planned plate plates play playback player players please plenty plot plots plug plugin plus point pointed pointer pointing
+points poison poisoned poisons poke pokes polish poll polling polymorph pool pop popup portal portrait portraits pos pose position positioning positions
+positive positives possible post posture potion power powerful pox practice pre precedence precise precision predator predict predicted prediction preferred
+prefix premade prep prepared present preservation preset presets press pressing prettier prevent preview previous priest primary prime primed print prio prior
+prioritize priority privacy profession profile profiles progress progression progressive project projected projectile projection promote prompt proof
+proportional proportions prot protanopia protect protected protecting protection protective protector protectors protrude protrudes provider prowler pull
+pulltimer pulse punch purge purgeable purple push put pve pvp px qi quake quality quantity quarters quartz query quest queue queued quick quiet quit quiver race
+radial radiance radius rage raid raids rail raise ramp range ranged ranger rank ranking rare rarity raster rate rating rattle raw rdy reach reachable react
+reaction reacts read readability readable readiness reading readme readout reads ready real realm reaper reappear reapply rear rebirth reboot rebuild recall
+receive receiver recenter recharge recharging recipient recognize recolor recolour recolouring recover recovered recovering recovery rectangle rectangular red
+redraw reduce reduced reduction reference refill reflect reflection reflex refresh refreshable refreshed refreshment regain regardless regen region regional
+regrowth rejuvenation relative relax relaxed relaxing release reliant relief reload reloading relocate relog remain remainder remaining remains remember remind
+reminder removable removal remove removed rename render reopen reorder repeat repeated repeats replace replacement replenish replica replicate report reposition
+request res rescue reserve reserved reset reshuffle residence resist resize resolution resource resources respec responds responsive rest restart rested restful
+resting resto restoration restore restyle resurrect resurrection resuscitate reticle retribution return returning reuse reveal reverse reversed revert revival
+revive reviving revolve rewind rez rgb rid ride rider rides riding right rightward rigid rim ring ripple rise rising risk ritual rival rivals rmb robust rock
+rods rogue role roll rollback rollover roman room root roots roster rotate rotating rotation rotten round rounded rounder rounding route routing row rows rule
+ruler rulers rules run rune runeblade runes runic running runs runtime rush saddle saddled safe safety same sample samples sandbox save saved saving scale
+scaling scan scarce scarlet scene scheme school schools scope score scout scrap screen script sea seal seam search seat seats sec second secondary seconds
+secret secs section sections secure see seen sees segment segmentation segmented segments select selectable selected selection selector self semi send sender
+sense sensei senses separate separated separately separation separator sequence sequences sequencing sergeant series server servers set sets setting settings
+setup setups seven seventh several shade shaded shades shading shadow shadowed shake shaman shaolin shape shapes shapeshift shapeshifter shard shards share
+shared sharedmedia sharing sharp sharpening sharpness sheared sheen sheep sheet shield shielded shielding shields shift shifted shifting shifts shimmer shine
+shininess shining shiny shooting shop short shortcut shorten shortened shorter shortfall shorthand shortly shot shout shouts show showcase showing shown shows
+showy shrink shrinking shrug shush shut sick sickly sickness side sidehand sidekick sides sidestep sideways siege sieve sight sign signal signs silence silences
+silent silhouette silky sim simple simulate simulator since single sink sinking sip sipping sit site sits sitting situation size sizes sizing skew skewed skill
+skilling skills skin skinnier skinny skins skip skull sky slack slain slant slash slashes slate sleep sleeping slice slices slide slider sliding slim slimmer
+slit slope sloped sloping slosh slot slots slow slowdown slower slowly small smaller smolder smooth smoothing snack snake snap snapping snapshot sneak sneaking
+sneaky sniper soft soften softer soldier solid solo some soon sorcerer sorcery sort sorted sorting sorts soul sound sounds source space spacer spacing span
+spare spark sparkle sparks spatial spec special specialisation specialization specialty species specific specks specs spectral spectre speech speed spell
+spellbook spellcaster spellcasting spelled spelling spells spellsteal spend sphere spike spikes spiky spill spin spinner spinning spiral spirit splash splatter
+split splitter spot spotlight spots spray spread springy squad squads square squeeze squeezed squished ss stable stack stacked stacking stacks stage stages
+stagger stalker stall stamina stamp stance stand standalone standard standby standing star start started starter starting starts startup stat state stats status
+statusbar stay stays steady steal stealable steals stealth stealthy steed steel step stepped steps stick sticker sticks sticky still sting stock stocked stoic
+stone stop stoplight stoppable stopped stopper stops stopwatch store storm straight strata stratum streak strength stretch stretched strife strike striker
+strikes string strip stripe striped stripes strips stroke strong stronger structure stubby stuck stun stunned stuns stutter style styles sub subdued subgroup
+subsec substitute subtle suf suffix summon summoned summoning summons superior supplier supply support supporter supporting suppress sure surface surge surname
+surplus surround survival survive sustenance swap swatch swatches sway sweep sweeping swim swimming swing swipe switch switches switching swivel swoosh sword
+swords swordsman symbol symbols sync system tab table tag tagged tags tai tail tailored take taken takeover talent talents talk tall taller tallies tally tame
+tank tanks tap taper tappable tapped target targeted targeting task taunt team teamed teammate teammates teams telemetry teleport tellmewhen template templates
+tempo temporary ten tenth tenths term test testers tether tethered text texture than thanks theme themes there they thick thicker thickness thief thin things
+thinner third thousand thousands threat threatened threats three threshold through throw thru thumbnail thunder tick ticker ticking ticks tidal tidy tie tied
+tier tiers tiger tight tighten tighter tilde tile tiles tilt tilted time timed timeleft timeless timeline timeout timer timers times timing tinge tint tinted
+tinting tints tiny tip tipped tips tired tiredness title together toggle token tone toned tones tongue tool tools tooltip top topmost topped tot total totally
+totem totemframe totems touching tough tougher toward townsfolk toxic track tracked tracker tracking trade tradeskill traffic trail trailer trailing transfer
+transform transition transitions translate translation translators translucency translucent transparency transparent transport trash tray tree tremble trial
+triangle trigger triggers trim trimmed trinket trip trivial trough truncate truncation try tube tune tuning turn turned turning tutorial tv tweak tweaks tween
+tweened twice twin twinkle twirl two type typed typeface types typeset typical typo typography uf uhd ui ultra un unaccompanied unassigned unattach unavailable
+unbind uncancelable uncommon uncouple under undercoat underlay underneath underwater undo undock unengaged unfilled unfix unfriendly unhide unholy unhook
+unified uniform unify unimportant uninterruptible uninvolved unique unit unitframes units universal unkickable unknown unlimited unlink unlinked unlock unmark
+unmovable unpin unreachable unscaled unseen unselect unset unshown unshrink unstoppable untethered until untimed unused unwanted up upcoming update updates
+upgrade upload upper upright upside upsides upward upwards urgency urgent ursa ursine ursol usable usage use used user users usual vacant validate value values
+vanilla vanish vanished vanishes variant variants veil vendor vendors vengeance venom venomous verdant verify version vertical vertically very vibrate victim
+video videos view viewable viewer viewing vignette villagers villains violet vip visibility visible visual visuals vital vitality void vuhdo wago wait waiting
+wall wallpaper wand wander war warlock warn warning warnings warp warrior wash waste watch watched water wave waves way waypoint waypoints weak weakauras weaken
+weakened weakening weakens weaker weakness weaknesses weapon weary weave web website weight welcome well west westward whatever whats wheel whenever where while
+whisper white whitelist who whole whom wide widen wider width wield wiggle wiki wild wind windfury window windows windup windwalker wins wipe wish wished witch
+within without wizard wobble wolf word wording words working works world wound wounded wounds wraith wrap wrapper writing wyrm xp xperl yaw yellow yes yet yours
+zap zeal zen zero zone zoom zzz
 ]]
 end

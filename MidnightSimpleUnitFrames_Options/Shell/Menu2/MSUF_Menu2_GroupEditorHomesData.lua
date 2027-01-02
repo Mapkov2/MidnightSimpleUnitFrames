@@ -342,7 +342,7 @@ rules["Frame Outline"] = {
         .. "opt.bars.global.outline.thickness",
 }
 rules["Portrait"] = {
-    ["Portrait/Picture"] = "gf_layout.group.portrait.@enabled portraitcastspellicon portraitclassstyle portraitclickable portraitrender "
+    ["Portrait/Picture"] = "gf_layout.group.portrait.@enabled portraitcastspellicon portraitcrowdcontrol portraitclassstyle portraitclickable portraitrender "
         .. "portraitshape",
     ["Portrait/Background and opacity"] = "gf_layout.group.portrait.@portraitalpha portraitbgcolor portraitbgcolora portraitbgcolormode "
         .. "portraitbgenabled",
