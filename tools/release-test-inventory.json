@@ -1639,6 +1639,15 @@
       ]
     },
     {
+      "test": "tools/tests/classic_dispel_type_colors_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/aura_custom_alias_scope_smoke.lua",
       "phase": "runtime",
       "clients": [

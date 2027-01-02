@@ -61,16 +61,6 @@ local BOSS_UNITS = {
 local MANAGED_UNITS = A3.LaneKeySchema.MANAGED_UNITS
 local UNIT_FLAG = A3.LaneKeySchema.UNIT_FLAG
 
-local DISPEL_POINTS = {
-    { 0, "None", 0.80, 0.00, 0.00 },
-    { 1, "Magic", 0.20, 0.60, 1.00 },
-    { 2, "Curse", 0.60, 0.00, 1.00 },
-    { 3, "Disease", 0.60, 0.40, 0.00 },
-    { 4, "Poison", 0.00, 0.60, 0.00 },
-    { 9, "Enrage", 0.95, 0.37, 0.96 },
-    { 11, "Bleed", 0.80, 0.10, 0.10 },
-}
-
 --- Classic aura sort modes. SortMode parses the sort names the shared menu
 --- writes into these, and every lane carries one as lane.sortOrder.
 local SORT_MODE = {
@@ -453,24 +443,6 @@ local function DispelColorValue(spec, key, fallback)
     return Clamp01(value, fallback)
 end
 
---- The per-type dispel colours, by AuraData.dispelName ("None" for an untyped
---- debuff), with the profile's overrides. Classic reads the public dispel type
---- straight from the aura: no Blizzard Classic UI calls the curve APIs
---- (C_CurveUtil, GetAuraDispelTypeColor) Retail colours its native buttons with.
-local function DispelTypeColors(spec)
-    local colors = {}
-    for i = 1, #DISPEL_POINTS do
-        local point = DISPEL_POINTS[i]
-        local key = "type" .. point[2]
-        colors[point[2]] = {
-            DispelColorValue(spec, key .. "R", point[3]),
-            DispelColorValue(spec, key .. "G", point[4]),
-            DispelColorValue(spec, key .. "B", point[5]),
-        }
-    end
-    return colors
-end
-
 local function ColorObjectRGBA(color)
     if not color then return nil end
     if color.GetRGBA then
@@ -483,7 +455,7 @@ local function HasSecretColor(r, g, b, a)
     return IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)
 end
 
-local function CompileDispelVisual(spec)
+local function CompileDispelVisual(spec, colors)
     local visual = type(spec) == "table" and spec or nil
     local mode = visual and visual.colorMode == "TYPE" and "TYPE" or "SINGLE"
     return {
@@ -492,7 +464,7 @@ local function CompileDispelVisual(spec)
         g = DispelColorValue(visual, "g", 0.75),
         b = DispelColorValue(visual, "b", 1.00),
         a = DispelColorValue(visual, "a", 1.00),
-        dispelTypeColors = DispelTypeColors(visual),
+        dispelTypeColors = colors,
     }
 end
 
@@ -981,13 +953,13 @@ function LaneSchema.RetailOnlyFiltersOff(lane)
 end
 
 --- The per-aura dispel type border and its symbol mode on a Debuff lane, and
---- the type colours they paint with: the frame visual's when it has one.
+--- the type colours they paint with.
 function LaneSchema.DispelTypeBorder(lane, mode, visual)
     local show = lane.kind == "debuff" and lane.renderEnabled == true and mode ~= "OFF"
-    local dispelVisual = lane.kind == "debuff" and (visual or (show and CompileDispelVisual(nil))) or nil
     lane.showDispelTypeBorder = show == true
     lane.showDispelTypeSymbol = show == true and mode == "SYMBOL"
-    lane.dispelTypeColors = dispelVisual and dispelVisual.dispelTypeColors or nil
+    lane.dispelTypeColors = lane.kind == "debuff" and (visual and visual.dispelTypeColors
+        or show and Visuals.DispelTypeColors(GetGeneralDB())) or nil
 end
 
 --- Retail switches a dispel type's symbol art to the Tintable variant when
@@ -996,21 +968,16 @@ end
 --- directly. Collect the overridden types here, where the dispel block is
 --- already read, and stamp a signature: the renderer must never rebuild one
 --- per update.
-local function CompileSymbolTints(dispelSpec)
-    if type(dispelSpec) ~= "table" then return nil, nil end
-    local symbolTints, symbolTintKey
-    for i = 1, #DISPEL_POINTS do
-        local point = DISPEL_POINTS[i]
-        local base = "type" .. point[2]
-        if dispelSpec[base .. "R"] ~= nil or dispelSpec[base .. "G"] ~= nil
-            or dispelSpec[base .. "B"] ~= nil then
-            local tr = DispelColorValue(dispelSpec, base .. "R", point[3])
-            local tg = DispelColorValue(dispelSpec, base .. "G", point[4])
-            local tb = DispelColorValue(dispelSpec, base .. "B", point[5])
-            symbolTints = symbolTints or {}
-            symbolTints[point[2]] = { tr, tg, tb }
+local function CompileSymbolTints(colors, custom)
+    if not custom then return nil, nil end
+    local symbolTints, symbolTintKey = {}, nil
+    for i = 1, #Visuals.DispelTypes do
+        local name = Visuals.DispelTypes[i]
+        local color = colors[name]
+        if color.custom then
+            symbolTints[name] = color
             symbolTintKey = (symbolTintKey and (symbolTintKey .. "|") or "")
-                .. point[2] .. tostring(tr) .. "," .. tostring(tg) .. "," .. tostring(tb)
+                .. name .. tostring(color[1]) .. "," .. tostring(color[2]) .. "," .. tostring(color[3])
         end
     end
     return symbolTints, symbolTintKey
@@ -1119,9 +1086,13 @@ local function CompileFrameAuraVisual(spec)
     local directVisualEligible = stripeEnabled ~= true and symbolEnabled ~= true
         and (borderEnabled ~= true or TriggerCanUseDirectVisual(borderTrigger))
         and (overlayEnabled ~= true or TriggerCanUseDirectVisual(overlayActualTrigger))
-    local dispel = (borderEnabled == true or overlayEnabled == true) and CompileDispelVisual(spec.dispel) or nil
+    local drawsDispel = borderEnabled == true or overlayEnabled == true
+    -- One palette per compiled visual: border, overlay, symbol and the Debuff row share it.
+    local colors, custom
+    if drawsDispel or symbolEnabled then colors, custom = Visuals.DispelTypeColors(GetGeneralDB()) end
+    local dispel = drawsDispel and CompileDispelVisual(spec.dispel, colors) or nil
     local symbolTints, symbolTintKey
-    if symbolEnabled then symbolTints, symbolTintKey = CompileSymbolTints(spec.dispel) end
+    if symbolEnabled then symbolTints, symbolTintKey = CompileSymbolTints(colors, custom) end
 
     local visual = {
         enabled = true,
@@ -1142,7 +1113,7 @@ local function CompileFrameAuraVisual(spec)
         g = dispel and dispel.g or 0.75,
         b = dispel and dispel.b or 1,
         a = dispel and dispel.a or 1,
-        dispelTypeColors = dispel and dispel.dispelTypeColors or nil,
+        dispelTypeColors = colors,
         overlayStyle = overlayStyle,
         overlayAlpha = overlayAlpha,
         overlayOnHealth = overlayOnHealth == true,
@@ -1163,9 +1134,9 @@ end
 --- in the frame's dispel colour for what the player can dispel. A sensor of its own,
 --- as on Retail (CompileDispelSensor "corner"): it needs no lane and follows
 --- neither the border's trigger nor its Show on.
-local function CompileDispelCorners(corners, dispelSpec)
+local function CompileDispelCorners(corners, dispelSpec, colors)
     if not (corners and corners.enabled == true and corners.needsDispel == true) then return nil end
-    local compiled = CompileDispelVisual(dispelSpec)
+    local compiled = CompileDispelVisual(dispelSpec, colors or (Visuals.DispelTypeColors(GetGeneralDB())))
     compiled.slots, compiled.size, compiled.alpha = corners.dispelSlots, corners.size, corners.alpha
     compiled.layer, compiled.strata = corners.layer, corners.strata
     return compiled
@@ -1517,11 +1488,18 @@ end
 --- Adds the feature compiler's lanes (spell indicators, custom containers) in
 --- the order it returns them.
 local function AddExtraLanes(cfg, extraLanes, extraOrder)
+    local colors
     for i = 1, type(extraOrder) == "table" and #extraOrder or 0 do
         local kind = extraOrder[i]
-        cfg.lanes[kind] = extraLanes[kind]
+        local lane = extraLanes[kind]
+        if lane and lane.showDispelTypeBorder then
+            -- A custom row may have a border even when the ordinary debuff row is off.
+            colors = colors or (cfg.lanes.debuff and cfg.lanes.debuff.dispelTypeColors) or Visuals.DispelTypeColors(GetGeneralDB())
+            lane.dispelTypeColors = colors
+        end
+        cfg.lanes[kind] = lane
         cfg.laneOrder[#cfg.laneOrder + 1] = kind
-        cfg.enabled = cfg.enabled == true or (extraLanes[kind] and extraLanes[kind].enabled == true)
+        cfg.enabled = cfg.enabled == true or (lane and lane.enabled == true)
     end
 end
 
@@ -1571,7 +1549,8 @@ local function ResolveGroupFrameConfig(frame, unit)
     end
     local extraLanes, extraOrder = Features.CompileGroupIndicatorLanes(frame, unit)
     AddExtraLanes(cfg, extraLanes, extraOrder)
-    cfg.dispelCorners = spec and CompileDispelCorners(spec.cornerIndicators, spec.dispel)
+    cfg.dispelCorners = spec and CompileDispelCorners(spec.cornerIndicators, spec.dispel,
+        cfg.lanes.debuff and cfg.lanes.debuff.dispelTypeColors)
     cfg.enabled = cfg.enabled == true or cfg.dispelCorners ~= nil
 
     frame._msufA3GroupSource = source

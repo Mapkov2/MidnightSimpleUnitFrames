@@ -435,6 +435,7 @@ local function EnsureDispelTypeSymbol(button)
     if not button then return nil end
     tex = PixelLayoutRegion(button:CreateTexture(nil, "OVERLAY", nil, 6))
     tex:Hide()
+    tex:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
     button._msufA3DispelTypeSymbol = tex
     return tex
 end
@@ -447,14 +448,28 @@ local function UpdateDispelTypeSymbol(button, cfg, data)
         return false
     end
     tex = tex or EnsureDispelTypeSymbol(button)
-    if not (tex and Visuals.SetDispelSymbolArt(tex, "BLIZZARD", dispelName)) then
-        if tex then tex:Hide() end
-        return false
+    -- The client's atlas is coloured already: a type with its own colour takes the tintable art.
+    local color = cfg.dispelTypeColors and cfg.dispelTypeColors[dispelName]
+    local tinted = color ~= nil and color.custom == true
+    if not tex then return false end
+    if tex._msufA3DispelName ~= dispelName or tex._msufA3Tinted ~= tinted then
+        if not Visuals.SetDispelSymbolArt(tex, "BLIZZARD", dispelName, tinted) then
+            tex:Hide()
+            return false
+        end
+        if not tinted and tex._msufA3Tinted then tex:SetVertexColor(1, 1, 1) end
+        tex._msufA3DispelName, tex._msufA3Tinted = dispelName, tinted
+    end
+    -- Compiled colours are immutable. Stack changes keep the same record.
+    if tex._msufA3Color ~= color then
+        if tinted then tex:SetVertexColor(color[1], color[2], color[3]) end
+        tex._msufA3Color = color
     end
     local size = math_max(8, math_floor(((cfg.size or 24) * 0.44) + 0.5))
-    tex:ClearAllPoints()
-    tex:SetSize(size, size)
-    tex:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
+    if tex._msufA3Size ~= size then
+        tex:SetSize(size, size)
+        tex._msufA3Size = size
+    end
     tex:Show()
     return true
 end

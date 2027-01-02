@@ -216,6 +216,8 @@ function Painter.DispelBorder(border, icon, size, mode, shape, index)
     border:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad, pad)
     border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad, -pad)
     border:SetAtlas(atlas, IGNORE_ATLAS_SIZE)
+    -- A round sample drawn here before left its type's tint.
+    border:SetVertexColor(1, 1, 1, 1)
     border:Show()
 end
 
