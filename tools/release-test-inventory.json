@@ -1595,6 +1595,17 @@
       "phase": "namespace"
     },
     {
+      "test": "tools/tests/gradient_shape_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/statusbar_secret_tag_smoke.lua",
       "phase": "runtime",
       "clients": [

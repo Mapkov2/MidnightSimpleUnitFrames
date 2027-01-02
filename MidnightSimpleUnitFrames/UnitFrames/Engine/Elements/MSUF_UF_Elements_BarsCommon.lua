@@ -884,10 +884,12 @@ local function ApplyBarGradientToTarget(frame, textureOwner, target, spec, store
   end
   local alpha = Clamp01(spec.strength, 0.45)
   local r, g, b = Clamp01(spec.r, 0), Clamp01(spec.g, 0), Clamp01(spec.b, 0)
+  local created
   for i = 1, #GRADIENT_DIRS do
     local direction = GRADIENT_DIRS[i]
     local tex = grads[direction]
     if spec[direction] == true then
+      created = created or not tex
       tex = EnsureGradientTexture(textureOwner, grads, direction)
       AnchorGradientTexture(tex, target)
       ConfigureGradientTexture(tex, direction, alpha, r, g, b)
@@ -896,16 +898,19 @@ local function ApplyBarGradientToTarget(frame, textureOwner, target, spec, store
       SetShownCached(tex, false)
     end
   end
-  return grads
+  return grads, created
 end
 
 local function ApplyBarGradient(frame, bar, spec, storeKey)
   if not (frame and bar) then
     return nil
   end
-  local grads = ApplyBarGradientToTarget(frame, bar, GradientTarget(bar), spec, storeKey)
+  local grads, created = ApplyBarGradientToTarget(frame, bar, GradientTarget(bar), spec, storeKey)
   if frame._msufIsGroupFrame == true then
     bar._msufGFGrads = grads
+  elseif created and (UF.spawned or not UF.Surface.batch) then
+    -- A new texture needs the frame's shape, as new gloss does. Group applies and the login's batch end in a shape pass anyway.
+    UF.Surface.OnVisualChanged(frame, "barGloss")
   end
   return grads
 end
