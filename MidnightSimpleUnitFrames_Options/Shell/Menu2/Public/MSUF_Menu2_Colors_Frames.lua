@@ -577,11 +577,8 @@ function Build.Castbar(ctx, b)
     local detailColors = Parts.CAST_DETAIL_COLORS
     RowColorAt(ctx, detail, detailColors[1], 12, -100)
     RowColorAt(ctx, detail, detailColors[2], 12, -136)
-    local detailTargetColor = RowColorAt(ctx, detail, detailColors[3], 12, -172)
+    RowColorAt(ctx, detail, detailColors[3], 12, -172)
     ResetAt(detail, Parts.CAST_DETAIL_RESET, 12, -218, 190)
-    M.TrackRefresh(ctx, function()
-        SetControlEnabled(detailTargetColor, detailColors[3].enabled())
-    end)
 end
 
 function Build.Highlight(ctx, b)

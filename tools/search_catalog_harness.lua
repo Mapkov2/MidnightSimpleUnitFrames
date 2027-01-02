@@ -84,6 +84,10 @@ if not MSUF.Require then
 end
 -- Resource declarations read the same cold default owner as the full client graph.
 -- Loading its definitions creates no sensor, event registration or native frame.
+-- The resource text owner only takes the core's helpers at load; the menu reads the text options it adds.
+MSUF.CPFactoryShared = { Core = { builders = {}, type = type, tonumber = tonumber, math_floor = math.floor,
+    GetGlobalFontSettings = function() end, OverrideRGB = function() end } }
+assert(loadfile(Join(CORE, "ClassPower/MSUF_CP_Presentation.lua")))("MidnightSimpleUnitFrames", MSUF)
 assert(loadfile(Join(CORE, "ClassPower/MSUF_CP_ExtraAuras.lua")))("MidnightSimpleUnitFrames", MSUF)
 -- Load the shared specialization provider before pages query it.
 assert(loadfile(Join(CORE, "Kernel/MSUF_Util.lua")))("MidnightSimpleUnitFrames", MSUF)

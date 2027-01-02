@@ -388,6 +388,7 @@ local function InstallClientFacts(target)
     if isForever then
         namespace.MSUF_RegisterModule = namespace.MSUF_RegisterModule or function() end
         _G.GetCVarBool = _G.GetCVarBool or function() return false end
+        _G.MSUF_ResolveFontShadowMetrics = _G.MSUF_ResolveFontShadowMetrics or function() return 1, 1, -1 end
         -- The catalog builds settings only and never runs an Edit Mode session.
         _G.MSUF_RegisterAnyEditModeListener = _G.MSUF_RegisterAnyEditModeListener or function() end
         assert(loadfile("MidnightSimpleUnitFrames/Game/Forever/SwingTimer.lua"))("MidnightSimpleUnitFrames", namespace)
