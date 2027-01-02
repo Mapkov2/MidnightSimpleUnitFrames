@@ -22,10 +22,46 @@ for _ = 1, 12 do
 end
 field.HasFocus = originalFocus
 api.GetSearchRecords()
-for pass = 1, 1000 do
-    if #mw.world.widgets.timers == 0 then break end
-    mw:RunTimers(1000)
-    assert(pass < 1000, "cold catalog did not settle")
+local function Settle()
+    for _ = 1, 1000 do
+        if #mw.world.widgets.timers == 0 then return end
+        mw:RunTimers(1000)
+    end
+    error("search did not settle")
+end
+Settle()
+-- The dashboard builds either the setup or its cards. Only controls of the one on screen are offered, and each opens.
+do
+    local function Check(where)
+        api.GetSearchRecords()
+        Settle()
+        local setup, cards, steps = not M.cache.home.wrapper._msuf2DashboardState, 0, 0
+        for _, row in ipairs(api.GetSearchRecords()) do
+            local id = row.key == "home" and M.Search.StaticIndex.TargetField(row, "controlId") or ""
+            if id:find("^menu2%.home%.first_load_6%.") then steps = steps + 1
+            elseif id ~= "" then cards = cards + 1 end
+        end
+        assert((cards == 0) == setup and (steps > 0) == setup,
+            ("%s: setup %s, but %d card and %d setup results"):format(where, tostring(setup), cards, steps))
+        return setup
+    end
+    M.SelectPage("home")
+    Settle()
+    assert(Check("fresh installation"), "control: a fresh installation opens on the setup")
+    assert(M.OpenUnitFrameSetup())
+    Settle()
+    assert(Check("setup opened again"), "control: the setup stays")
+    local function Leave(widget)
+        local text = widget.GetText and widget:GetText()
+        if widget:IsShown() and (text == M.Tr("Skip") or text == M.Tr("Open full settings")) then return widget end
+        for _, child in ipairs({ widget:GetChildren() }) do
+            local found = Leave(child)
+            if found then return found end
+        end
+    end
+    assert(Leave(M.cache.home.wrapper), "the setup has no way out"):Click()
+    Settle()
+    assert(not Check("setup left"), "control: the dashboard returns")
 end
 -- Two independent saved lists can contain the very same spell. A scoped search must
 -- keep the requested editor on both the initial lookup and the cached word path.
@@ -110,6 +146,11 @@ do
         assert(timer and timer.exactTarget and timer.exactTarget.settingKey == "gameplay.enableCombatTimer",
             "localized combat timer question was redirected to a topic")
         assert(M.Tr("Where is HP?") ~= "Where is HP?", "untranslated search example")
+        local hide = ({ frFR = "masquer les buffs de la cible", esES = "ocultar los buffs del objetivo",
+            itIT = "nascondere i buff del bersaglio" })[locale]
+        local switch = hide and api.SearchPages(hide)[1]
+        assert(not hide or switch and switch.exactTarget
+            and switch.exactTarget.settingKey == "auras3.perUnit.target.layoutShared.showBuffs", "wrong switch for " .. tostring(hide))
         assert(mw.core.MenuSearchLocale.locale == locale, "wrong search language")
     end
 end
@@ -136,6 +177,7 @@ if locale == "enUS" or locale == "enGB" then
         ["How do I hide the combat timer?"] = "gameplay.enableCombatTimer",
         ["Show target buffs"] = "auras3.perUnit.target.layoutShared.showBuffs",
         ["Hide target debuffs"] = "auras3.perUnit.target.layoutShared.showDebuffs",
+        ["Can you hide pet buffs please now"] = "auras3.perUnit.pet.layoutShared.showBuffs",
     }) do
         local first = api.SearchPages(question)[1]
         assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong setting for " .. question)
@@ -451,6 +493,23 @@ if locale == "enUS" then
     end
     local pets = api.SearchPages("enable party pets")[1]
     assert(pets and pets.exactTarget and pets.exactTarget.settingKey == "gf_party.petsEnabled", "party pets switch not first")
+end
+-- The answer names the span Undo all really covers: closing and reopening the menu keeps the history.
+do
+    local question, undo = M.Tr("How do I undo a change?")
+    for _, row in ipairs(api.SearchPages(question)) do undo = undo or row.label == question and row.answer end
+    assert(undo and M.Tr(undo):find(locale == "deDE" and "Profilwechsel" or "switched profiles", 1, true),
+        "Undo all is explained as " .. tostring(undo))
+end
+-- A page result of Colors opens the tab that holds the color it was asked for.
+if locale == "enUS" then
+    local query, page = "rage color"
+    for _, row in ipairs(api.SearchPages(query)) do page = page or row.key == "opt_colors" and row.kind == "page" and row end
+    assert(page, "no Colors page for " .. query)
+    field._msuf2SearchPalette:OpenResult(page, query)
+    Settle()
+    assert(M.activeKey == "opt_colors" and M.colorsPainterCategory == "resources" and M.cache.opt_colors.sections.colors_power,
+        query .. " opened the tab " .. tostring(M.colorsPainterCategory))
 end
 -- Interrupt the next input with a full, warm catalog. The menu closes on
 -- combat entry and must drop the completed index as well as the pending job.

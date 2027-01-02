@@ -961,6 +961,65 @@ CheckCastbar(revisit.world, revisit)
 assert(revisit.checked, "did not revisit the cached Breath threshold")
 revisit = nil
 
+-- A button names what it will do. "Reset %s" alone is the report that it was done.
+do
+    local function Reset(unit, status)
+        return (Rows.Show(mw, unit, function(row) return row.status == status and (row.control or ""):find("selected.reset", 1, true) end))
+    end
+    for status, want in pairs({ leader = "Anführer-Symbol zurücksetzen", assist = "Assistentensymbol zurücksetzen" }) do
+        local got = Reset("player", status):GetText()
+        assert(got == want, status .. " reset reads " .. tostring(got))
+    end
+    assert(M.Format("Reset %s", "X") == "X zurückgesetzt", "the report changed")
+    assert(M.Tr("Elite / rare") == M.Tr("Elite / Rare") and M.Tr("Elite / rare") ~= "Elite / rare", "English Elite / rare heading")
+    if client == "Forever" then
+        assert(mw:OpenNativePage("swingtimers") ~= false)
+        mw:RunTimers()
+        local swing = M.cache.swingtimers.editorUI
+        assert(swing.mod.adapter.HeaderSecondaryAction("main", swing).label == "Waffenhand zurücksetzen", "main hand reset")
+    end
+end
+-- The list title separates its parts like every other path.
+do
+    local owner = Rows.Open(mw, "player")
+    assert(M.AuraLists.Open("player", "Buffs", "buff"))
+    mw:RunTimers()
+    local title = owner.auraListTool.title:GetText()
+    assert(title:find(" \226\128\186 ", 1, true) and not title:find("\195\162", 1, true), "aura list title: " .. title)
+    M.AuraLists.Hide(owner)
+end
+-- The Global Font list finds a name in any letter case.
+do
+    assert(mw:OpenNativePage("opt_fonts") ~= false)
+    mw:RunTimers()
+    local list = M.cache.opt_fonts.fontList
+    local function Found(text)
+        list.search:SetText(text)
+        World.FireScript(list.search, "OnTextChanged", true)
+        return #list.visible
+    end
+    local count = Found("menüschrift")
+    assert(count > 0 and Found("MENÜSCHRIFT") == count, "capital letters hide the menu font")
+    Found("")
+end
+-- Texts of the locked Blizzard castbar and of a missing font.
+for _, text in ipairs({ "The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode.",
+    "Unavailable font: %s" }) do
+    assert(M.Tr(text) ~= text, "untranslated: " .. text)
+end
+if client == "Mainline" then
+    local switch = Rows.Show(mw, "player", function(row) return row.label == "Force Blizzard frame on" end)
+    local lines, native = {}, mw.env.GameTooltip
+    local function Keep(_, text) lines[#lines + 1] = tostring(text) end
+    mw.env.GameTooltip = setmetatable({ SetText = Keep, AddLine = Keep }, { __index = function(_, key)
+        return native[key] or function() end
+    end })
+    World.FireScript(switch, "OnEnter")
+    World.FireScript(switch, "OnLeave")
+    mw.env.GameTooltip = native
+    local tip = table.concat(lines, " ")
+    assert(tip:find("Spielerframe", 1, true) and not tip:find("castbar", 1, true), "English castbar hint: " .. tip)
+end
 -- The whitelist describes the current display mode, even when a spell, an item and an oil are bound.
 do
     local auras = mw.core.MSUF_Auras3
