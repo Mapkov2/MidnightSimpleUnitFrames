@@ -746,7 +746,7 @@ do
                 local size = PrivateFields(child, refs, depth + 1, plan, inProfile)
                 if not size then return nil end
                 fields = fields + size
-                if inProfile and size >= 128 and #plan.groups < 512 then
+                if inProfile and size >= 16 and #plan.groups < 1024 then
                     local sample = plan.samples[size]
                     if sample then
                         plan.groups[#plan.groups + 1] = child
@@ -763,7 +763,7 @@ do
         local roots, plan = {}, { bytes = 0, sizes = {}, samples = {}, groups = {} }
         if Plain(backup.legacy) then roots[1] = backup.legacy end
         for _, profile in pairs(backup.profiles) do
-            if #roots == 16 then break end
+            if #roots == 32 then break end
             if not Plain(profile) then return end
             roots[#roots + 1] = profile
         end
@@ -820,7 +820,7 @@ do
         local largeArchive = bytes >= recoveryLimit / 4 and bytes <= recoveryLimit and Plain(archive) and shared[archive] == nil
         local stamp = Plain(backup) and backup.validation
         local size = Plain(stamp) and stamp.bytes
-        local largeBackup = not MSUF.Util.IsSecret(size) and type(size) == "number" and size >= snapshotLimit / 2 and not shared[backup]
+        local largeBackup = not MSUF.Util.IsSecret(size) and type(size) == "number" and size >= 256 * 1024 and not shared[backup]
         if not largeBackup and not largeArchive then return end
         -- Lifecycle takes this once, before migration. Only run after binding
         -- and include the legacy per-character root in the ownership check.

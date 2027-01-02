@@ -256,4 +256,33 @@ assert(renameSorts == 0 and deleteSorts == 0, "rename/delete re-serialized the r
 local ids = store._profileRecoveryIDs
 assert(ids.Same == nil and ids.Same2 == nil and ids.Filler1 ~= nil, "rename/delete left stale recovery identities")
 assert(#schema.ListProfileRecovery() == 5, "rename/delete lost a recovery entry")
+-- Medium-sized multi-profile rollback backups (>= 256 KiB, below 4 MiB) share identical
+-- subtrees after login while restoring into independent writable profile trees.
+do
+    local base = C.NewWorld(root, flavor, "Tester-Realm")
+    C.Login(base, {})
+    local p1 = C.Copy(base.env.MSUF_DB)
+    p1.sharedBranch = {}
+    for i = 1, 24 do p1.sharedBranch["slot" .. i] = { enabled = true, pad = string.rep("a", 4000) } end
+    local p2 = C.Copy(p1)
+    p2.general = C.Copy(p1.general)
+    p2.general.profileMarker = "second"
+    local saved = { profiles = { One = p1, Two = p2 }, char = { ["Tester-Realm"] = { activeProfile = "One" } } }
+    assert(base.core.DefaultsSchema.CaptureRollbackBackup(saved))
+    local disk = assert(loadstring("return " .. H.Literal(saved)))()
+    local expectedBackup = H.Literal(disk._pre70ProfileBackup)
+    assert(disk._pre70ProfileBackup.validation.bytes >= 256 * 1024 and disk._pre70ProfileBackup.validation.bytes < 4 * 1024 * 1024)
+    local world = C.NewWorld(root, flavor, "Tester-Realm")
+    C.Login(world, { MSUF_GlobalDB = disk })
+    local bk = world.env.MSUF_GlobalDB._pre70ProfileBackup
+    assert(bk.profiles.One.sharedBranch == bk.profiles.Two.sharedBranch,
+        "medium multi-profile rollback backup did not share equal subtrees on login")
+    assert(H.Literal(bk) == expectedBackup, "rollback subtree sharing changed serialized backup")
+    assert(world.core.DefaultsSchema.RestoreRollbackBackup(world.env.MSUF_GlobalDB))
+    local r1, r2 = world.env.MSUF_GlobalDB.profiles.One, world.env.MSUF_GlobalDB.profiles.Two
+    assert(r1.sharedBranch ~= r2.sharedBranch and r1.sharedBranch ~= bk.profiles.One.sharedBranch,
+        "restored rollback profiles stayed aliased to each other or to the backup")
+    r1.sharedBranch.slot1.enabled = false
+    assert(r2.sharedBranch.slot1.enabled == true and bk.profiles.One.sharedBranch.slot1.enabled == true)
+end
 print(string.format("PASS recovery account %s: %d entries, %d / %d bytes", flavor, #rows, bytes, limit))
