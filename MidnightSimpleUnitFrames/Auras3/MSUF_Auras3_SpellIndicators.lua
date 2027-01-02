@@ -199,10 +199,10 @@ local function CaptureSlotInputs(slot, container)
     return copy
 end
 
-local function SlotOptions(container, slot, buttonIndex)
+local function SlotOptions(container, slot, buttonIndex, candidateFilters)
     return {
         maxFrameCount = 1,
-        candidateFilters = slot.candidateFilters,
+        candidateFilters = candidateFilters,
         initializeFrame = function(button)
             container[buttonIndex] = button
             button._msufA3SpellIndicatorContainer = container
@@ -334,6 +334,7 @@ function Runtime.AttachSlots(container, slotRoot)
     container._msufA3SpellIndicatorButtonSlots = {}
     container._msufA3SpellIndicatorSlotFilterStrings = {}
     container._msufA3SpellIndicatorSlotCandidateFilterSignatures = {}
+    local EffectiveLaneFilters = D().EffectiveLaneFilters
     for i = 1, #slotRoot.slots do
         local slot = CaptureSlotInputs(slotRoot.slots[i], container)
         -- The index mapping stays dense either way: container[i] simply
@@ -341,9 +342,10 @@ function Runtime.AttachSlots(container, slotRoot)
         -- geometry pass treat it as a placeholder-only surface.
         container._msufA3SpellIndicatorButtonSlots[i] = slot
         if not slot.enchantSlot then
-            container:AddAuraSlot(slot.slotKey, slot.nativeFilter, SlotOptions(container, slot, i))
-            container._msufA3SpellIndicatorSlotFilterStrings[slot.slotKey] = slot.nativeFilter
-            container._msufA3SpellIndicatorSlotCandidateFilterSignatures[slot.slotKey] = slot.candidateFilterSignature
+            local nativeFilter, candidateFilters, signature = EffectiveLaneFilters(slot)
+            container:AddAuraSlot(slot.slotKey, nativeFilter, SlotOptions(container, slot, i, candidateFilters))
+            container._msufA3SpellIndicatorSlotFilterStrings[slot.slotKey] = nativeFilter
+            container._msufA3SpellIndicatorSlotCandidateFilterSignatures[slot.slotKey] = signature
         end
     end
     return #slotRoot.slots
@@ -382,6 +384,7 @@ local function UpdateSlots(container, slotRoot)
     container._msufA3SpellIndicatorButtonSlots = container._msufA3SpellIndicatorButtonSlots or {}
     container._msufA3SpellIndicatorSlotFilterStrings = container._msufA3SpellIndicatorSlotFilterStrings or {}
     container._msufA3SpellIndicatorSlotCandidateFilterSignatures = container._msufA3SpellIndicatorSlotCandidateFilterSignatures or {}
+    local UpdateFilters = D().UpdateAuraSlotEffectiveFilters
     for i = 1, #slotRoot.slots do
         local source = slotRoot.slots[i]
         local slot = container._msufA3SpellIndicatorButtonSlots[i]
@@ -395,14 +398,8 @@ local function UpdateSlots(container, slotRoot)
         -- reached with its key: Blizzard asserts on an unknown aura slot.
         -- Its placeholder is the whole surface and the geometry pass owns it.
         if not slot.enchantSlot then
-            if container._msufA3SpellIndicatorSlotFilterStrings[slot.slotKey] ~= slot.nativeFilter then
-                container:SetAuraSlotFilterString(slot.slotKey, slot.nativeFilter)
-                container._msufA3SpellIndicatorSlotFilterStrings[slot.slotKey] = slot.nativeFilter
-            end
-            if container._msufA3SpellIndicatorSlotCandidateFilterSignatures[slot.slotKey] ~= slot.candidateFilterSignature then
-                container:SetAuraSlotCandidateFilters(slot.slotKey, slot.candidateFilters)
-                container._msufA3SpellIndicatorSlotCandidateFilterSignatures[slot.slotKey] = slot.candidateFilterSignature
-            end
+            UpdateFilters(container, slot, slot.slotKey, container._msufA3SpellIndicatorSlotFilterStrings,
+                container._msufA3SpellIndicatorSlotCandidateFilterSignatures)
         end
         -- Runtime.SyncGeometry performs the single visual/geometry pass after
         -- every slot has been rebound. Doing it here as well configured each

@@ -155,6 +155,7 @@ IdentityTopology.Bind({ OnEvent = IdentityEvents.OnEvent })
 IdentityTopology.Bind = nil
 local NativeApply = factories.NativeApply(addonName, MSUF, A3, UF, ExportPublic, {
     Platform = Platform,
+    ConfigValues = ConfigValues,
     Containers = Containers,
     Sort = Sort,
     NativeContract = NativeContract,

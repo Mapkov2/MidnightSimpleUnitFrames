@@ -3,6 +3,7 @@
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), assert(arg[2])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local creates, filterWrites, bindings, enables = 0, 0, 0, 0
+local OnFilterWrite
 local world = MenuWorld.Open(root, flavor, { page = "home", keepFlush = true, beforeCore = function(w)
     w.env.IsLoggedIn = function() return true end
     w.env.debugprofilestop = function() return 0 end
@@ -17,15 +18,32 @@ local world = MenuWorld.Open(root, flavor, { page = "home", keepFlush = true, be
     function m:SetUnit(unit) self.boundUnit = unit bindings = bindings + 1 end
     function m:GetUnit() return self.boundUnit end
     function m:SetEnabled(enabled) self.ownerEnabled = enabled enables = enables + 1 end
-    function m:AddAuraGroup() creates = creates + 1 end
-    function m:AddAuraSlot(key, _, opts)
+    local function Record(self, key, field, value)
+        self._testFilters = self._testFilters or {}
+        self._testFilters[key] = self._testFilters[key] or {}
+        self._testFilters[key][field] = value
+    end
+    function m:AddAuraGroup(key, filter, opts)
         creates = creates + 1
+        Record(self, key, "filter", filter)
+        Record(self, key, "candidates", opts.candidateFilters)
+    end
+    function m:AddAuraSlot(key, filter, opts)
+        creates = creates + 1
+        Record(self, key, "filter", filter)
+        Record(self, key, "candidates", opts.candidateFilters)
         self._testSlotOpts = self._testSlotOpts or {}
         self._testSlotOpts[key] = opts
     end
-    local function WriteFilter() filterWrites = filterWrites + 1 end
-    m.SetAuraSlotFilterString, m.SetAuraSlotCandidateFilters = WriteFilter, WriteFilter
-    m.SetAuraGroupFilterString, m.SetAuraGroupCandidateFilters = WriteFilter, WriteFilter
+    local function Writer(field)
+        return function(self, key, value)
+            filterWrites = filterWrites + 1
+            Record(self, key, field, value)
+            if OnFilterWrite then OnFilterWrite(self) end
+        end
+    end
+    m.SetAuraSlotFilterString, m.SetAuraSlotCandidateFilters = Writer("filter"), Writer("candidates")
+    m.SetAuraGroupFilterString, m.SetAuraGroupCandidateFilters = Writer("filter"), Writer("candidates")
 end })
 local GF, A3, env = world.core.GF, world.core.MSUF_Auras3, world.env
 GF.EnsureDB()
@@ -335,6 +353,128 @@ do
     GF.InvalidateCompiledSpecs("raid")
     frames[1].MSUFSpec = GF.CompileSpec("raid", frames[1], "raid1")
     assert(A3.RequestUnit("raid"))
+end
+
+-- "Big Defensive" swaps Blizzard's flag for MSUF's list on friendly units. The row's Full-Frame Effect, its reminder slots
+-- and Custom Priority have to select what the icons select, also after the target's reaction changes.
+do
+    local M, IdentityRefresh = A3.MenuModel, A3.Runtime.IdentityRefresh
+    local LISTED, BOTH, UNLISTED, FLAGGED = flavor == "Forever" and 1966 or 185311, 22812, 1459, 999001
+    local catalog, flagged = A3.GetBigDefensiveSpellIDHash(), { [BOTH] = true, [FLAGGED] = true }
+    assert(catalog[LISTED] and catalog[BOTH] and not catalog[UNLISTED] and not catalog[FLAGGED])
+    local assist, unitFrames, failures = true, {}, {}
+    env.UnitExists = function() return true end
+    env.UnitCanAssist = function(_, unit) return unit == "player" or assist end
+    A3.EnsureDB().showPlayer, A3.EnsureDB().showTarget = true, true
+    local function Expect(got, want, label)
+        if got ~= want then failures[#failures + 1] = ("%s: %s, expected %s"):format(label, tostring(got), tostring(want)) end
+    end
+    -- Blizzard's matcher: every token, and exact IDs only where the unit is assistable.
+    local function Picks(container, friendly)
+        local out = {}
+        for _, spell in ipairs({ { "listed", LISTED }, { "both", BOTH }, { "unlisted", UNLISTED }, { "flagged", FLAGGED } }) do
+            for _, entry in pairs(container and container._testFilters or {}) do
+                local include = entry.candidates and entry.candidates.includeSpellIDs
+                if entry.filter:find("HELPFUL", 1, true)
+                    and (flagged[spell[2]] or not entry.filter:find("BIG_DEFENSIVE", 1, true))
+                    and (not include or friendly and include[spell[2]]) then
+                    out[#out + 1] = spell[1]
+                    break
+                end
+            end
+        end
+        return table.concat(out, " ")
+    end
+    local function Apply(unit)
+        local frame = unitFrames[unit]
+        if not frame then
+            frame = env.CreateFrame("Button", nil, env.UIParent)
+            frame:SetSize(200, 50)
+            frame.MSUFUnitKey, frame.unit = unit, unit
+            frame.MSUFSpec = { width = 200, height = 50, portrait = { shape = "CIRCLE" } }
+            unitFrames[unit] = frame
+        end
+        A3.InvalidateUnitRuntimeConfig(unit)
+        A3.BumpRuntimeConfig()
+        assert(A3.EnableFrame(frame), unit)
+        return frame.Auras
+    end
+    local function React(friendly)
+        assist = friendly
+        IdentityRefresh.DirectIdentityRefreshUnit("target")
+    end
+    -- Judged as if the unit were still assistable: no single write may pass an aura that neither end state shows.
+    local wide
+    local function NeverWide(container)
+        if Picks(container, true):find("unlisted", 1, true) then wide = true end
+    end
+    local function CheckFlips(root, keys, friendly, hostile, label)
+        local built = creates
+        for _, state in ipairs({ true, false, true }) do
+            wide, OnFilterWrite = false, NeverWide
+            React(state)
+            OnFilterWrite = nil
+            Expect(wide, false, label .. ": unlisted aura let through on the way to " .. (state and "friendly" or "hostile"))
+            local writes = filterWrites
+            React(state)
+            assert(filterWrites == writes, label .. ": an unchanged target rewrote its filters")
+            for _, key in ipairs(keys) do
+                Expect(Picks(root[key], state), state and friendly or hostile, label .. " " .. key .. (state and " friendly" or " hostile"))
+            end
+        end
+        assert(creates == built, label .. ": a reaction change built new native owners")
+    end
+
+    for _, unit in ipairs({ "player", "target" }) do
+        M.WriteValue(unit, "buffFrameEffectType", "border")
+        M.WriteFilter(unit, "buff", "enabled", true)
+        M.WriteFilter(unit, "buff", "bigDefensive", true)
+        local root = Apply(unit)
+        for _, key in ipairs({ "Buffs", "LaneEffects" }) do Expect(Picks(root[key], true), "listed both", unit .. " " .. key) end
+        if unit == "target" then
+            CheckFlips(root, { "Buffs", "LaneEffects" }, "listed both", "both flagged", "row")
+            M.WriteFilter(unit, "buff", "bigDefensive", false)
+            M.WriteFilter(unit, "buff", "externalDefensive", true)
+            Apply(unit)
+            local writes = filterWrites
+            React(false)
+            React(true)
+            assert(filterWrites == writes, "a reaction change rewrote a row without Big Defensive")
+            M.WriteFilter(unit, "buff", "externalDefensive", false)
+        end
+        M.WriteValue(unit, "buffFrameEffectType", "none")
+        M.WriteFilter(unit, "buff", "bigDefensive", false)
+
+        M.ResetCustomContainer(unit, 1)
+        local item = M.CustomContainer(unit, 1, true)
+        item.enabled, item.auraType = true, "BUFF"
+        item.spellIDs, item.prioritySpellIDs = LISTED .. ", " .. BOTH .. ", " .. UNLISTED, { UNLISTED, LISTED, BOTH }
+        item.filters.enabled, item.frame.type = true, "border"
+        local keys = { "CustomAuras1", "SpellIndicators" }
+        for _, order in ipairs({ "DEFAULT", "CUSTOM_PRIORITY" }) do
+            item.placed.sortMethod = order
+            for _, big in ipairs({ false, true, false, true }) do
+                item.filters.bigDefensive = big
+                root = Apply(unit)
+                for _, key in ipairs(keys) do
+                    Expect(Picks(root[key], true), big and "listed both" or "listed both unlisted",
+                        ("%s custom %s, Big Defensive %s, %s"):format(unit, order, tostring(big), key))
+                end
+            end
+            if unit == "target" then CheckFlips(root, keys, "listed both", "", "custom " .. order) end
+        end
+        -- The groups keep the player's order. The one off the list stays in its place and shows nothing.
+        local groups = root.CustomAuras1._msufA3PriorityGroupKeys
+        assert(#groups == 3, "a priority spell lost its group")
+        for i, want in ipairs({ UNLISTED, LISTED, BOTH }) do
+            local include = root.CustomAuras1._testFilters[groups[i]].candidates.includeSpellIDs
+            Expect(include[want] == true, want ~= UNLISTED, unit .. " priority group " .. i)
+        end
+        item.placed.sortMethod, item.placed.reminderEnabled, item.frame.type = "DEFAULT", true, "none"
+        Expect(Picks(Apply(unit).SpellIndicators, true), "listed both", unit .. " reminder")
+        M.ResetCustomContainer(unit, 1)
+    end
+    assert(#failures == 0, "Big Defensive differs from the icons:\n  " .. table.concat(failures, "\n  "))
 end
 
 -- Before layout reuse and skipping absent owners this same Lua 5.1 fixture

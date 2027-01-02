@@ -51,14 +51,6 @@ local function RebindColorInteraction(A3, frame, cfg, owners)
     return true
 end
 
-local function UpdatePriorityGroupFilters(container, nativeFilter)
-    if container._msufA3FilterString == nativeFilter then return end
-    for _, groupKey in ipairs(container._msufA3PriorityGroupKeys) do
-        container:SetAuraGroupFilterString(groupKey, nativeFilter)
-    end
-    container._msufA3FilterString = nativeFilter
-end
-
 local function UpdateNativeUnit(container, unit)
     local changed = container.unit ~= unit or (type(container.GetUnit) == "function" and container:GetUnit() ~= unit)
     container.unit = unit
@@ -165,6 +157,7 @@ local UpdateAuraGroupEffectiveFilters = dependencies.Containers.UpdateAuraGroupE
 local UpdateDispelSensorRootSlots = dependencies.Containers.UpdateDispelSensorRootSlots
 local UpdateGroupFlowLane = dependencies.Containers.UpdateGroupFlowLane
 local UpdateGroupLaneSlot = dependencies.Containers.UpdateGroupLaneSlot
+local UpdatePriorityGroupFilters = dependencies.Containers.UpdatePriorityGroupFilters
 local UsesStandaloneAuraSlot = dependencies.Signatures.UsesStandaloneAuraSlot
 local ValidateNativeAuraButtonContract = dependencies.NativeContract.ValidateNativeAuraButtonContract
 local VisualGen = dependencies.NativeContract.VisualGen
@@ -435,7 +428,7 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
         if current._msufA3StandaloneAuraSlot == true then
             UpdateGroupLaneSlot(current, lane)
         elseif current._msufA3PriorityAuraGroups == true then
-            UpdatePriorityGroupFilters(current, lane.nativeFilter)
+            UpdatePriorityGroupFilters(current, lane)
         else
             local layoutChanged = current._msufA3LayoutSignature ~= layoutSignature
             UpdateAuraGroupEffectiveFilters(current, lane)
@@ -891,6 +884,8 @@ local exports = {
             RetireContainer = RetireNativeLane,
             ReviveContainer = ReviveNativeLane,
             NativeOwnerSignature = NativeOwnerSignature,
+            EffectiveLaneFilters = dependencies.ConfigValues.EffectiveLaneFilters,
+            UpdateAuraSlotEffectiveFilters = dependencies.Containers.UpdateAuraSlotEffectiveFilters,
             RecreateGroupSlots = RecreateGroupSlots,
             SetAssistAlpha = SetAssistAlpha,
             ValidateAuraButton = ValidateNativeAuraButtonContract,

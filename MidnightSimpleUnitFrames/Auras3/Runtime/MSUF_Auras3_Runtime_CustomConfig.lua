@@ -22,6 +22,7 @@ local ButtonAnchor = dependencies.ConfigValues.ButtonAnchor
 local CandidateFiltersFromSpellIDs = dependencies.ConfigValues.CandidateFiltersFromSpellIDs
 local Clamp01 = dependencies.Platform.Clamp01
 local ClampNumber = dependencies.Platform.ClampNumber
+local ConfigureCuratedBigDefensiveLane = dependencies.ConfigValues.ConfigureCuratedBigDefensiveLane
 local CreateFrame = dependencies.Platform.CreateFrame
 local DEFAULT_SHARED = dependencies.Schema.DEFAULT_SHARED
 local FinalizeLane = dependencies.ConfigValues.FinalizeLane
@@ -1028,6 +1029,13 @@ local function SyncReminderSelfCastWatch(unit, previous)
     end
 end
 
+-- A row's Full-Frame Effect and its reminder slots watch the same auras as its icons, so they carry the same curated list.
+local function CompileRowSlots(unit, source)
+    local root = SpellIndicatorsRuntime.CompileSlots(unit, source)
+    for i = 1, root and #root.slots or 0 do ConfigureCuratedBigDefensiveLane(root.slots[i]) end
+    return root
+end
+
 local function CompileUnitCustomContainers(auras, unit, frameSpec)
     local watchState = LiveReminderState()
     local previous = watchState and watchState[unit]
@@ -1059,7 +1067,7 @@ local function CompileUnitCustomContainers(auras, unit, frameSpec)
     if watchState then SyncReminderSelfCastWatch(unit, previous) end
     local effects, targetDotEffects
     if #effectItems > 0 then
-        effects = SpellIndicatorsRuntime.CompileSlots(unit, { enabled = true, items = effectItems, layer = 9, strata = "AUTO", rootKey = "SpellIndicators" })
+        effects = CompileRowSlots(unit, { enabled = true, items = effectItems, layer = 9, strata = "AUTO", rootKey = "SpellIndicators" })
     end
     if #targetDotEffectItems > 0 then
         targetDotEffects = SpellIndicatorsRuntime.CompileSlots(
@@ -1102,7 +1110,7 @@ local function CompileUnitLaneEffects(unit, laneLayout, buff, debuff)
     Add("buff", buff)
     Add("debuff", debuff)
     if #items == 0 then return nil end
-    return SpellIndicatorsRuntime.CompileSlots(unit, {
+    return CompileRowSlots(unit, {
         enabled = true, items = items, layer = 9, strata = "AUTO", rootKey = "LaneEffects",
     })
 end

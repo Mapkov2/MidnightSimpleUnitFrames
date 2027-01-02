@@ -56,6 +56,37 @@ local function AddsSpellID(covered, spellIDs)
     return adds
 end
 
+-- The candidates of every priority group under the row's effective filter. A group off the curated list keeps an empty
+-- include list, which Blizzard matches with nothing, so the groups and their order stay when the unit's reaction changes.
+local function PriorityGroupFilters(container, lane, effectiveFilters, signature)
+    local own = container._msufA3PriorityGroupFilters
+    if not effectiveFilters or effectiveFilters ~= lane._msufA3BigDefensiveCandidateFilters then return own, false end
+    if container._msufA3PriorityCuratedSignature == signature then return container._msufA3PriorityCuratedFilters, true end
+    local curated, allowed = {}, effectiveFilters.includeSpellIDs
+    for i = 1, #own do
+        local filters, included = {}, {}
+        for name, value in pairs(own[i]) do filters[name] = value end
+        for spellID in pairs(own[i].includeSpellIDs) do
+            if allowed[spellID] then included[spellID] = true end
+        end
+        filters.includeSpellIDs = included
+        curated[i] = filters
+    end
+    container._msufA3PriorityCuratedFilters = curated
+    container._msufA3PriorityCuratedSignature = signature
+    return curated, true
+end
+
+-- A new exact-ID include gate is fail-closed on its own. Install it before
+-- changing a native filter that may broaden (for example RAID -> HELPFUL).
+-- When removing the include gate, narrow the native filter first so there
+-- is likewise no intermediate unrestricted HELPFUL refresh.
+-- A row leaving the curated list keeps its own, wider include list: that one waits for the native filter too.
+local function InstallsCandidatesFirst(lane, nativeFilter, candidateFilters)
+    return candidateFilters and candidateFilters.includeSpellIDs ~= nil
+        and (not lane._msufA3BigDefensiveFilter or nativeFilter ~= lane.nativeFilter)
+end
+
 MSUF.Auras3RuntimeFactories.Containers = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local Containers = Runtime.Containers
@@ -394,6 +425,24 @@ local function ApplyPriorityFlowGeometry(container, lane)
     container._msufA3FlowPixelRevision = A3._pixelLayoutRevision
 end
 
+function Containers.UpdatePriorityGroupFilters(container, lane)
+    local nativeFilter, effectiveFilters, signature = EffectiveLaneFilters(lane)
+    local filterChanged = container._msufA3FilterString ~= nativeFilter
+    local candidatesChanged = container._msufA3CandidateFilterSignature ~= signature
+    if not filterChanged and not candidatesChanged then return false end
+    local groupFilters, curated = PriorityGroupFilters(container, lane, effectiveFilters, signature)
+    local keys = container._msufA3PriorityGroupKeys
+    for i = 1, #keys do
+        -- The curated list goes in before the wider native filter and leaves after it.
+        if candidatesChanged and curated then container:SetAuraGroupCandidateFilters(keys[i], groupFilters[i]) end
+        if filterChanged then container:SetAuraGroupFilterString(keys[i], nativeFilter) end
+        if candidatesChanged and not curated then container:SetAuraGroupCandidateFilters(keys[i], groupFilters[i]) end
+    end
+    container._msufA3FilterString = nativeFilter
+    container._msufA3CandidateFilterSignature = signature
+    return true
+end
+
 local function CreateManagedPriorityNativeLane(container, lane, parentFrame)
     if not container then return nil end
     A3.nativeAuraRuntimeAvailable = true
@@ -404,22 +453,28 @@ local function CreateManagedPriorityNativeLane(container, lane, parentFrame)
     ConfigureNativeAuraContainer(container, lane.unit)
 
     local priority = lane.customPrioritySpellIDs or {}
-    local groupCount, covered = 0, {}
+    local groupCount, covered, own = 0, {}, {}
+    container._msufA3PriorityGroupFilters = own
     for i = 1, #priority do
         local candidateFilters = PriorityAuraCandidateFilters(container, lane, priority[i])
         if AddsSpellID(covered, candidateFilters.includeSpellIDs) then
             groupCount = groupCount + 1
-            local groupKey = PriorityAuraGroupKey(lane, groupCount)
-            container._msufA3PriorityGroupKeys[groupCount] = groupKey
-            if not RegisterManagedAuraGroup(container, groupKey, lane.nativeFilter, lane, 1,
-                candidateFilters, nil, groupCount) then
-                if container.Hide then container:Hide() end
-                return nil
-            end
+            own[groupCount] = candidateFilters
+        end
+    end
+    local nativeFilter, effectiveFilters, signature = EffectiveLaneFilters(lane)
+    local groupFilters = PriorityGroupFilters(container, lane, effectiveFilters, signature)
+    for i = 1, groupCount do
+        local groupKey = PriorityAuraGroupKey(lane, i)
+        container._msufA3PriorityGroupKeys[i] = groupKey
+        if not RegisterManagedAuraGroup(container, groupKey, nativeFilter, lane, 1, groupFilters[i], nil, i) then
+            if container.Hide then container:Hide() end
+            return nil
         end
     end
     ApplyPriorityFlowGeometry(container, lane)
-    container._msufA3FilterString = lane.nativeFilter
+    container._msufA3FilterString = nativeFilter
+    container._msufA3CandidateFilterSignature = signature
     container.createdButtons = groupCount
     container._msufA3MaxFrameCount = lane.max
     return PublishNativeContainer(container)
@@ -598,12 +653,8 @@ local function UpdateAuraGroupEffectiveFilters(container, lane, state)
     local candidatesChanged = oldCandidateSignature ~= candidateSignature
     if not filterChanged and not candidatesChanged then return false end
 
-    -- A new exact-ID include gate is fail-closed on its own. Install it before
-    -- changing a native filter that may broaden (for example RAID -> HELPFUL).
-    -- When removing the include gate, narrow the native filter first so there
-    -- is likewise no intermediate unrestricted HELPFUL refresh.
     local installCandidatesFirst = filterChanged and candidatesChanged
-        and candidateFilters and candidateFilters.includeSpellIDs ~= nil
+        and InstallsCandidatesFirst(lane, nativeFilter, candidateFilters)
     if installCandidatesFirst then
         container:SetAuraGroupCandidateFilters(groupKey, candidateFilters)
         state._msufA3CandidateFilterSignature = candidateSignature
@@ -620,11 +671,11 @@ local function UpdateAuraGroupEffectiveFilters(container, lane, state)
 end
 
 -- hot path: kept whole (perf rule)
-local function UpdateAuraSlotEffectiveFilters(container, lane)
+local function UpdateAuraSlotEffectiveFilters(container, lane, slotKey, filters, candidates)
     if not (container and lane) then return false end
-    local slotKey = GroupLaneSlotKey(lane)
-    local filters = container._msufA3LaneSlotFilterStrings
-    local candidates = container._msufA3LaneSlotCandidateSignatures
+    slotKey = slotKey or GroupLaneSlotKey(lane)
+    filters = filters or container._msufA3LaneSlotFilterStrings
+    candidates = candidates or container._msufA3LaneSlotCandidateSignatures
     local nativeFilter, candidateFilters, candidateSignature = EffectiveLaneFilters(lane)
     local oldFilter = filters[slotKey]
     local oldCandidateSignature = candidates[slotKey]
@@ -632,7 +683,7 @@ local function UpdateAuraSlotEffectiveFilters(container, lane)
     local candidatesChanged = oldCandidateSignature ~= candidateSignature
     if not filterChanged and not candidatesChanged then return false end
     local installCandidatesFirst = filterChanged and candidatesChanged
-        and candidateFilters and candidateFilters.includeSpellIDs ~= nil
+        and InstallsCandidatesFirst(lane, nativeFilter, candidateFilters)
     if installCandidatesFirst then
         container:SetAuraSlotCandidateFilters(slotKey, candidateFilters)
         candidates[slotKey] = candidateSignature

@@ -705,6 +705,7 @@ local exports = {
     CandidateFiltersFromBlacklistHash = CandidateFiltersFromBlacklistHash,
     CandidateFiltersFromIncludeAndExcludeSpellIDs = CandidateFiltersFromIncludeAndExcludeSpellIDs,
     CandidateFiltersFromSpellIDs = CandidateFiltersFromSpellIDs,
+    ConfigureCuratedBigDefensiveLane = ConfigureCuratedBigDefensiveLane,
     DispelSensorNativeFilter = DispelSensorNativeFilter,
     EffectiveLaneFilters = EffectiveLaneFilters,
     EffectiveUnitBlacklist = EffectiveUnitBlacklist,

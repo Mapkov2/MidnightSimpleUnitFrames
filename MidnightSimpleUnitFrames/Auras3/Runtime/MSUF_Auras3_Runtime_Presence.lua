@@ -18,6 +18,7 @@ local IsLiveGroupAuraFrame = dependencies.Identity.IsLiveGroupAuraFrame
 local SetAssistAlpha = dependencies.Identity.SetAssistAlpha
 local UpdateAuraGroupEffectiveFilters = dependencies.Containers.UpdateAuraGroupEffectiveFilters
 local UpdateAuraSlotEffectiveFilters = dependencies.Containers.UpdateAuraSlotEffectiveFilters
+local UpdatePriorityGroupFilters = dependencies.Containers.UpdatePriorityGroupFilters
 local issecretvalue = dependencies.Platform.issecretvalue
 
 -- Group Aura presence is deliberately independent from geometric range and
@@ -668,8 +669,20 @@ local function SyncCuratedBigDefensiveContainer(container)
     elseif config._msufA3BigDefensiveFilter then
         if container._msufA3StandaloneAuraSlot == true then
             changed = UpdateAuraSlotEffectiveFilters(container, config)
+        elseif container._msufA3PriorityAuraGroups == true then
+            changed = UpdatePriorityGroupFilters(container, config)
         else
             changed = UpdateAuraGroupEffectiveFilters(container, config)
+        end
+    elseif container._msufA3SpellIndicatorRoot == true then
+        local slots = container._msufA3SpellIndicatorButtonSlots
+        for i = 1, #slots do
+            local slot = slots[i]
+            if slot._msufA3BigDefensiveFilter then
+                changed = UpdateAuraSlotEffectiveFilters(container, slot, slot.slotKey,
+                    container._msufA3SpellIndicatorSlotFilterStrings,
+                    container._msufA3SpellIndicatorSlotCandidateFilterSignatures) or changed
+            end
         end
     end
     return changed
