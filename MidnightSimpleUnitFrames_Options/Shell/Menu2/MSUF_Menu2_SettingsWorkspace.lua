@@ -439,7 +439,7 @@ local function ShowList(ui)
     if ui.columns and ui.columns.listX > 0 then M.EditorShell.PlaceList(ui, ui.columns, 0) end
     local part = ui.partByKey[ui.inspectedKey]
     local label = ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, scope) or part.label
-    M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  â€º  " .. M.Tr(label or part.key))
+    M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  ›  " .. M.Tr(label or part.key))
     ui.inspector:Hide()
     ui.previewColumn:Hide()
     local frame = entry.wrapper
