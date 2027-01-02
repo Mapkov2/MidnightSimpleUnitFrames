@@ -186,6 +186,8 @@ local function SeedPrepFrameState(frame, classToken, className)
 end
 
 local function ApplyPrepFrame(frame, index)
+    -- Release the previous opponent just once. A match that began in combat took the slot back but left it forced.
+    if frame._msufArenaPrepHeld ~= true then MSUF.UF.ClearUnitIdentity(frame) end
     -- The roster can arrive before the first spec, and that slot is released again too.
     frame._msufArenaPrepForced = true
     MSUF.UFText.SetArenaPrepHeld(frame, true)

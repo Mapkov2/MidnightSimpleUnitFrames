@@ -1,6 +1,6 @@
 -- The preparation room shows the next opponents alone: no value, colour, sample or state that is not theirs.
---   lua5.1 tools/tests/arena_prep_reset_smoke.lua <repoRoot> <flavor> [delegate] [secret]
--- delegate, secret: Blizzard's own spec display, secret unit values.
+--   lua5.1 tools/tests/arena_prep_reset_smoke.lua <repoRoot> <flavor> [pew] [delegate] [secret]
+-- pew: a loading screen between two matches. delegate, secret: Blizzard's own spec display, secret unit values.
 local root, client = (arg[1] or "."):gsub("/$", ""), arg[2] or "Mainline"
 local opt = {}
 for i = 3, #arg do opt[arg[i]] = true end
@@ -127,6 +127,10 @@ core.ExportPublic("MSUF_GF_PredictionSync", true)
 Settle()
 local F = core.UF.frames
 
+local function UnitEvent(unit, event, ...)
+    local f = F[unit]
+    if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, unit, ...) end
+end
 -- The colour last given to the bar and its texture.
 local function Paint(frame)
     local bar, out = frame.hpBar, {}
@@ -172,6 +176,15 @@ local function Start(round)
     Settle()
 end
 
+local function Left(frame)
+    local out = {}
+    local state, level = frame.statusIndicatorText, frame.levelText
+    if state and state.shown and (state.text or "") ~= "" then out[#out + 1] = "state text " .. tostring(state.text) end
+    if level and level.shown and (level.text or "") ~= "" then out[#out + 1] = "level " .. tostring(level.text) end
+    local absorb = frame.absorbBar
+    if absorb and absorb.shown and absorb.alpha ~= 0 then out[#out + 1] = "an absorb bar" end
+    return table.concat(out, ", ")
+end
 local function Values(frame)
     local out = {}
     for _, key in ipairs({ "hpTextLeft", "hpTextCenter", "hpTextRight", "powerTextLeft", "powerTextCenter", "powerTextRight" }) do
@@ -185,6 +198,7 @@ local function CheckPrep(round)
         assert(frame.shown, round .. ": arena" .. i .. " is hidden")
         local label = frame._msufArenaPrepLabel
         assert(label and label.shown and tostring(label.text):find("^Spec"), round .. ": arena" .. i .. " shows no spec")
+        assert(Left(frame) == "", ("%s: arena%d still shows %s"):format(round, i, Left(frame)))
         assert(Values(frame) == "", ("%s: arena%d shows a value text without an opponent: %s"):format(round, i, Values(frame)))
         assert(Paint(frame) == prepPaint, ("%s: the bar of arena%d lost its class colour: %s, was %s"):format(round, i, Paint(frame), prepPaint))
         assert(frame.hpBar.minimum == 0 and frame.hpBar.maximum == 1 and frame.hpBar.value == 1, round .. ": arena" .. i .. " is not full")
@@ -225,6 +239,17 @@ Prep()
 CheckPrep("first preparation")
 Start(1)
 CheckLive("first match", "hpTextRight")
+local function Fight()
+    live.arena2.absorb, live.arena2.hp = 300, 600
+    UnitEvent("arena2", "UNIT_HEALTH")
+    UnitEvent("arena2", "UNIT_ABSORB_AMOUNT_CHANGED")
+    live.arena1.hp = 0
+    UnitEvent("arena1", "UNIT_HEALTH")
+    UnitEvent("arena1", "UNIT_FLAGS")
+    Settle()
+    assert(Left(F.arena1):find("state text"), "the dead opponent shows no state text")
+    assert(Left(F.arena2):find("absorb"), "the shielded opponent shows no absorb bar")
+end
 local function End()
     state = 4
     if retail then world:FireEvent("PVP_MATCH_STATE_CHANGED") end
@@ -234,7 +259,32 @@ local function End()
     end
     Settle()
 end
+world:EnterCombat()
+Fight()
+world:LeaveCombat()
 End()
+if opt.pew then
+    inArena, state, specs = false, 0, 0
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    Settle()
+    inArena = true
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    Settle()
+end
+if client == "TBC" then
+    local clear = core.UF.ClearUnitIdentity
+    local clears = 0
+    core.UF.ClearUnitIdentity = function(frame)
+        clears = clears + 1
+        return clear(frame)
+    end
+    env.GetArenaOpponentSpec = function() return 0 end
+    Prep()
+    local first = clears
+    Prep()
+    assert(clears == first, "repeated unknown specs cleared the same opponents again")
+    env.GetArenaOpponentSpec, core.UF.ClearUnitIdentity = getSpec, clear
+end
 Prep()
 CheckPrep("second preparation")
 -- Nothing done in the room may bring values or the colour of a missing unit to the frames.
@@ -264,6 +314,8 @@ CheckLive("second match", "powerTextRight")
 for i = 1, 3 do
     local frame = F["arena" .. i]
     assert(not (frame._msufArenaPrepLabel and frame._msufArenaPrepLabel.shown), "the spec label outlives the preparation")
+    assert(Left(frame):find("level " .. (78 + i), 1, true), "arena" .. i .. " shows no level in the match")
+    assert(not Left(frame):find("state text"), "arena" .. i .. " shows " .. Left(frame))
 end
 -- The gates open in combat: the protected frames wait, the texts do not.
 End()
@@ -280,5 +332,29 @@ for _, known in ipairs(opt.delegate and { true } or { true, false }) do
     CheckLive("after that combat", "hpTextRight")
     env.GetArenaOpponentSpec = getSpec
     End()
+end
+-- Combat begins in the room and ends in the next one: the match between leaves nothing, with or without a known spec.
+local clear, clears = core.UF.ClearUnitIdentity, 0
+core.UF.ClearUnitIdentity = function(frame)
+    assert(not env.InCombatLockdown(), "an opponent was released in combat")
+    clears = clears + 1
+    return clear(frame)
+end
+for _, known in ipairs(opt.delegate and { true } or { true, false }) do
+    End()
+    if not known then env.GetArenaOpponentSpec = function() return 0 end end
+    Prep()
+    clears = 0
+    world:EnterCombat()
+    Start(4)
+    Fight()
+    End()
+    Prep()
+    env.GetArenaOpponentSpec = getSpec
+    world:LeaveCombat()
+    Settle()
+    CheckPrep("preparation after a match all in combat, spec known: " .. tostring(known))
+    Prep()
+    assert(clears == 3, "the opponents were released " .. clears .. " times instead of once each")
 end
 print("PASS " .. client .. ": the preparation room shows the next opponents alone")
