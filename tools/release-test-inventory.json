@@ -1806,6 +1806,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_frame_defaults_reset_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_font_scope_undo_smoke.lua",
       "phase": "menu",
       "clients": [
