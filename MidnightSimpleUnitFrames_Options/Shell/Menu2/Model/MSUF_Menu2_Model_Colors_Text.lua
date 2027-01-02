@@ -4,15 +4,11 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
 local ApiCall = Parts.ApiCall
-local ApiRGB = Parts.ApiRGB
 local ApplyColors = Parts.ApplyColors
 local ApplyPortraitColors = Parts.ApplyPortraitColors
-local CP = Parts.CP
-local ClassColorRGB = Parts.ClassColorRGB
 local ClearRGB = Parts.ClearRGB
 local CurrentApplyService = Parts.CurrentApplyService
 local G = Parts.G
-local ReadNameColor = Parts.ReadNameColor
 local RequestGeneral = Parts.RequestGeneral
 local SetAllPortraitRGB = Parts.SetAllPortraitRGB
 local ValueTextPairs = Parts.ValueTextPairs
@@ -23,23 +19,6 @@ local function ResetPortraitColors()
     G().portraitBorderColorA = 1
     G().portraitBgColorA = 0.85
     ApplyPortraitColors("PORTRAIT_COLOR_RESET")
-end
--- Text-color MODES mirrored from Fonts > Text Colors, pinned to the SHARED
--- font scope so edits here are deterministic no matter which scope the Fonts
--- page currently targets. Same storage keys, same apply route - one source of
--- truth; per-frame and group overrides stay on the Fonts page.
-local function FontColorSwatch()
-    local r, g, b = M._ContextConfiguredGlobalFontRGB()
-    return { r, g, b }
-end
-local function PlayerClassSwatch()
-    local classToken
-    if type(UnitClass) == "function" then
-        local _, token = UnitClass("player")
-        classToken = token
-    end
-    local r, g, b = ClassColorRGB(classToken or "WARRIOR")
-    return { r, g, b }
 end
 -- Frame and indicator choices for the canonical status text color surface. The
 -- indicator value IS the DB key prefix, which keeps this list and the engine's
@@ -79,38 +58,29 @@ if M._threatCurveColor then
 end
 for i = 1, #M._statusTextColor.units do M._statusTextColor.unitKeys[M._statusTextColor.units[i].value] = true end
 for i = 1, #M._statusTextColor.indicators do M._statusTextColor.prefixKeys[M._statusTextColor.indicators[i].value] = true end
+-- Resolve the same choices, swatches and owners as Global Font at the time the list is opened.
+-- The Colors page always edits All frames, including when a frame-specific editor was open last.
+local function SharedChoices(kind)
+    return function() return M.GlobalPage.FontTextColorValuesFor("shared", kind) end
+end
 local FONT_TEXT_MODE_VALUES = {
-    name = {
-        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class color", swatchColor = PlayerClassSwatch },
-        { value = "CUSTOM", text = "Custom color", swatchColor = ReadNameColor },
-    },
-    npc = {
-        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
-        { value = "NPC", text = "NPC / Reaction Color", swatchColor = function()
-            local r, g, b = ApiRGB("GetNPCColor", 0.85, 0.10, 0.10, "enemy")
-            return { r, g, b }
-        end },
-        { value = "CLASS", text = "Class Color (Reaction fallback)", swatchColor = PlayerClassSwatch },
-    },
-    health = {
-        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class color", swatchColor = PlayerClassSwatch },
-        { value = "HEALTH", text = "Health Gradient", swatchColor = function() return { 1, 0.7, 0 } end },
-    },
-    power = {
-        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
-        { value = "RESOURCE", text = "By Power Type", swatchColor = function()
-            local token
-            if type(UnitPowerType) == "function" then
-                local _, powerToken = UnitPowerType("player")
-                token = powerToken
-            end
-            local r, g, b = CP.GetPowerOverrideRGB(token and token ~= "" and token or "MANA")
-            return { r, g, b }
-        end },
-    },
+    name = SharedChoices("name"), npc = SharedChoices("npc"), health = SharedChoices("hp"), power = SharedChoices("power"),
 }
+local function SharedPicker(kind)
+    return function(control, enabled, after)
+        M.EditorSpecs.BindTextModePicker(control, function(anchor)
+            if not anchor:IsVisible() or not anchor:IsEnabled() or enabled and not enabled() or M.BlockCombatAction() then return end
+            local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", "shared")
+            M.Widgets.PickEditorTextColor(anchor, "shared", invoke, kind,
+                { title = "Text Colors", historySource = "menu:colors:text:" .. kind }, function()
+                    anchor:SetValue(M.GlobalPage.FontTextColorModeGetFor("shared", kind))
+                    if after and (not enabled or enabled()) then after() end
+                    M.RequestRefresh(nil, "colors-text")
+                end)
+        end)
+    end
+end
+Parts.SharedTextPicker = SharedPicker
 local function ApplySharedFontTextColors(reason)
     local apply = CurrentApplyService()
     if apply and type(apply.RequestFonts) == "function" then
@@ -146,20 +116,18 @@ local FONT_PALETTE = { path = "font.use_palette", label = "Use font palette", do
 -- The HP and Power text color modes of the shared font scope (HP reads the older true as Health Gradient).
 local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label = "Health text color", classification = "ephemeral",
     values = FONT_TEXT_MODE_VALUES.health, tip = "Health text color mode for all frames that follow the shared text settings.",
-    get = function()
-        local value = G().colorHealthTextByHealth
-        if value == "CLASS" then return "CLASS" end
-        return (value == true or value == "HEALTH") and "HEALTH" or "DEFAULT"
-    end,
+    get = function() return M.GlobalPage.FontTextColorModeGetFor("shared", "hp") end,
+    afterBind = SharedPicker("hp"),
     write = { source = G,
-        convert = function(v) return (v == "CLASS") and "CLASS" or (v == "HEALTH") end,
+        convert = function(v) return (v == "CLASS" or v == "CUSTOM") and v or v == "HEALTH" end,
         after = function() ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR") end
     } --[[schema setter: J5.Colors.HealthText]] }
 local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown", label = "Power text color",
     classification = "ephemeral", values = FONT_TEXT_MODE_VALUES.power,
     tip = "Power text color mode for all frames that follow the shared text settings.",
-    get = function() return G().colorPowerTextByType and "RESOURCE" or "DEFAULT" end,
-    write = { source = G, convert = function(v) return v == "RESOURCE" end,
+    get = function() return M.GlobalPage.FontTextColorModeGetFor("shared", "power") end,
+    afterBind = SharedPicker("power"),
+    write = { source = G, convert = function(v) return v == "CUSTOM" and v or v == "RESOURCE" end,
         after = function() ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR") end
     } --[[schema setter: J5.Colors.PowerText]] }
 

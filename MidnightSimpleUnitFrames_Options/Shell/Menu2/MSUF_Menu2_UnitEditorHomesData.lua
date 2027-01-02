@@ -17,8 +17,8 @@ local sections2 = { "+Show as", "+Set up", "~Which debuffs", "Show only", "Spell
 local sections3 = { "+Picture", "+Place and size", "+Animation", "Color and opacity", "When shown" }
 Data.homes = {
     {
-        key = "Whole frame", sub = "Position, visibility, fonts", switch = "Whole frame",
-        sections = { "Position", "~When it shows", "On and off", "Hide when", "Fade", "~Look", "Font" },
+        key = "Whole frame", switch = "Whole frame",
+        sections = { "Position", "~When it shows", "On and off", "Hide when", "Fade" },
         switches = { ["Fade"] = "oocFadeEnabled" },
     },
     {
@@ -44,15 +44,15 @@ Data.homes = {
         key = "Class resource", sub = "Alt mana, extra health, marks", switch = "Class resource",
         tabs = {
             { label = "Resource", parts = { "Class resource" },
-                sections = { "+Size and place", "~Look", "Shape and texture", "Colors", "Text", "~When it shows", "Hide when", "Druid forms",
+                sections = { "+Size and place", "~Look", "Shape and texture", "Colors", "Text", "Text style", "~When it shows", "Hide when", "Druid forms",
                     "~Class", "Class extras", "Combo points", "Ignore Pain (Warrior)", "Arcane Surge (Mage)", "Ignore Pain and Arcane bar", "Example" },
             },
             { label = "Alt mana", parts = { "Alt mana bar" },
-                sections = { "+Alt mana bar", "+Size and place", "Text", "Hide when" },
+                sections = { "+Alt mana bar", "+Size and place", "Text", "Text style", "Hide when" },
                 switches = { ["Alt mana bar"] = "showAltMana", ["Text"] = "altManaTextEnabled" },
             },
             { label = "Extra health", parts = { "Extra health bar" },
-                sections = { "+Extra health bar", "+Size and place", "Textures and look", "Text", "Hide when" },
+                sections = { "+Extra health bar", "+Size and place", "Textures and look", "Text", "Text style", "Hide when" },
                 switches = { ["Extra health bar"] = "playerHPBarEnabled", ["Text"] = "playerHPBarTextEnabled" },
             },
             { label = "Marks", parts = { "Resource marks" },
@@ -65,6 +65,10 @@ Data.homes = {
         key = "Portrait", switch = "Portrait",
         sections = { "+Picture", "Place and size", "Zoom and rotation", "Background and opacity", "Border", "Dragon artwork" },
         styles = { ["Picture"] = "pick", ["Place and size"] = "pick" },
+    },
+    {
+        key = "Text style", sub = "Fonts and shadow",
+        sections = { "+Font", "+Shadow", "Inline Text" },
     },
     {
         key = "Name", switch = "Name and texts",
@@ -108,7 +112,7 @@ Data.homes = {
         key = "Castbar", sub = "Icon, spell name, time, target", switch = "Castbar",
         sections = { "Bar", "Castbar glow", "+Color", "Size and place", "Interrupt", "~On the bar", "Icon", "Spell name", "Time",
             "Target name", "~Timer bars",
-            "GCD bar", "GCD look", "GCD text", "GCD own size",
+            "GCD bar", "GCD look", "GCD text", "GCD spell", "GCD time", "GCD own size",
             "Breath", "Breath look", "Breath text", "Breath own size", "Fatigue", "Fatigue look", "Fatigue text", "Fatigue own size",
             "Feign death", "Feign death look", "Feign death text", "Feign death own size", "Battle start", "Battle start look",
             "Battle start text", "Battle start own size", "Group countdown", "Group countdown look", "Group countdown text",
@@ -119,6 +123,7 @@ Data.homes = {
         -- Each timer bar (Player only) folds its look, its texts and its own size in its own section.
         labels = {
             ["GCD look"] = "Look", ["GCD text"] = "Text", ["GCD own size"] = "Own size",
+            ["GCD spell"] = "Spell name", ["GCD time"] = "Castbar time",
             ["Breath look"] = "Look", ["Breath text"] = "Text", ["Breath own size"] = "Own size",
             ["Fatigue look"] = "Look", ["Fatigue text"] = "Text", ["Fatigue own size"] = "Own size",
             ["Feign death look"] = "Look", ["Feign death text"] = "Text", ["Feign death own size"] = "Own size",
@@ -127,6 +132,7 @@ Data.homes = {
         },
         parents = {
             ["GCD look"] = "GCD bar", ["GCD text"] = "GCD bar", ["GCD own size"] = "GCD bar",
+            ["GCD spell"] = "GCD bar", ["GCD time"] = "GCD bar",
             ["Breath look"] = "Breath", ["Breath text"] = "Breath", ["Breath own size"] = "Breath",
             ["Fatigue look"] = "Fatigue", ["Fatigue text"] = "Fatigue", ["Fatigue own size"] = "Fatigue",
             ["Feign death look"] = "Feign death", ["Feign death text"] = "Feign death", ["Feign death own size"] = "Feign death",
@@ -190,6 +196,7 @@ rules["Alt mana bar"] = {
     ["Class resource/Hide when"] = "classpower.advanced.alternative.mana.visibility.@independent out.of.combat when.empty when.full",
     ["Class resource/Size and place"] = "classpower.advanced.@alternative.mana.layout.height alternative.mana.layout.width "
         .. "alternative.mana.layout.width.mode alternative.mana.layout.x alternative.mana.layout.y alternative.mana.smooth.fill behavior.shadow",
+    ["Class resource/Text style"] = "classpower.advanced.alternative.mana.text.caption.@font outline rendering shadow shadowopacity shadowdistance color",
     ["Class resource/Text"] = "classpower.advanced.alternative.mana.text.@alt.mana.text.hide.percent.symbol anchor enabled mode sep size x y",
 }
 rules["Borders and highlights"] = {
@@ -232,7 +239,8 @@ rules["Buffs"] = {
 }
 rules["Cast target text"] = {
     ["Castbar/Target name"] = "unit.castbar.@detail.msuf2_castbar_target_name_align detail.msuf2_castbar_target_name_position "
-        .. "detail.msuf2_castbar_target_name_size show_target_name",
+        .. "detail.msuf2_castbar_target_name_size show_target_name targetname.font targetname.outline targetname.rendering "
+        .. "targetname.shadow targetname.shadowopacity targetname.shadowdistance",
 }
 rules["Castbar"] = {
     ["Castbar/Bar"] = "opt.castbar.global.behavior.castbar.oposite.direction.target unit.castbar.enabled unit.castbar.provider "
@@ -253,11 +261,12 @@ rules["Castbar icon"] = {
 }
 rules["Castbar text"] = {
     ["Castbar/Spell name"] = "unit.castbar.@detail.msuf2_castbar_spell_position detail.msuf2_castbar_spell_size feature.msuf2_castbar_text "
-        .. "show_spell_rank spell_text_manual_width spell_text_width_mode",
+        .. "show_spell_rank spell_text_manual_width spell_text_width_mode spellname.font spellname.outline spellname.rendering "
+        .. "spellname.shadow spellname.shadowopacity spellname.shadowdistance",
 }
 rules["Castbar time"] = {
     ["Castbar/Time"] = "unit.castbar.@detail.msuf2_castbar_time_format detail.msuf2_castbar_time_position detail.msuf2_castbar_time_size "
-        .. "feature.msuf2_castbar_time",
+        .. "feature.msuf2_castbar_time time.font time.outline time.rendering time.shadow time.shadowopacity time.shadowdistance",
 }
 rules["Class resource"] = {
     ["Class resource/Size and place"] = "classpower.advanced.@behavior.anchor druid.forms.arrangement.bear1 druid.forms.arrangement.bear2 "
@@ -278,15 +287,22 @@ rules["Class resource"] = {
         .. "classpower.advanced.layout.shape classpower.advanced.layout.shape.alignment classpower.advanced.style.pips.gap "
         .. "classpower.advanced.style.pips.outline classpower.advanced.style.pips.separator classpower.advanced.style.resources.bg.tex "
         .. "classpower.advanced.style.resources.fg.tex unit.basics.resource_tenths",
+    ["Class resource/Text style"] = "classpower.advanced.style.text.resource.@font outline rendering shadow shadowopacity shadowdistance color",
     ["Class resource/Text"] = "classpower.advanced.@behavior.text style.text.font style.text.layer style.text.mode style.text.text.anchor "
         .. "style.text.text.x style.text.text.y",
     ["Class resource/Druid forms"] = "classpower.advanced.druid.forms.@bear caster cat moonkin",
-    ["Class resource/Ignore Pain (Warrior)"] = "classpower.advanced.resource.extras.@ignore.pain.time.marker show.ignore.pain",
+    ["Class resource/Ignore Pain (Warrior)"] = "classpower.advanced.resource.extras.@ignore.pain.time.marker show.ignore.pain "
+        .. "pain.caption.font pain.caption.size pain.caption.outline pain.caption.rendering pain.caption.shadow "
+        .. "pain.caption.shadowopacity pain.caption.shadowdistance pain.caption.color",
     ["Class resource/Arcane Surge (Mage)"] = "classpower.advanced.resource.extras.arcane.window.text "
         .. "classpower.advanced.resource.extras.arcane.window.text.from classpower.advanced.resource.extras.arcane.window.warn.last.gcd "
         .. "classpower.advanced.resource.extras.arcane.window.warn.seconds classpower.advanced.resource.extras.show.arcane.window "
         .. "colors.advanced.resource.extras.arcane.window.color colors.advanced.resource.extras.arcane.window.soul.color "
-        .. "colors.advanced.resource.extras.arcane.window.warn.color",
+        .. "colors.advanced.resource.extras.arcane.window.warn.color "
+        .. "classpower.advanced.resource.extras.arcane.caption.font classpower.advanced.resource.extras.arcane.caption.size "
+        .. "classpower.advanced.resource.extras.arcane.caption.outline classpower.advanced.resource.extras.arcane.caption.rendering "
+        .. "classpower.advanced.resource.extras.arcane.caption.shadow classpower.advanced.resource.extras.arcane.caption.shadowopacity "
+        .. "classpower.advanced.resource.extras.arcane.caption.shadowdistance classpower.advanced.resource.extras.arcane.caption.color",
     ["Class resource/Example"] = "classpower.advanced.resource.extras.preview.@effect state",
     ["Class resource/Ignore Pain and Arcane bar"] = "classpower.advanced.resource.extras.resource.extra.@height offset.x offset.y width",
     ["Class resource/Hide when"] = "classpower.advanced.@resource.extras.visibility.independent resource.extras.visibility.out.of.combat "
@@ -440,6 +456,7 @@ rules["Extra health bar"] = {
     ["Class resource/Size and place"] = "classpower.advanced.player.hp.layout.@anchor gap height layer manual.width orb.size width.mode x y",
     ["Class resource/Textures and look"] = "classpower.advanced.player.hp.@layout.shape layout.smooth textures.bg textures.bg.alpha textures.color "
         .. "textures.fg textures.outline",
+    ["Class resource/Text style"] = "classpower.advanced.player.hp.text.caption.@font outline rendering shadow shadowopacity shadowdistance color",
     ["Class resource/Text"] = "classpower.advanced.player.hp.text.@center enabled left player.hpbar.text.center.hide.percent.symbol "
         .. "player.hpbar.text.left.hide.percent.symbol player.hpbar.text.right.hide.percent.symbol reverse right sep size use.player.text x y",
 }
@@ -487,10 +504,11 @@ rules["Name and texts"] = {
     ["Name/Mouseover and fade"] = "unit.text.name.@mouseover mouseover.fadein mouseover.fadeout",
 }
 rules["Text settings"] = {
-    ["Whole frame/Font"] = "classpower.advanced.detached.power.text.outline opt.fonts.global.font.family opt.fonts.global.scope.override.enabled "
+    ["Text style/Font"] = "classpower.advanced.detached.power.text.outline opt.fonts.global.font.family opt.fonts.global.scope.override.enabled "
         .. "opt.fonts.global.text.style.baseline opt.fonts.global.text.style.opacity opt.fonts.global.text.style.outline "
-        .. "opt.fonts.global.text.style.rendering opt.fonts.global.text.style.shadow.distance opt.fonts.global.text.style.shadow.enabled "
-        .. "opt.fonts.global.text.style.shadow.opacity uf_target.unit.inline_text.color uf_target.unit.inline_text.custom_separator "
+        .. "opt.fonts.global.text.style.rendering",
+    ["Text style/Shadow"] = "opt.fonts.global.text.style.shadow.@enabled opacity distance",
+    ["Text style/Inline Text"] = "uf_target.unit.inline_text.color uf_target.unit.inline_text.custom_separator "
         .. "uf_target.unit.inline_text.separator uf_target.unit.inline_text.show_target_of_target unit.inline_text.color "
         .. "unit.inline_text.custom_separator unit.inline_text.separator unit.inline_text.show_target_of_target",
 }
@@ -633,7 +651,8 @@ rules["status:eliteicon"] = {
 }
 rules["Focus kick"] = {
     ["Castbar/Focus interrupt icon"] = "opt.castbar.global.focus.kick.@enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.anchor focus.kick.icon.offset.x "
-        .. "focus.kick.icon.offset.y focus.kick.icon.width focus.kick.show.castbar reset.position text",
+        .. "focus.kick.icon.offset.y focus.kick.icon.width focus.kick.show.castbar reset.position text "
+        .. "style.font style.outline style.rendering style.shadow style.shadowopacity style.shadowdistance style.color",
 }
 rules["Stack spacing"] = {
     ["Whole frame/Position"] = "unit.arena_layout.spacing unit.boss_layout.spacing",
@@ -661,40 +680,43 @@ rules["GCD bar"] = {
     ["Castbar/GCD look"] = "opt.castbar.global.gcd.gcd.bar.opacity opt.colors.advanced.castbar.gcd.override.enabled "
         .. "opt.colors.advanced.castbar.gcd.override.custom.color",
     ["Castbar/GCD text"] = "opt.castbar.global.gcd.show.gcdbar.@spell time",
+    ["Castbar/GCD spell"] = "opt.castbar.global.gcd.spell.@font fontsize outline rendering shadow shadowopacity shadowdistance color",
+    ["Castbar/GCD time"] = "opt.castbar.global.gcd.time.@font fontsize outline rendering shadow shadowopacity shadowdistance color",
     ["Castbar/GCD own size"] = "opt.castbar.global.gcd.gcd.bar.@width height",
 }
+local timerText = "time.size time.x time.y time.outline time.rendering time.shadow time.shadow.opacity time.shadow.distance time.color"
 rules["timer:breath"] = {
     ["Castbar/Breath"] = "opt.castbar.global.timers.breath.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Breath look"] = "opt.castbar.global.timers.breath.@background.texture texture",
     ["Castbar/Breath text"] = "opt.castbar.global.timers.breath.@label.position label.size label.x label.y time.font time.format time.position "
-        .. "time.size time.x time.y",
+        .. timerText,
     ["Castbar/Breath own size"] = "opt.castbar.global.timers.breath.@height own.size width",
 }
 rules["timer:fatigue"] = {
     ["Castbar/Fatigue"] = "opt.castbar.global.timers.fatigue.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Fatigue look"] = "opt.castbar.global.timers.fatigue.@background.texture texture",
     ["Castbar/Fatigue text"] = "opt.castbar.global.timers.fatigue.@label.position label.size label.x label.y time.font time.format time.position "
-        .. "time.size time.x time.y",
+        .. timerText,
     ["Castbar/Fatigue own size"] = "opt.castbar.global.timers.fatigue.@height own.size width",
 }
 rules["timer:feign"] = {
     ["Castbar/Feign death"] = "opt.castbar.global.timers.feign.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Feign death look"] = "opt.castbar.global.timers.feign.@background.texture texture",
     ["Castbar/Feign death text"] = "opt.castbar.global.timers.feign.@label.position label.size label.x label.y time.font time.format time.position "
-        .. "time.size time.x time.y",
+        .. timerText,
     ["Castbar/Feign death own size"] = "opt.castbar.global.timers.feign.@height own.size width",
 }
 rules["timer:battle"] = {
     ["Castbar/Battle start"] = "opt.castbar.global.timers.battle.@enabled hide.blizzard low.warning show.under.numbers warning.percent anchor x y",
     ["Castbar/Battle start look"] = "opt.castbar.global.timers.battle.@background.texture texture",
     ["Castbar/Battle start text"] = "opt.castbar.global.timers.battle.@label.position label.size label.x label.y time.font time.format time.position "
-        .. "time.size time.x time.y",
+        .. timerText,
     ["Castbar/Battle start own size"] = "opt.castbar.global.timers.battle.@height own.size width",
 }
 rules["timer:countdown"] = {
     ["Castbar/Group countdown"] = "opt.castbar.global.timers.countdown.@enabled hide.blizzard low.warning show.under.numbers warning.percent anchor x y",
     ["Castbar/Group countdown look"] = "opt.castbar.global.timers.countdown.@background.texture texture",
     ["Castbar/Group countdown text"] = "opt.castbar.global.timers.countdown.@label.position label.size label.x label.y time.font time.format time.position "
-        .. "time.size time.x time.y",
+        .. timerText,
     ["Castbar/Group countdown own size"] = "opt.castbar.global.timers.countdown.@height own.size width",
 }

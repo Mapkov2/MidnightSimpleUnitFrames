@@ -412,6 +412,46 @@ do
     mw:RunTimers()
     local ui = assert(M.cache.opt_fonts.fontList, "missing Global Font list")
     local list = M.GlobalFontsParts.List
+    -- All fields on this list edit profile settings, including the hidden exact links.
+    do
+        local schema = M.ControlSchema
+        for path, field in pairs(ui.fields) do
+            local spec = assert(field._msuf2ControlSchema, path)
+            local record = assert(field._msuf2RuntimeControlRecord, path)
+            assert(spec.id == record.controlId and spec.setting and not spec.ephemeralReason, "missing font setting: " .. path)
+        end
+        local legacy = ui.fields["name_shortening.enabled"]._msuf2RuntimeControlRecord
+        for _, key in ipairs({ "general.nameFormat", "target.nameFormat", "gf_party.nameFormat", "nameplates.shortenNameMaxChars" }) do
+            assert(schema.MatchesWrite(legacy, key), "legacy name format link omits " .. key)
+        end
+        local protected = ui.fields["name_shortening.protected_format"]._msuf2RuntimeControlRecord
+        assert(schema.MatchesWrite(protected, "nameplates.nameFormat") and schema.MatchesWrite(protected, "nameplates.shortenNameMaxChars"),
+            "protected names link omits its length")
+        assert(not schema.MatchesWrite(legacy, "shortenNames") and schema.MatchesWrite(protected, "nameplates.fontStyle.nameFormat")
+            and not schema.MatchesWrite(protected, "general.nameFormat"), "name format links target the wrong scope")
+        local restore = ui.own._msuf2RuntimeControlRecord
+        for _, key in ipairs({ "target.fontStyle.nameColorMode", "nameplates.fontStyle.npcNameRed", "gf_party.fontStyle.nameClassColor",
+            "gf_raid.fontStyle.nameNpcClassColor", "gf_party.fontStyle.shortenNameMaxChars", "gf_mythicraid.fontStyle.shortenNameShowDots" }) do
+            assert(schema.MatchesWrite(restore, key) and not schema.Matches(ui.own._msuf2ControlSchema.setting, key), key)
+        end
+        assert(not schema.MatchesWrite(restore, "target.fontStyle.shortenNameMaxChars"), "group-only alias reached a unit frame")
+        assert(schema.MatchesWrite(restore, "target.savedFontStyle.fontFamily")
+            and schema.MatchesWrite(restore, "general.groupFrameText.enabled")
+            and schema.MatchesWrite(ui.rendering._msuf2RuntimeControlRecord, "general.unitFrameText.fontSlug"),
+            "category and local style transactions must be declared")
+        local function Color(path, key)
+            local field = assert(ui.fields["colors." .. path], path)
+            local spec = field._msuf2ControlSchema
+            assert(schema.Matches(spec.setting, key) and schema.MatchesWrite(field._msuf2RuntimeControlRecord, key), key)
+            return spec
+        end
+        Color("player_name", "general.nameClassColor")
+        Color("npc_name", "target.fontStyle.nameNpcClassColor")
+        Color("colorHealthTextByHealth", "gf_party.colorHealthTextByHealth")
+        local power = Color("colorPowerTextByType", "target.colorPowerTextByType")
+        assert(schema.MatchesWrite(power, "target.powerTextColorByType")
+            and not schema.Matches(power.setting, "target.powerTextColorByType"), "legacy power companion must be write-only")
+    end
     local function Click(button)
         assert(button:GetScript("OnClick"))(button)
         mw:RunTimers()
@@ -422,6 +462,151 @@ do
         assert(ui.selected == row and ui.details:IsShown(), row.id)
     end
     local frame = assert(ui.byId.target)
+    assert(ui.module._msuf2DropdownSearchable and ui.sort._msuf2ControlKind == "dropdown",
+        "Global Font needs a searchable module picker and all three sort orders")
+    assert(ui.search:GetParent() == ui.toolbar and ui.header.section == ui.toolbar
+        and ui.scroll:GetParent() == ui.panel, "toolbar must stay outside the scrolling results")
+    local header = assert(ui.headers[1])
+    assert(header.toggle and header.rule and not frame.top, "start with folded module headings")
+    Click(header.toggle)
+    local parent = assert(ui.byId[frame.parentId])
+    assert(parent.top and not frame.top and ui.pool[1].item == parent, "module should first show its shared text")
+    assert(ui.pool[1].arrow:GetTexture() == M.Theme.media.collapseArrow, "native disclosure")
+    Click(ui.pool[1].more)
+    assert(frame.top and not ui.selected, "More should reveal individual frames without opening an editor")
+    Click(header.toggle)
+    assert(not frame.top and not parent.top, "module did not fold completely")
+    ui.search:SetText("target")
+    MenuWorld.FireScript(ui.search, "OnTextChanged", true)
+    assert(frame.top, "hidden frame was not revealed by search")
+    ui.search:SetText("")
+    MenuWorld.FireScript(ui.search, "OnTextChanged", true)
+    assert(not frame.top, "search changed the folded state")
+    Click(ui.expand)
+    assert(frame.top and ui.byId.gf_party.top, "expand all missed a nested group")
+    Click(ui.expand)
+    assert(not frame.top and not ui.byId.gf_party.top and not parent.top, "collapse all left a family open")
+    Click(header.toggle)
+    Click(ui.pool[1].more)
+    assert(frame.top, "More did not expand after reopening a folded module")
+    do
+        local drop = ui.pool[1].drop
+        drop:SetValue(ui.global.face)
+        assert(not drop._msuf2FontSample or not drop._msuf2FontSample:IsShown(), "duplicated Aa 123 inside the font column")
+        local choices = { { value = "small", text = "One", fontKey = "ARIALN" },
+            { value = "wide", text = "Two", fontKey = "FRIZQT" } }
+        local field = M.Widgets.Dropdown(ui.panel, "", choices, 300)
+        field:SetValue("small")
+        local sample = assert(field._msuf2FontSample)
+        sample.GetUnboundedStringWidth = function() return 64 end
+        sample.GetStringWidth = function() return 21 end
+        field:SetValue("wide")
+        assert(sample:GetWidth() >= 64, "reused typeface sample was clipped to its previous width")
+        field:Hide()
+        list.Refresh(ui)
+    end
+    assert(ui.namesIcon:GetTexture() == M.Theme.media.nameShortening, "missing scissors on the names filter")
+    local function Choose(button, value)
+        if button == ui.namesMode then
+            Click(button)
+            assert(button._msuf2DropdownListSelect)(value)
+            M.Widgets.CloseDropdown()
+        else button._msuf2OnValueChanged(value) end
+        mw:RunTimers()
+    end
+    do
+        local first = ui.pool[1]
+        Click(first.frame)
+        assert(ui.selected == first.item and ui.clip and ui.motion, "row did not open with the shared layout motion")
+        assert(first.arrow._msuf2DisclosureTarget == 1, "arrow did not open")
+        Click(first.frame)
+        assert(not ui.selected and first.arrow._msuf2DisclosureTarget == 0, "row did not collapse")
+        list.Refresh(ui)
+        assert(not ui.details:IsShown() and not ui.motion:GetScript("OnUpdate"), "idle animation")
+    end
+    do
+        local db, gp = M.EnsureDB(), M.GlobalPage
+        local general, leaf = db.general, assert(ui.byId.pet)
+        local savedPet, savedUnits, savedGroups = db.pet, general.unitFrameText, general.groupFrameText
+        local groups = assert(ui.byId.grouptext)
+        db.pet, general.unitFrameText, general.groupFrameText = {}, nil, nil
+        list.Refresh(ui)
+        local oldFace, oldRender = ui.global.face, ui.global.invoke(ui.rendering.def.get)
+        parent.invoke(list.WriteFamily, parent, oldFace)
+        list.Refresh(ui)
+        assert(parent.master, "explicitly selecting the global face should detach a linked family")
+        parent.invoke(list.WriteFamily, parent, "")
+        list.Refresh(ui)
+        assert(parent.linked, "the first dropdown entry must restore inheritance")
+        local face
+        for _, item in ipairs(gp.FontValues(false)) do
+            if item.value ~= oldFace then face = item.value break end
+        end
+        Show(parent)
+        parent.invoke(list.WriteFamily, parent, assert(face))
+        parent.invoke(ui.rendering.def.set, "SHARP")
+        parent.invoke(ui.shadow.def.set, false)
+        list.Refresh(ui)
+        assert(parent.master and leaf.face == face and not leaf.custom and groups.face == oldFace,
+            "unit family did not reach the linked frame in isolation")
+        assert(leaf.invoke(ui.rendering.def.get) == "SHARP" and not leaf.invoke(ui.shadow.def.get)
+            and ui.global.invoke(ui.rendering.def.get) == oldRender, "unit style escaped its parent")
+        local spec = mw.core.UF.Config.CompileSpec("pet", {})
+        assert(spec.fontFlags:find("MONOCHROME", 1, true) and spec.font == mw.core.MSUF_GetFontPathForKey(face),
+            "runtime pet style differs from the list")
+        local tint = assert(parent.invoke(list.CoreColors, parent)[1])
+        local state, oldRed = tint.captureState(), general.fontColorCustomR
+        tint.setRGB(.13, .32, .73)
+        local current = leaf.invoke(list.CoreColors, leaf)[1]
+        assert(mw.core.UF.Config.CompileSpec("pet", {}).textColor.g == .32 and general.fontColorCustomR == oldRed
+            and current._msuf2ContextColorId == "font.default.unittext" and current.getRGB() == .13,
+            "category color did not match the frame editor and live color")
+        tint.restoreState(state)
+        assert(not general.unitFrameText.useCustomFontColor and general.unitFrameText.enabled, "color cancel changed style")
+        tint = assert(groups.invoke(list.CoreColors, groups)[1])
+        state = tint.captureState()
+        tint.setRGB(.21, .22, .23)
+        assert(mw.core.GF.ResolveFontColor("party", {}, general) == .21, "group color did not reach party")
+        tint.restoreState(state)
+        assert(general.groupFrameText == nil, "cancel left an unwanted group override")
+        Show(leaf)
+        leaf.invoke(ui.rendering.def.set, "SMOOTH")
+        list.Refresh(ui)
+        assert(leaf.custom and parent.invoke(ui.rendering.def.get) == "SHARP", "direct edit changed its parent")
+        Click(ui.own.buttons[1])
+        assert(leaf.invoke(ui.rendering.def.get) == "SHARP", "reconnect missed the immediate parent")
+        db.pet = { fontFamily = oldFace, fontStyle = { fontFamily = true, nameFormat = true },
+            textBackdrop = false, nameFormat = "FULL" }
+        parent.invoke(ui.shadow.def.set, true)
+        list.Refresh(ui)
+        Click(ui.own.buttons[1])
+        assert(leaf.face == face and db.pet.fontStyle.nameFormat == true, "relink discarded name ownership")
+        Click(ui.own.buttons[2])
+        assert(leaf.face == oldFace and leaf.invoke(ui.shadow.def.get) and db.pet.fontOverride ~= true,
+            "restoring a single family revived a dormant shadow")
+        for _, reset in ipairs({ "single", "all" }) do
+            db.pet = { textBackdrop = false, fontMonochrome = false, fontSlug = true }
+            if reset == "single" then db.pet.fontStyle = { textBackdrop = false, fontSlug = false } end
+            list.Refresh(ui)
+            assert(not leaf.master and leaf.invoke(ui.shadow.def.get), "reset fixture did not inherit")
+            Click(ui.own.buttons[2])
+            assert(leaf.master and leaf.invoke(ui.shadow.def.get) and leaf.invoke(ui.rendering.def.get) == "SHARP",
+                "first Custom after " .. reset .. " reset revived dormant text values")
+        end
+        Show(groups)
+        groups.invoke(ui.rendering.def.set, "SLUG")
+        list.Refresh(ui)
+        assert(mw.core.GF.ResolveFontFlags("party", {}, general):find("SLUG", 1, true)
+            and leaf.invoke(ui.rendering.def.get) == "SHARP", "group parent leaked into unit frames")
+        Click(ui.own.buttons[1])
+        assert(not groups.master and groups.invoke(ui.rendering.def.get) == oldRender, "group failed to reconnect")
+        Click(ui.own.buttons[2])
+        assert(groups.invoke(ui.rendering.def.get) == "SLUG", "saved group style lost on reconnect")
+        db.pet, general.unitFrameText, general.groupFrameText = savedPet, savedUnits, savedGroups
+        Show(parent)
+        Click(ui.pool[1].frame)
+        list.Refresh(ui)
+    end
     do
         -- One runtime snapshot supplies format, limit, side and dots for the whole row.
         local config = mw.core.UF.Config
@@ -455,6 +640,45 @@ do
     ui.length:GetScript("OnValueChanged")(ui.length, 17)
     mw:RunTimers()
     assert(frame.mode == "CUT" and frame.limit == 17 and frame.custom, "target name ownership did not reach list")
+    do
+        Click(ui.namesButton)
+        assert(ui.names and frame.top and not ui.byId.player.top, "active filter matched support instead of actual shortening")
+        assert(ui.namesCount == #ui.visible and ui.pool[1].cut:IsShown(), "missing effective count or scissors")
+        Choose(ui.namesMode, "supported")
+        assert(ui.byId.player.top and not ui.byId["menu.font"].top, "support filter")
+        Choose(ui.namesMode, "custom")
+        assert(frame.top and not ui.byId.player.top, "local shortening filter")
+        Choose(ui.sort, "custom")
+        Click(ui.namesButton)
+        local inherited
+        for _, row in ipairs(ui.visible) do
+            if row.custom then assert(not inherited, "custom row below inherited row") else inherited = true end
+        end
+        Choose(ui.sort, "az")
+        for i = 2, #ui.visible do
+            assert(ui.visible[i - 1].label:lower() <= ui.visible[i].label:lower(), "alphabetical order")
+        end
+        list.Clear(ui)
+        assert(ui.order == "menu" and not ui.names and ui.nameFilter == "active", "Clear left a hidden filter")
+        Show(frame)
+        assert(ui.styleTitle and ui.namesTitle and ui.colors and not ui.colors:IsShown(), "duplicated text colors")
+        assert(ui.style:GetWidth() < ui.width - 30 or ui.width < 846, "style editor ignored wide layout")
+        Click(ui.pin.dots)
+        assert(ui.selected == frame and ui.scope == frame and ui.colorRow == ui.global and ui.colors:IsVisible(),
+            "RGB dots moved the open accordion or targeted the wrong row")
+        local color = ui.fields["colors.player_name"]
+        assert(color.read() == ui.global.invoke(color.def.get), "color popup read the open editor instead of its own row")
+        Click(ui.colorClose)
+        assert(ui.selected == frame and not ui.colors:IsShown(), "color popup did not return to Target")
+        local oldWidth = ui.ctx.width
+        ui.ctx.width = 700
+        ui.fit()
+        assert(not (ui.expand:IsShown() and ui.previewTitle:IsShown()), "narrow header overlaps Expand all")
+        assert(ui.pinTop > 90 and ui.style:GetWidth() == ui.namesPanel:GetWidth() and ui.namesPanel.offset > ui.style:GetHeight(),
+            "narrow mode did not wrap the filters and stack the editor")
+        ui.ctx.width = oldWidth
+        ui.fit()
+    end
     Click(ui.onlyButton)
     assert(ui.only and frame.top and not ui.byId.player.top, "override filter")
     ui.search:SetText("target")
@@ -513,6 +737,19 @@ do
     Drag(17)
     Release()
     assert(frame.limit == 17 and ui.pendingLength == nil, "return drag wrote stale value")
+    Drag(21)
+    MenuWorld.FireScript(ui.length, "OnHide")
+    mw:RunTimers()
+    assert(frame.limit == 17 and not ui.pendingLength and M.pendingSlider ~= ui.length, "hidden drag committed")
+    MenuWorld.FireScript(ui.length, "OnMouseDown", "LeftButton")
+    Drag(18)
+    Drag(19)
+    assert(frame.limit == 17 and ui.pendingLength == 19 and M.pendingSlider ~= ui.length, "draft queued a model write")
+    Release()
+    assert(frame.limit == 19 and not ui.pendingLength, "release did not apply the last length")
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(frame.limit == 17, "drag needed multiple undo steps")
     Drag(21)
     local profile = mw.env.MSUF_ActiveProfile
     mw.env.MSUF_ActiveProfile = "Another profile"

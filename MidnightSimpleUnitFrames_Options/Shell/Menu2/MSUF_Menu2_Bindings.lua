@@ -593,6 +593,9 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         -- The first native tick can precede OnMouseDown. Non-drag changes
         -- (edit box, wheel and step buttons) still write synchronously.
         if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then BeginSliderHistory(self) end
+        -- A draft paints its own preview and commits on release. Queuing a model
+        -- write here could replay it against another row or profile.
+        if self._msuf2PreviewDrag and SliderPointerDragActive(self) then return self._msuf2PreviewDrag(value) end
         if not self._msuf2HistoryTransaction then return ApplyValue(self, value, current) end
         if M.pendingSlider ~= self then
             if M.pendingSlider then FlushSlider() end

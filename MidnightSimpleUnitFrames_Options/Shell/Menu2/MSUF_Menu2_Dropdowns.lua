@@ -700,7 +700,7 @@ local function FontSample(frame, label, item, inset)
     end
     local face, size, flags = label:GetFont()
     if face then SetFontChecked(sample, face, size, flags or "") end
-    local width = math.ceil(sample:GetStringWidth()) + 2
+    local width = math.ceil(sample.GetUnboundedStringWidth and sample:GetUnboundedStringWidth() or sample:GetStringWidth()) + 2
     if frame:GetWidth() + inset - width < 78 then sample:Hide() return inset end
     sample:SetWidth(width)
     sample:SetPoint("RIGHT", frame, "RIGHT", inset, 0)
@@ -1030,6 +1030,9 @@ end
 -- Use the same art for a committed option and a transient sample. Neither the
 -- provider nor the field's search registration participates in a hover.
 local function PaintFieldArt(owner, item)
+    -- The font overview has a dedicated preview column. Only its popup rows
+    -- sample the typeface here. A recycled field must keep its menu font.
+    if owner._msuf2ExternalFontPreview then return end
     local label = owner._msuf2Label
     local inset = owner._msuf2CompactValueInsets and -24 or DROPDOWN_FIELD_TEXT_RIGHT
     RestoreDropdownDefaultFont(label)
@@ -1723,6 +1726,7 @@ function W.Dropdown(section, label, values, width, opts)
     btn._msuf2ControlKind = "dropdown"
     btn._msuf2DropdownField = true
     btn._msuf2DropdownSearchable = opts and opts.searchable
+    btn._msuf2ExternalFontPreview = opts and opts.externalFontPreview
     btn:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or DROPDOWN_FIELD_OFFSET))
     btn.values = values or {}
     T.ApplyMenuFont(btn._msuf2Label, 0, "control")

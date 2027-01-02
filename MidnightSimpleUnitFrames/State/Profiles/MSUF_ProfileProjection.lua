@@ -494,6 +494,10 @@ local PORTABLE_STYLE = {
     "iconSize", "spacing", "iconZoom", "iconHeightPercent", "iconOpacityPercent", "iconShape", "buffGroupIconSize", "debuffGroupIconSize",
     "buffSpacing", "debuffSpacing", "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor",
     "styleShadowEnabled", "styleShadowSize", "styleShadowColor", "animateNewIcons", "roundUpDurationText",
+    "countdownTextFont", "countdownTextOutline", "countdownTextRendering", "countdownTextShadow",
+    "countdownTextShadowOpacity", "countdownTextShadowDistance", "countdownTextColor",
+    "stackTextFont", "stackTextOutline", "stackTextRendering", "stackTextShadow",
+    "stackTextShadowOpacity", "stackTextShadowDistance", "stackTextColor",
 }
 
 local function IsAuraVariantField(field)

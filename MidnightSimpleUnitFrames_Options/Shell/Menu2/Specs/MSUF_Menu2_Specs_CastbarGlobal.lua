@@ -9,7 +9,7 @@ local Specs, W = M.EditorSpecs, M.Widgets
 -- switches of Interrupt Ready and the target fill direction are rows here too: a unit's Castbar part borrows them.
 -- tools/tests/menu_editor_spec_equiv.lua holds each row to the page's control.
 local CONTROL = "menu2.opt.castbar.global."
-local KIND = { flowToggle = "toggle", switch = "toggle", slider = "slider", dropdown = "dropdown" }
+local KIND = { flowToggle = "toggle", switch = "toggle", toggle = "toggle", slider = "slider", dropdown = "dropdown", color = "color" }
 local NORMALIZES = "Normalizes values or coordinates dependent profile writes and their runtime side effects."
 local KICK_TOGGLES = { target = "kickReadyShowTarget", focus = "kickReadyShowFocus", boss = "kickReadyShowBoss", arena = "kickReadyShowArena" }
 -- The page tables and the gates, filled in by the Specs.Late registration at the end (the pages load after the Specs files).
@@ -388,9 +388,9 @@ local function RegisterGCDBar()
             presence = true, tip = "Runs a short castbar for the global cooldown whenever an instant spell triggers it.\n\nThe fill and time text are driven "
                 .. "natively by the client from the real (haste-scaled) GCD duration - no per-frame addon work while the bar runs. A real "
                 .. "cast, channel or empower always takes priority." },
-        { "showGCDBarTime", "flowToggle", true, "GCD bar: show time text", "MSUF2_CASTBAR_GCD_TIME", gate = master,
+        { "showGCDBarTime", "flowToggle", true, "GCD bar: show time text", "MSUF2_CASTBAR_GCD_TIME", gate = master, dependents = true,
             tip = "Shows the remaining global cooldown in the Player castbar time text while the GCD bar runs." },
-        { "showGCDBarSpell", "flowToggle", true, "GCD bar: show spell name + icon", "MSUF2_CASTBAR_GCD_SPELL", gate = master,
+        { "showGCDBarSpell", "flowToggle", true, "GCD bar: show spell name + icon", "MSUF2_CASTBAR_GCD_SPELL", gate = master, dependents = true,
             tip = "Writes the instant spell's name on the GCD bar and shows its icon. Off leaves the spell text blank." },
         { "gcdBarDetached", "flowToggle", false, "Place GCD bar separately", "MSUF2_CASTBAR_GCD_DETACHED", after = RefreshGCDLayout,
             dependents = true, gate = master },
@@ -414,6 +414,38 @@ local function RegisterGCDBar()
     })
 end
 
+local function HUDPath(role, def) return role.path .. "." .. def.key:lower() end
+function Specs.AddHUDTextRows(part, base)
+    if not part then return end
+    local role = Specs.HUDTexts[base]
+    for _, def in ipairs(role.fields) do
+        local id = CONTROL .. HUDPath(role, def)
+        local kind = def.kind or (def.key == "Color" and "color" or def.key == "FontSize" and "slider" or "dropdown")
+        local setting = { key = id, control = id, page = "opt_castbar", section = role.focus and "focus_kick" or "castbar_gcd",
+            savedKey = "general." .. base .. def.key, kind = kind, label = def.label, group = "text",
+            color = kind == "color", scalarReset = kind ~= "color" }
+        part.settings[#part.settings + 1], part.unplaced[#part.unplaced + 1] = setting, setting
+        if part.resetCandidates then part.resetCandidates[#part.resetCandidates + 1] = setting end
+    end
+end
+local function RegisterHUDTexts()
+    for _, base in ipairs({ "gcdBarSpell", "gcdBarTime", "focusKickText" }) do
+        local role = Specs.HUDTexts[base]
+        for _, def in ipairs(role.fields) do
+            local path = HUDPath(role, def)
+            Specs.AddRow(CONTROL .. path, function(env)
+                local decl = Specs.HUDTextDeclaration(role, def, env.width)
+                decl.row.domain = "castbar"
+                decl.row.meta = GP.CastbarControlMeta(path, "setting", { settingKey = "general." .. decl.row[2] })
+                if def.key == "Font" then decl.row.meta.reapplySelection = true end
+                decl.reason = (role.focus and GATES.focus or GATES.gcdDetached).reason
+                decl.outsideFrame = not role.focus
+                return decl
+            end)
+        end
+    end
+end
+
 -- A write repaints the timer sample of the Player preview (TimerBarPreview).
 local function RefreshTimerPreview() M.TimerBarPreview.Refresh() end
 
@@ -421,16 +453,64 @@ local function RefreshTimerPreview() M.TimerBarPreview.Refresh() end
 -- `dependents`; the timer preview is the part that stays.
 local function TimerRow(Bars, id, key, kind, args)
     local path = "timers." .. id .. "." .. key
-    return { kind, key, Bars.Default(id, key), args, scope = id, domain = "castbarTimers",
+    local row = { kind, key, Bars.Default(id, key), args, scope = id, domain = "castbarTimers",
         meta = GP.CastbarControlMeta(path, "setting", { settingKey = "general.castbarTimers." .. id .. "." .. key }),
         get = function() return Bars.Get(id, key) end,
         write = { call = Bars.Set, parent = true, after = RefreshTimerPreview } }
+    if key == "timeFont" then
+        row.meta.reapplySelection = true
+    elseif key == "timeOutline" then
+        row.get, args[2] = Specs.CastbarOutlineField(row.get, function()
+            local flags = Bars.ResolveTextStyle(id)
+            return flags:find("SLUG", 1, true)
+        end, true)
+    elseif key == "timeShadow" then
+        row.get = function() return Specs.CastbarShadowChoice(Bars.Get(id, key)) end
+        row.write.convert = Specs.CastbarShadowValue
+    elseif key == "timeColor" then
+        row.get = function()
+            local _, _, _, _, r, g, b = Bars.ResolveTextStyle(id)
+            return r, g, b
+        end
+        row.write.convert = function(r, g, b) return { r, g, b } end
+    end
+    return row
+end
+
+local function TimerColorState(id)
+    return function()
+        return {
+            captureState = function() return MSUF.TimerBars.Get(id, "timeColor") end,
+            restoreState = function(value)
+                MSUF.TimerBars.Set(id, "timeColor", value)
+                RefreshTimerPreview()
+            end,
+        }
+    end
+end
+local TIMER_STYLES = {}
+for _, def in ipairs(Specs.CastbarTextStyles) do
+    TIMER_STYLES[#TIMER_STYLES + 1] = { "time" .. def.key, def.kind or "dropdown", def.label, style = def.key,
+        values = function() return Specs.CastbarTextChoices(def.key, true) end,
+        dependents = def.key == "Rendering" or def.key == "Shadow", metric = def.metric }
+end
+TIMER_STYLES[#TIMER_STYLES + 1] = { "timeColor", "color", "Cast time color" }
+function Specs.AddTimerTextRows(part)
+    for _, id in ipairs(MSUF.TimerBars.Order) do
+        for _, field in ipairs(TIMER_STYLES) do
+            local key, kind = field[1], field[2]
+            local control = CONTROL .. M.NormalizeControlPath("timers." .. id .. "." .. key)
+            part.settings[#part.settings + 1] = { key = control, control = control, page = "opt_castbar", section = "timers",
+                savedKey = "general.castbarTimers." .. id .. "." .. key, group = "text", label = field[3],
+                kind = kind, color = kind == "color", scalarReset = kind ~= "color" }
+        end
+    end
 end
 
 -- One tab of the "Other timer bars" section per timer; this list names each field once for every timer.
 -- on: the field that has to be on, named: the field that has to name a place.
 local function TimerFields(Preview, id)
-    return {
+    local fields = {
         { "enabled", "switch", "Enable" },
         { "hideBlizzard", "flowToggle", "Hide Blizzard timer bar" },
         { "ownSize", "flowToggle", "Use own timer bar size", dependents = true },
@@ -443,7 +523,7 @@ local function TimerFields(Preview, id)
         { "y", "slider", "Y", range = { -1200, 1200, 1 } },
         { "texture", "dropdown", "Timer bar texture", values = TextureItems("Same as castbar texture") },
         { "backgroundTexture", "dropdown", "Timer background texture", values = TextureItems("Same as castbar background texture") },
-        { "timeFont", "dropdown", "Timer time text font", values = Preview.TimeFontItems },
+        { "timeFont", "dropdown", "Timer time text font", values = Preview.TimeFontItems, dependents = true },
         { "timeFormat", "dropdown", "Timer time format", values = Preview.TIME_FORMATS },
         { "labelPosition", "dropdown", "Timer label position", values = Preview.TEXT_POSITIONS, dependents = true },
         { "timePosition", "dropdown", "Timer time position", values = Preview.TEXT_POSITIONS, dependents = true },
@@ -455,10 +535,18 @@ local function TimerFields(Preview, id)
         { "timeY", "slider", "Timer time Y", range = { -300, 300, 1 }, named = "timePosition" },
         { "showUnderNumbers", "flowToggle", "Keep bar during countdown numbers", counts = true },
     }
+    for _, field in ipairs(TIMER_STYLES) do fields[#fields + 1] = field end
+    return fields
 end
 
 local function TimerGate(Bars, id, field)
     local on, named = field.on, field.named
+    if field.metric then
+        return function()
+            local _, shadow = Bars.ResolveTextStyle(id)
+            return shadow
+        end
+    end
     if on then return function() return Bars.Get(id, on) end end
     if named then return function() return Bars.Get(id, named) ~= "" end end
 end
@@ -482,9 +570,12 @@ local function RegisterTimers()
                 local reason = TimerReason(field, enabled)
                 -- The timers run without the Player frame (MSUF_TimerBars reads no frame switch): their rows stay live while it is off.
                 Specs.AddRow(CONTROL .. M.NormalizeControlPath("timers." .. id .. "." .. key), function()
-                    return { kind = KIND[kind], row = TimerRow(Bars, id, key, kind, RowArgs(kind, field[3], field)),
+                    local decl = { kind = KIND[kind], row = TimerRow(Bars, id, key, kind, RowArgs(kind, field[3], field)),
                         switch = kind == "switch" or nil, dependents = field.dependents, enabled = enabled, reason = reason,
-                        outsideFrame = true }
+                        state = kind == "color" and TimerColorState(id) or nil, outsideFrame = true }
+                    if not field.style then return decl end
+                    return Specs.BindTextChoice(decl, field.style, function() return Bars.ResolveTextStyle(id) end,
+                        function(mode) return Bars.Store(id, "timeRendering", mode) end)
                 end)
             end
         end
@@ -499,5 +590,6 @@ Specs.Late(function()
     RegisterFocusKick()
     RegisterInterruptReady()
     RegisterGCDBar()
+    RegisterHUDTexts()
     RegisterTimers()
 end, { rows = { "menu2.opt.castbar" }, presence = { "menu2.opt.castbar" } })

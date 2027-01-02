@@ -103,16 +103,42 @@ function Shared.ResolveTextSlotFontSize(conf, general, key, fallback)
   return value
 end
 
-function Shared.ResolvePowerTextColorByType(general, conf)
-  local enabled = general and general.colorPowerTextByType == true
-  if conf then
-    if UF.FontKeyOwned(conf, "powerTextColorByType") and conf.powerTextColorByType ~= nil then
-      enabled = conf.powerTextColorByType == true
-    elseif UF.FontKeyOwned(conf, "colorPowerTextByType") and conf.colorPowerTextByType ~= nil then
-      enabled = conf.colorPowerTextByType == true
-    end
+local function FontMode(general, conf, key)
+  if conf and conf[key] ~= nil and UF.FontKeyOwned(conf, key) then return conf[key], conf end
+  return general and general[key], general
+end
+
+-- Some imported profiles still own the old power key. Its mode and RGB live together.
+local function PowerTextMode(general, conf)
+  if conf and conf.powerTextColorByType ~= nil and UF.FontKeyOwned(conf, "powerTextColorByType") then
+    return conf.powerTextColorByType, conf
   end
-  return enabled
+  return FontMode(general, conf, "colorPowerTextByType")
+end
+
+function Shared.ResolvePowerTextColorByType(general, conf)
+  return PowerTextMode(general, conf) == true
+end
+
+local function TextTint(owner, r, g, b, alpha)
+  return { r = Clamp01(owner[r], 1), g = Clamp01(owner[g], 1), b = Clamp01(owner[b], 1), a = alpha }
+end
+
+function Shared.ResolveNPCNameTint(general, conf)
+  local mode, owner = FontMode(general, conf, "nameNpcClassColor")
+  if mode == "CUSTOM" then return TextTint(owner, "npcNameColorR", "npcNameColorG", "npcNameColorB") end
+end
+
+-- Compile static colors only when a scope requests one. Value events continue to use the
+-- existing static path, with no profile reads or extra unit queries.
+function Shared.ResolveValueTextColors(text, general, conf, alpha)
+  local hp, healthOwner = FontMode(general, conf, "colorHealthTextByHealth")
+  local power, powerOwner = PowerTextMode(general, conf)
+  text.healthColorByHealth = hp == true or hp == "HEALTH"
+  text.healthColorByClass = hp == "CLASS"
+  text.powerColorByType = power == true
+  text.healthTextColor = hp == "CUSTOM" and TextTint(healthOwner, "healthTextColorR", "healthTextColorG", "healthTextColorB", alpha) or nil
+  text.powerTextColor = power == "CUSTOM" and TextTint(powerOwner, "powerTextColorR", "powerTextColorG", "powerTextColorB", alpha) or nil
 end
 
 --- Appends an event to a list, allocating the list on first use. Unit specs

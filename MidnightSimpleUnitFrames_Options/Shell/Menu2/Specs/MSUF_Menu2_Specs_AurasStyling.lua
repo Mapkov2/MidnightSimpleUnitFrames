@@ -47,8 +47,10 @@ local function Register(key, def, build)
             row.meta.historyScope = false -- the picker also updates registered Suite areas
         end
         local Invoker = M.UnitEditorAuraRows.Invoker
-        return { kind = r.kind, row = row, values = r.values, enabled = r.enabled, reason = r.reason, dependents = r.dependents,
-            beforeBind = r.beforeBind, invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }
+        local decl = { kind = r.kind, row = row, values = r.values, enabled = r.enabled, reason = r.reason, dependents = r.dependents,
+            beforeBind = r.beforeBind, state = r.state, invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }
+        if r.resolve then return Specs.BindTextChoice(decl, r.id, r.resolve, r.render) end
+        return decl
     end)
 end
 
@@ -223,6 +225,157 @@ local SHARED = {
         end },
 }
 
+-- Unit and group icons, aura bars and custom displays share these two
+-- styles. Only the lane owns size, layout, visibility and threshold colors.
+local TEXTS = {
+    { key = "countdownText", path = "countdown-text", label = "Aura countdown", sample = "1:23", size = "cooldownTextSize" },
+    { key = "stackText", path = "stack-text", label = "Aura stacks", sample = "3", size = "stackTextSize" },
+}
+local function Style(text)
+    return MSUF.MSUF_Auras3.GetAuraFontInputs()[text.key]
+end
+local function Write(key, value)
+    if value == "" or value == 0 then value = nil end
+    Model().WriteValue("shared", key, value)
+    local apply = Parts().ApplyService
+    apply.RequestAuraFonts("shared", "AURAS3_FONT_VISUALS")
+    apply.Flush()
+end
+local function FaceValues() return M.GlobalPage.FontValues(true) end
+local function ReadStyle(key, def)
+    local value = Model().ReadValue("shared", key)
+    if def.key == "Shadow" then return Specs.CastbarShadowChoice(value) end
+    if def.metric then return tonumber(value) or 0 end
+    if value == "GLOBAL" then return "" end
+    return value or ""
+end
+local function ColorField(text, field, key)
+    field.kind = "color"
+    field.get = function()
+        local style = Style(text)
+        return style.r, style.g, style.b
+    end
+    field.set = function(r, g, b) Write(key, { r, g, b }) end
+    field.state = function()
+        return {
+            captureState = function() return Model().ReadValue("shared", key) end,
+            restoreState = function(value) Write(key, value) end,
+        }
+    end
+end
+local function TextField(text, def)
+    local suffix, key = def.key, text.key .. def.key
+    local saved = "auras3.shared." .. key
+    local field = { id = suffix, label = def.label, kind = "dropdown", route = { setting = saved, settingKey = saved },
+        path = "appearance." .. text.path .. "." .. suffix:lower(), dependents = suffix == "Rendering" or suffix == "Shadow" }
+    if suffix == "Color" then
+        ColorField(text, field, key)
+        return field
+    end
+    field.get = function() return ReadStyle(key, def) end
+    field.set = function(v)
+        if suffix == "Shadow" then v = Specs.CastbarShadowValue(v) end
+        Write(key, v)
+    end
+    if suffix == "Shadow" or suffix == "Outline" then
+        field.resolve = function()
+            local style = Style(text)
+            return style.flags, style.shadow
+        end
+        field.render = function(mode) Model().WriteValue("shared", text.key .. "Rendering", mode) end
+    end
+    if suffix == "Shadow" then
+        field.kind = "toggle"
+    elseif suffix == "Outline" then
+        field.get, field.values = Specs.CastbarOutlineField(field.get, function() return Style(text).flags:find("SLUG", 1, true) end, "GLOBAL")
+    elseif suffix == "Font" then
+        field.values = FaceValues
+    else
+        field.values = function() return Specs.CastbarTextChoices(suffix, "GLOBAL") end
+    end
+    field.enabled = function()
+        if def.metric then return Style(text).shadow end
+        return true
+    end
+    return field
+end
+local function TextFields(text)
+    if text.fields then return text.fields end
+    local fields = { TextField(text, { key = "Font", label = "Font" }) }
+    for _, def in ipairs(Specs.CastbarTextStyles) do fields[#fields + 1] = TextField(text, def) end
+    fields[#fields + 1] = TextField(text, { key = "Color", label = "Text color" })
+    text.fields = fields
+    return fields
+end
+function Specs.AddAuraFontRows(part)
+    for _, text in ipairs(TEXTS) do
+        for _, field in ipairs(TextFields(text)) do
+            local control = PREFIX .. field.path
+            part.settings[#part.settings + 1] = { key = control, control = control, page = "auras3_styling", section = text.path,
+                detailGroup = text.label, group = "text", savedKey = field.route.setting, kind = field.kind, label = field.label,
+                color = field.kind == "color", scalarReset = field.kind ~= "color" }
+        end
+    end
+end
+
+-- Global Font binds the same getters, choices and writes as All frames.
+local AuraText = {}
+AuraText.__index = AuraText
+function AuraText:sample()
+    local style = Style(self.text)
+    self.flags, self.shadow, self.shadowAlpha, self.distance = style.flags, style.shadow, style.opacity, style.distance
+    self.r, self.g, self.b, self.previewPath = style.r, style.g, style.b, style.path
+end
+function AuraText:read(global)
+    local _, saved = Model().EnsureDB()
+    local text = self.text
+    self.value = TextFields(text)[1].get()
+    self.ownFace = self.value ~= ""
+    self.face = self.ownFace and self.value or global
+    self.size = tonumber(saved[text.size]) or 14
+    self.source = M.Tr(self.ownFace and "Custom font" or "Global Font")
+    self.ownStyle = false
+    for _, def in ipairs(Specs.CastbarTextStyles) do
+        local value = saved[text.key .. def.key]
+        if value ~= nil and value ~= "" and value ~= "GLOBAL" and value ~= 0 then self.ownStyle = true break end
+    end
+    self.ownColors = type(saved[text.key .. "Color"]) == "table"
+    self.custom = self.ownFace or self.ownStyle or self.ownColors
+    self.enabled, self.hasColors = true, true
+end
+AuraText.values = FaceValues
+local function SetField(item, field, value)
+    if M.BlockCombatAction() or not field.enabled() then return end
+    M.RunWithHistory(item.label, "menu:font:" .. item.id .. "." .. field.id, function() field.set(value) end)
+end
+function AuraText:set(v) SetField(self, TextFields(self.text)[1], v) end
+function AuraText:colors()
+    local fields = TextFields(self.text)
+    local field = fields[#fields]
+    local target = field.state()
+    target.label, target.get, target.set = M.Tr(field.label), field.get, field.set
+    return { target }
+end
+function AuraText:fields()
+    local fields = {}
+    local all = TextFields(self.text)
+    for i = 2, #all - 1 do
+        local field = all[i]
+        if field.enabled() then
+            fields[#fields + 1] = Specs.TextChoiceField({ id = field.id, kind = field.kind, label = M.Tr(field.label),
+                values = field.values and field.values(), enabled = field.enabled, get = field.get,
+                set = function(v) SetField(self, field, v) end }, field.id, field.resolve, field.render)
+        end
+    end
+    return fields
+end
+function Specs.CollectAuraFonts(rows)
+    for _, text in ipairs(TEXTS) do
+        rows[#rows + 1] = setmetatable({ id = "auras3." .. text.key, group = M.Tr("Auras"), label = M.Tr(text.label),
+            text = text, example = text.sample }, AuraText)
+    end
+end
+
 -- A shape row is one control id per aura type, keyed with the part's aura type; the icon style rows are one control id for all five parts.
 Specs.Late(function()
     for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
@@ -233,4 +386,7 @@ Specs.Late(function()
         Register(PREFIX .. "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)), def, IconStyleRow)
     end
     for _, def in ipairs(SHARED) do Register(PREFIX .. def.path, def) end
+    for _, text in ipairs(TEXTS) do
+        for _, field in ipairs(TextFields(text)) do Register(PREFIX .. field.path, field) end
+    end
 end, { rows = { "menu2.auras3_styling.auras" } })

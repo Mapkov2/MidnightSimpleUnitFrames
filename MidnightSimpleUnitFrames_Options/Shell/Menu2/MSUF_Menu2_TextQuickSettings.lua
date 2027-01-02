@@ -415,8 +415,20 @@ local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
     if not opts.editor and scope ~= "shared" then fields[#fields + 1] = "fontOverride" end
     if opts.modeKey then fields[#fields + 1] = opts.modeKey end
     if opts.globalFlagKey then fields[#fields + 1] = opts.globalFlagKey end
+    if opts.companion then fields[#fields + 1] = opts.companion end
+    local released
     return {
         label = label,
+        -- The All frames editor releases matching per-frame settings on the first write.
+        -- Keep only the masks it actually releases, so Cancel never touches unrelated edits.
+        follow = function(key)
+            if released then return end
+            released = {}
+            local db = EnsureDB()
+            M.FrameDefaultsOwn.Follow(key, function(unit)
+                released[unit] = GP.CaptureFontOwners(db[unit], fields)
+            end)
+        end,
         getRGB = function()
             return tonumber(GP.FontScopeGetFor(scope, rKey, opts.defaultR or 1)) or 1,
                 tonumber(GP.FontScopeGetFor(scope, gKey, opts.defaultG or 1)) or 1,
@@ -426,7 +438,10 @@ local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
             GP.FontScopeSetFor(scope, rKey, r, nil, nil, true)
             GP.FontScopeSetFor(scope, gKey, g, nil, nil, true)
             GP.FontScopeSetFor(scope, bKey, b, nil, nil, true)
-            if opts.modeKey then GP.FontScopeSetFor(scope, opts.modeKey, opts.modeValue, nil, nil, true) end
+            if opts.colorKind then
+                GP.FontTextColorModeSetFor(scope, opts.colorKind, "CUSTOM", "MSUF2_TEXT_QUICK_SCOPED_COLOR")
+                return
+            end
             if opts.globalFlagKey then GP.FontScopeSetFor(scope, opts.globalFlagKey, false, nil, nil, true) end
             if type(GP.ApplyFontsFor) == "function" then
                 GP.ApplyFontsFor(scope, "MSUF2_TEXT_QUICK_SCOPED_COLOR")
@@ -434,15 +449,29 @@ local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
                 ApplyTextColors()
             end
         end,
-        captureState = function() return CaptureScopeFields(scope, fields) end,
-        restoreState = function(state) RestoreScopeFields(scope, fields, state) end,
+        captureState = function()
+            -- A first live color edit can also replace a dormant nameplate style.
+            return CaptureScopeFields(scope, scope == "nameplates" and GP.NameplateEditFields(fields) or fields)
+        end,
+        restoreState = function(state)
+            if released then
+                local db = EnsureDB()
+                for unit, mask in pairs(released) do
+                    if db[unit] then GP.RestoreFontOwners(db[unit], fields, mask) end
+                end
+            end
+            RestoreScopeFields(scope, fields, state)
+        end,
     }
 end
 
-local function CustomNameTarget(scope, editor)
-    local opts = { modeKey = "nameColorMode", modeValue = "CUSTOM", editor = editor }
-    if editor and not GlobalPage().IsGFScope(scope) then opts.globalFlagKey = "nameClassColor" end
-    return ScopedRGBTarget(scope, "Custom name color", "nameColorR", "nameColorG", "nameColorB", opts)
+local function CustomColorTarget(scope, kind, editor)
+    local defs = M.GlobalFontsParts.CustomTextColors[kind]
+    local opts = { modeKey = defs[1], colorKind = kind, editor = editor }
+    if kind == "name" and not GlobalPage().IsGFScope(scope) then opts.companion = "nameClassColor"
+    elseif kind == "npc" then opts.companion = "npcNameRed"
+    elseif kind == "power" then opts.companion = "powerTextColorByType" end
+    return ScopedRGBTarget(scope, defs[5], defs[2], defs[3], defs[4], opts)
 end
 
 -- A picker outlives the row's scoped callback. Retain per-key ownership and the exact raid scope for every write and Cancel.
@@ -455,31 +484,72 @@ local function EditorRGBTarget(target, invoke)
     return target
 end
 
-function W.EditorNameColorTarget(scope, invoke)
-    local target = EditorRGBTarget(CustomNameTarget(scope, true), invoke)
-    function target.getRGB() return invoke(M.GlobalFontsParts.CustomNameColorRGB, scope) end
+function W.EditorTextColorTarget(scope, invoke, kind)
+    local target = EditorRGBTarget(CustomColorTarget(scope, kind, true), invoke)
+    function target.getRGB() return invoke(M.GlobalFontsParts.CustomTextColorRGB, scope, kind) end
     return target
+end
+function W.EditorNameColorTarget(scope, invoke)
+    return W.EditorTextColorTarget(scope, invoke, "name")
+end
+
+-- The picker owns the whole change, including the mode. Its snapshot predates the first live edit.
+function W.PickEditorTextColor(anchor, scope, invoke, kind, opts, onFinish)
+    if Blocked() then return false end
+    invoke = invoke or M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+    local target = W.EditorTextColorTarget(scope, invoke, kind)
+    local write, touched = target.setRGB, false
+    function target.setRGB(r, g, b)
+        if opts.followKey and not touched then target.follow(opts.followKey) end
+        touched = true
+        write(r, g, b)
+    end
+    return W.OpenContextColors(anchor, opts, { target }, function(cancelled)
+        -- Applying the original swatch never fires OnColorChanged. Select it in one undo step.
+        if not cancelled and not touched and not Blocked() then
+            M.RunWithHistory(target.label, opts.historySource, function() target.setRGB(target.getRGB()) end)
+        end
+        if onFinish then onFinish(cancelled) end
+    end)
 end
 
 function W.UnitFrameTextColorTargets(scope)
     local mode = GlobalPage().FontTextColorModeGetFor
     local _, data = PreviewUnitData({ unit = scope })
-    local name = mode(scope, data.isPlayer and "player_name" or "npc_name")
-    local hp = mode(scope, "hp")
+    local player = mode(scope, "player_name")
+    local npc = not data.isPlayer and player ~= "CUSTOM"
+    local name = npc and mode(scope, "npc_name") or player
+    local hp, power = mode(scope, "hp"), mode(scope, "power")
     local refs = { "font.default.current" }
     if hp == "CLASS" or name == "CLASS" then refs[#refs + 1] = "unit.class.current" end
     if name == "NPC" then refs[#refs + 1] = "unit.npc.current" end
-    if mode(scope, "power") == "RESOURCE" then refs[#refs + 1] = "power.current" end
+    if power == "RESOURCE" then refs[#refs + 1] = "power.current" end
     if hp == "HEALTH" then
         refs[#refs + 1] = "health.gradient.low"
         refs[#refs + 1] = "health.gradient.mid"
         refs[#refs + 1] = "health.gradient.high"
     end
     local targets = M.ResolveContextColorReferences(refs, { unit = scope, scope = scope })
-    if name == "CUSTOM" then
-        targets[#targets + 1] = W.EditorNameColorTarget(scope, M.UnitEditorRows.ScopedInvoker("editorFontScope", scope))
-    end
+    if name ~= "CUSTOM" and hp ~= "CUSTOM" and power ~= "CUSTOM" then return targets end
+    local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+    if name == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(scope, invoke, npc and "npc" or "name") end
+    if hp == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(scope, invoke, "hp") end
+    if power == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(scope, invoke, "power") end
     return targets
+end
+
+function W.NameplateFontColorTarget()
+    local target = ScopedRGBTarget("nameplates", "Default font color", "fontColorR", "fontColorG", "fontColorB", { editor = true })
+    local scratch, set = {}, target.setRGB
+    target.isEnabled = MSUF.SuiteLink.HasNameplateFonts
+    function target.getRGB()
+        local color = MSUF.UF.Config.ResolveNameplateFont(scratch).textColor
+        return color.r, color.g, color.b
+    end
+    function target.setRGB(r, g, b)
+        if target.isEnabled() then set(r, g, b) end
+    end
+    return target
 end
 
 -- The fixed font color of a group that has one (GP.GroupFontRGB), for the text dots and the Fonts page.
@@ -497,11 +567,47 @@ function W.EditorGroupFontColorTarget(scope, invoke)
     return EditorRGBTarget(W.GroupFontColorTarget(scope, true), invoke)
 end
 
+-- The two shared frame styles have their own default color. The first
+-- preview may create a style, so Cancel must restore its original link too.
+function W.CategoryFontColorTarget(scope)
+    local gp = GlobalPage()
+    local field = gp.FontCategories[scope]
+    local function Refresh() gp.ApplyFontsFor(scope, "MSUF2_FONT_COLOR") end
+    return {
+        label = "Default font color",
+        getRGB = function()
+            local base = gp.TextBase(scope)
+            return MSUF.MSUF_GetConfiguredFontColor(base.useCustomFontColor and base or gp.G())
+        end,
+        setRGB = function(r, g, b)
+            local base = gp.EditFontCategory(scope)
+            base.useCustomFontColor = true
+            base.fontColorCustomR, base.fontColorCustomG, base.fontColorCustomB = r, g, b
+            Refresh()
+        end,
+        captureState = function()
+            local base = gp.G()[field]
+            if type(base) ~= "table" or not base.enabled then return { linked = true, base = base } end
+            return { custom = base.useCustomFontColor, r = base.fontColorCustomR, g = base.fontColorCustomG, b = base.fontColorCustomB }
+        end,
+        restoreState = function(state)
+            local base = gp.G()[field]
+            if state.linked then gp.G()[field] = state.base
+            elseif type(base) == "table" then
+                base.useCustomFontColor = state.custom
+                base.fontColorCustomR, base.fontColorCustomG, base.fontColorCustomB = state.r, state.g, state.b
+            end
+            Refresh()
+        end,
+    }
+end
 local function DefaultFontTarget(scope, group, invoke)
     if group and GlobalPage().GroupFontRGB(scope) then
         if invoke then return W.EditorGroupFontColorTarget(scope, invoke) end
         return W.GroupFontColorTarget(scope, false)
     end
+    local category = GlobalPage().FontCategory(scope)
+    if category then return W.CategoryFontColorTarget(category) end
     return GlobalFontTarget(group and CurrentKind() == "status")
 end
 
@@ -534,6 +640,13 @@ local function AppendTargets(targets, additions)
     return targets
 end
 
+local function NativeColorKind()
+    local kind = CurrentModeKind()
+    if kind == "npc_name" then return "npc" end
+    if kind == "player_name" or kind == "group_name" then return "name" end
+    return kind
+end
+
 local function ResolveTextColorTargets()
     if not HasCapability("colors", true) then return {} end
     local settings, scope, kind = activeSettings or {}, CurrentModeScope(), CurrentKind()
@@ -557,6 +670,10 @@ local function ResolveTextColorTargets()
     end
     local group = IsGroupSettings(settings, scope)
     local mode = CurrentColorMode()
+    if mode == "CUSTOM" and not HasCustomColorMode() then
+        local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+        return { W.EditorTextColorTarget(scope, invoke, NativeColorKind()) }
+    end
     local targets
     if kind == "name" then
         targets = { DefaultFontTarget(scope, group) }
@@ -566,12 +683,6 @@ local function ResolveTextColorTargets()
             return targets
         end
         local unit, data = PreviewUnitData(settings)
-        -- Unit scopes gained the same CUSTOM name color group frames already had.
-        -- Offering the swatch only in that mode keeps the picker from listing a
-        -- color the frame is not currently using.
-        if mode == "CUSTOM" then
-            targets[#targets + 1] = CustomNameTarget(scope)
-        end
         if CurrentModeKind() == "npc_name" then
             targets[#targets + 1] = NPCColorTarget(ResolveNPCPreviewKind(unit, data))
         end
@@ -611,6 +722,15 @@ end
 local function BindDropdown(control, label, source, getter, setter)
     control._msuf2SkipHistoryCheckpoint = true
     control:SetOnValueChanged(function(value)
+        if value == "CUSTOM" and not HasCustomColorMode() then
+            local scope = CurrentModeScope()
+            local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+            W.PickEditorTextColor(control, scope, invoke, NativeColorKind(),
+                { title = CurrentColorModeLabel(), historySource = source }, function()
+                    if textQuickPopup and textQuickPopup:IsShown() then textQuickPopup:Refresh() end
+                end)
+            return
+        end
         local before = getter()
         if before == value then return end
         if RunChange(label, source, function() setter(value) end) and textQuickPopup and textQuickPopup.Refresh then textQuickPopup:Refresh() end

@@ -265,6 +265,7 @@ local chain = {
     "Shell/EditMode/MSUF_EditMode_Geometry.lua", "Kernel/MSUF_Util.lua",
     "State/MSUF_StateHelpers.lua", "State/MSUF_AuraDefaults.lua",
     "State/Defaults/MSUF_Defaults_Schema.lua", "State/MSUF_Defaults.lua", "State/Defaults/MSUF_Defaults_Auras.lua",
+    "State/Defaults/MSUF_Defaults_Migrations.lua",
     "Libs/MSUFUnitFrames/MSUF_UF_Layers.lua",
     "Auras3/MSUF_Auras3_Core.lua", "Auras3/MSUF_Auras3_IconShape.lua", "Game/Classic/Auras/MSUF_Auras3_DataShared.lua",
     "Game/Classic/Auras/MSUF_Auras3_Visuals.lua", "Game/Classic/Auras/MSUF_Auras3_Features.lua",
@@ -694,6 +695,41 @@ assert(bytes == 0, string.format("a refreshed party aura allocated %.1f bytes pe
 local function CombatRender() Update(target, "PLAYER_REGEN_DISABLED") end
 Record("combatRender", Instructions(CombatRender), BUDGET.combatRender)
 RecordNative("combatRender", CombatRender)
+
+-- A repeated stack layout may reuse its font, but a new shadow on the same
+-- face, a resized count, or invalidated media must still reach the label.
+do
+    local auras, lane = namespace.MSUF_Auras3, targetState.lanes.buff
+    local label = lane[1].Count
+    local shared = MSUF_DB.auras3.shared
+    local calls, x = 0, nil
+    label.SetShadowOffset = function(_, offset) calls, x = calls + 1, offset end
+    local function Layout()
+        auras._ClassicBackend.Buttons.ApplyButtonLayout(lane, lane[1], 1)
+    end
+    shared.stackTextShadow, shared.stackTextShadowDistance = true, 2
+    auras.InvalidateNativeVisualInputs()
+    Layout()
+    assert(calls == 1 and x == 2, "stack text did not pick up a new shadow")
+    Layout()
+    assert(calls == 1, "unchanged stack font repainted")
+    lane.config.stackSize = (lane.config.stackSize or 14) + 1
+    Layout()
+    assert(calls == 2 and label._msufFontRequestSize == lane.config.stackSize, "stack size stayed cached")
+    label._msufFontRequestPath = nil
+    Layout()
+    assert(calls == 3 and label._msufFontRequestPath, "cleared font request failed to retry")
+    local epoch = MSUF_FontApplyEpoch
+    MSUF_FontApplyEpoch = (epoch or 0) + 1
+    Layout()
+    assert(calls == 4 and label._msufFontRequestEpoch == MSUF_FontApplyEpoch, "late media registration stayed cached")
+    MSUF_FontApplyEpoch = epoch
+    Layout()
+    shared.stackTextShadow = false
+    auras.InvalidateNativeVisualInputs()
+    Layout()
+    assert(calls == 6 and x == 0, "stack text kept the previous shadow")
+end
 
 local steps = string.format("re-apply steps: target %d scans/%d configs, party %d scans/%d configs",
     targetReapplyScans, targetReapplyConfigs, partyReapplyScans, partyReapplyConfigs)

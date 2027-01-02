@@ -178,19 +178,30 @@ end
 
 local ApplyIconZoom = AuraPainter.IconZoom
 
-local function ApplyPreviewIconText(icon, unit, cfg, index, fontPath, fontFlags, r, g, b, useShadow)
+local function ApplyPreviewText(fs, size, style)
+    local cached = fontStyleCache[fs]
+    if cached and cached.style == style and cached.size == size then return end
+    if not cached then
+        cached = {}
+        fontStyleCache[fs] = cached
+    end
+    A3.ApplyAuraTextFont(fs, size, style)
+    cached.style, cached.size = style, size
+end
+
+local function ApplyPreviewIconText(icon, unit, cfg, index, fonts)
     cfg = cfg or ReadTextConfig(unit)
     local barOnly = cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
     local hideText = barOnly and MSUF.Client.IsClassic
     if icon.Icon then icon.Icon:SetShown(not barOnly) end
     if icon.Shade then icon.Shade:SetShown(not barOnly) end
     if icon.Count then
-        ApplyCachedFont(icon.Count, cfg.stackSize, fontPath, fontFlags, r, g, b, 1, useShadow)
+        ApplyPreviewText(icon.Count, cfg.stackSize, fonts.stackText)
         PlaceText(icon.Count, icon, cfg.stackAnchor, cfg.stackX, cfg.stackY)
         icon.Count:SetShown(not hideText and cfg.showStackCount ~= false)
     end
     if icon.CooldownText then
-        ApplyCachedFont(icon.CooldownText, cfg.cooldownSize, fontPath, fontFlags, r, g, b, 1, useShadow)
+        ApplyPreviewText(icon.CooldownText, cfg.cooldownSize, fonts.countdownText)
         PlaceText(icon.CooldownText, icon, cfg.cooldownAnchor, cfg.cooldownX or 0, cfg.cooldownY or 0)
         icon.CooldownText:SetShown(not hideText and cfg.showCooldownText ~= false)
     end
@@ -697,10 +708,7 @@ local function LayoutPreviewIcons(group, unit, kind, spec, cfg, metrics, textCfg
     local growthX, growthY = lane.growthX, lane.growthY
     local iconStyle, iconShape, shownIcons = lane.iconStyle, lane.iconShape, lane.shownIcons
     local padX, padY = PaddingInset(initialAnchor, lane.padding)
-    local fontPath, fontFlags, fontR, fontG, fontB, fontShadow
-    if not lane.auraBar then
-        fontPath, fontFlags, fontR, fontG, fontB, fontShadow = ReadGlobalFontStyle()
-    end
+    local fonts = not lane.auraBar and A3.GetAuraFontInputs()
     for i = 1, shownIcons do
         local icon = EnsureIcon(group, i)
         if icon._msufA3JoinedBarAlpha then
@@ -736,7 +744,7 @@ local function LayoutPreviewIcons(group, unit, kind, spec, cfg, metrics, textCfg
             if type(A3.ApplyAuraIconShape) == "function" then
                 A3.ApplyAuraIconShape(icon, iconShape, nil, icon.Icon, icon.Shade, icon.Swipe)
             end
-            ApplyPreviewIconText(icon, unit, textCfg, i, fontPath, fontFlags, fontR, fontG, fontB, fontShadow)
+            ApplyPreviewIconText(icon, unit, textCfg, i, fonts)
             local skinned = A3.ApplyIconStyleSkinned(icon, iconStyle, size, iconShape,
                 metrics and metrics.buttonHeight or size, metrics and metrics.buttonWidth or size)
             AuraPainter.SkinLayers(icon.Swipe, skinned)
@@ -843,6 +851,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
         .. "\030" .. tostring(lane.animateReflow)
         .. "\030" .. tostring(lane.animateAppearance)
         .. "\030" .. tostring(iconStyle and iconStyle.signature)
+        .. "\030" .. tostring(A3._nativeVisualInputRev)
     if lane.auraBar then
         local appearance = lane.auraBar.auraBarAppearance
         local visualRevision = A3._nativeColorInteraction and A3._nativeVisualInputRev or A3.GetNativeVisualSignature()

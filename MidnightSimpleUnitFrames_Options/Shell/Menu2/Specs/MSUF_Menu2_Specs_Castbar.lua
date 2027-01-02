@@ -100,6 +100,596 @@ local function BackendReason(unit)
     return function() return (M.UnitPage.EditorCastbarNotice(unit)) end
 end
 
+-- Castbar detail rows and the Player timers use the same choices. An empty
+-- selection follows the parent, including an explicit Off on that parent.
+local TEXT_STYLES = {
+    { key = "Outline", label = "Outline", row = "outline" },
+    { key = "Rendering", label = "Rendering", row = "rendering" },
+    { key = "Shadow", label = "Text shadow", kind = "toggle" },
+    { key = "ShadowOpacity", label = "Shadow opacity (%)", metric = true },
+    { key = "ShadowDistance", label = "Shadow distance", row = "shadowDistance", metric = true },
+}
+Specs.CastbarTextStyles = TEXT_STYLES
+local byKey = {}
+for _, def in ipairs(TEXT_STYLES) do byKey[def.key] = def end
+function Specs.CastbarTextChoices(key, inherit)
+    if key == "Shadow" then return nil end
+    local def = byKey[key]
+    if inherit == true and General().castbarTimerTextOwn ~= nil then inherit = "GLOBAL" end
+    local values = inherit and M.ValueTextList(def.metric and 0 or "", inherit == "GLOBAL" and "Global" or "Use castbar font") or {}
+    if def.row then
+        for _, item in ipairs(M.GlobalFontsParts.Rows[def.row].values) do
+            if not inherit and item.value == "NONE" then values[#values + 1] = { value = "", text = item.text }
+            else values[#values + 1] = item end
+        end
+    else
+        -- No repeated restyle of every active timer during a slider drag.
+        for n = 20, 100, 5 do values[#values + 1] = { value = n / 100, text = n .. "%" } end
+    end
+    return values
+end
+function Specs.CastbarShadowChoice(value)
+    if value == nil or value == "" then return "" end
+    return value and "ON" or "OFF"
+end
+function Specs.CastbarShadowValue(choice)
+    if choice == "" then return "" end
+    return choice == true or choice == "ON"
+end
+
+-- Native editors and the overview use the same effective state and the
+-- same compatibility prompt. Opening or dismissing it never changes a profile.
+local function NeedsRendering(value, resolve)
+    if value ~= true and value ~= "THICKOUTLINE" then return false end
+    local flags = resolve()
+    return flags:find("SLUG", 1, true) ~= nil
+end
+local function ChooseRendering(anchor, value, resolve, enabled, render, write)
+    if not anchor or not enabled() then return end
+    M.Widgets.ChooseShadowRendering(anchor, function(mode)
+        if not enabled() or not NeedsRendering(value, resolve) then return end
+        local label = M.Tr(value == true and "Text shadow" or "Thick Outline")
+        M.RunWithHistory(label, "menu:font-rendering:" .. label, function()
+            if render(mode, value) ~= false then write(value) end
+        end)
+    end)
+end
+
+local function ShadowRead(resolve)
+    local _, shadow = resolve()
+    return shadow == true
+end
+function Specs.BindTextChoice(decl, key, resolve, render)
+    local shadow = key == "Shadow"
+    if not shadow and key ~= "Outline" then return decl end
+    -- Thick Outline can also change the renderer and make shadow controls available.
+    decl.dependents = true
+    if shadow then
+        decl.kind, decl.switch, decl.row[1] = "toggle", true, "toggle"
+        decl.row.get = function() return ShadowRead(resolve) end
+    end
+    decl.afterBind = function(control, enabled)
+        local command = control._msuf2CommandAction
+        local function Active() return control._msuf2CommandAction == command and enabled() end
+        local function Sync()
+            if shadow then control:SetChecked(command.get()) else control:SetValue(command.get()) end
+        end
+        local function Commit(value)
+            command.set(value)
+            if Active() then Sync() end
+        end
+        if shadow then
+            local click = control:GetScript("OnClick")
+            control:SetScript("OnClick", function(self, ...)
+                if not NeedsRendering(true, resolve) then return click(self, ...) end
+                Sync()
+                ChooseRendering(self, true, resolve, Active, render, Commit)
+            end)
+        else
+            local select = control._msuf2OnValueChanged
+            control:SetOnValueChanged(function(value)
+                if not NeedsRendering(value, resolve) then return select(value) end
+                Sync()
+                ChooseRendering(control, value, resolve, Active, render, Commit)
+            end)
+        end
+    end
+    return decl
+end
+function Specs.TextChoiceField(field, key, resolve, render)
+    if key ~= "Shadow" and key ~= "Outline" then return field end
+    local write = field.set
+    if key == "Shadow" then
+        field.kind, field.get, field.values = "toggle", function() return ShadowRead(resolve) end, nil
+    end
+    field.chooseRendering = true
+    field.set = function(value, anchor)
+        if not NeedsRendering(value, resolve) then return write(value) end
+        ChooseRendering(anchor, value, resolve, field.enabled, render, write)
+    end
+    return field
+end
+
+local CAST_TEXTS = {
+    { part = "Castbar text", suffix = "SpellName", label = "Spell name", gate = "text", size = 0, reason = "MSUF2_CASTBAR_SPELL_SIZE" },
+    { part = "Castbar time", suffix = "Time", label = "Castbar time", gate = "time", size = 0, reason = "MSUF2_CASTBAR_TIME_SIZE" },
+    { part = "Cast target text", suffix = "TargetName", label = "Target name", gate = "targetName", size = 10,
+        reason = "MSUF2_CASTBAR_TARGET_NAME_SIZE" },
+}
+local FONT_FIELDS = { { key = "Font", label = "Font" } }
+for _, def in ipairs(TEXT_STYLES) do FONT_FIELDS[#FONT_FIELDS + 1] = def end
+local Layers = MSUF.FontLayers
+function Specs.LinkedTextOwner(row, label, own, change)
+    local function Enabled() return row.enabled == true end
+    return {
+        label = M.Tr(label), get = own, enabled = Enabled,
+        set = function(custom)
+            if not Enabled() or M.BlockCombatAction() or own() == custom then return end
+            M.RunWithHistory(row.label, "menu:font:" .. row.id .. ".Own", function() change(custom) end)
+        end,
+    }
+end
+
+local function StyleSource(g, base, gameplay)
+    if gameplay then return MSUF.GameplayText.Source(g, base) end
+    if base == "castbarTimerText" and MSUF.TimerBars then return MSUF.TimerBars.TextParent(g) end
+    return MSUF.Castbars.Visuals.TextStyleSource(g, base)
+end
+local function OwnStyle(g, base)
+    if base == "castbarTimerText" and g.castbarTimerTextOwn == nil then
+        -- Before the timer family existed its parent was the player clock.
+        -- Show that legacy override as Custom so Global can be selected now.
+        local source, prefix = MSUF.TimerBars.TextParent(g)
+        return Layers.Own(source, prefix)
+    end
+    return Layers.Own(g, base)
+end
+local function ReadStyle(base, def, general, gameplay)
+    local source, prefix = StyleSource(general or General(), base, gameplay)
+    local value = source[prefix .. def.key]
+    if def.key == "Shadow" then return Specs.CastbarShadowChoice(value) end
+    if def.metric then return tonumber(value) or 0 end
+    if not value or value == "GLOBAL" then return "" end
+    return value
+end
+local function ApplyTextStyle(base)
+    if base == "castbarTimerText" then
+        MSUF.TimerBars.Apply()
+        M.TimerBarPreview.Refresh()
+        return
+    end
+    M.RequestGeneralDomains("MSUF2_CASTBAR_TEXT_STYLE", GENERAL_OPTS)
+    if (base == "castbarText" or base == "gcdBarSpell" or base == "gcdBarTime") and M.CastbarGCDBarSupported() then
+        MSUF.Castbars.Config.Refresh()
+        MSUF.Castbars.GCD.ApplyDetachedFonts()
+        M.GlobalPage.RefreshCastPreview()
+    end
+    if base == "focusKickText" or base == "castbarText" and MSUF.Client.SupportsUnit("focus") then
+        M.GlobalPage.FocusKickTextChanged()
+    end
+end
+local function BeginStyle(g, base, revive)
+    local source, prefix = StyleSource(g, base)
+    Layers.Begin(g, base, source, prefix, revive)
+end
+local function WriteStyle(key, value, def, defer)
+    if M.BlockCombatAction() then return end
+    local g, base = General(), key:sub(1, -#def.key - 1)
+    if def.key == "Shadow" then value = Specs.CastbarShadowValue(value) end
+    if value == "" or value == 0 then
+        value = (def.key == "Font" or def.key == "Outline") and "GLOBAL" or nil
+    end
+    local relink = def.key == "Font" and value == "GLOBAL" and base ~= "castbarText" and base ~= "castbarTimerText"
+    if relink and not Layers.Own(g, base) then return end
+    return M.RunWithHistory(key, "general:" .. key, function()
+        if relink then
+            g[base .. "Own"] = false
+        else
+            BeginStyle(g, base)
+            g[key] = value
+        end
+        if not defer then ApplyTextStyle(base) end
+    end, "general")
+end
+local function TextEnabled(unit, text)
+    return M.UnitPage.FrameEnabled(unit) and MsufOn(unit) and not not FeatureOn(unit, text.gate)
+end
+local function GlobalFontValues() return M.GlobalPage.FontValues(true) end
+-- The first font choice returns the complete style to its parent, just like
+-- the owner switch. Preserve the dormant local style for a later Custom.
+function Specs.LinkedFontValues(label, source, prefix)
+    local items = GlobalFontValues()
+    local key = source and source[prefix .. "Font"]
+    items[1].text, items[1].translate = M.Tr(label), false
+    if key and key ~= "" and key ~= "GLOBAL" then items[1].fontPath = MSUF.MSUF_GetFontPathForKey(key) end
+    return items
+end
+local function FontValues()
+    return Specs.LinkedFontValues("Castbar text", StyleSource(General(), "castbarText"))
+end
+-- Slug temporarily reduces a thick outline. Show the effective choice while
+-- retaining the original value for the next rendering change.
+local function OutlineField(get, slug, inherit)
+    return function()
+        local value = get()
+        if value == "THICKOUTLINE" and slug() then return "OUTLINE" end
+        return value
+    end, function() return Specs.CastbarTextChoices("Outline", inherit) end
+end
+Specs.CastbarOutlineField = OutlineField
+local function StyleRow(env)
+    local setting, unit = env.setting, env.unit
+    local def, text = setting.castField, setting.castText
+    local key = DetailKey(unit, text.suffix .. def.key)
+    local function Resolve() return MSUF.Castbars.Visuals.ResolveTextStyle(General(), unit, text.suffix) end
+    local base = DetailKey(unit, text.suffix)
+    local get, values = function() return ReadStyle(base, def) end
+    if def.key == "Outline" then
+        get, values = OutlineField(get, function()
+            local flags = Resolve()
+            return flags:find("SLUG", 1, true)
+        end, "GLOBAL")
+    else values = def.key == "Font" and FontValues or Specs.CastbarTextChoices(def.key, "GLOBAL") end
+    local function Enabled()
+        if not TextEnabled(unit, text) then return false end
+        if not def.metric then return true end
+        local _, shadow = Resolve()
+        return shadow
+    end
+    local decl = { kind = "dropdown", values = values, enabled = Enabled, reason = BackendReason(unit),
+        dependents = def.key == "Rendering" or def.key == "Shadow",
+        row = { "dropdown", key, def.metric and 0 or "", { def.label, values, env.width }, scope = unit,
+            meta = M.UnitPage.SettingMeta(env.ctx, setting.stylePath, "general", key),
+            get = get,
+            write = { call = WriteStyle, keyOnly = true, args = { def } } } }
+    if def.key == "Font" then decl.row.meta.reapplySelection, decl.dependents = true, true end
+    return Specs.BindTextChoice(decl, def.key, Resolve, function(mode)
+        WriteStyle(DetailKey(unit, text.suffix .. "Rendering"), mode, byKey.Rendering, true)
+    end)
+end
+local textByPart = {}
+for _, text in ipairs(CAST_TEXTS) do
+    textByPart[text.part] = text
+    text.path = "castbar." .. text.suffix:lower() .. "."
+    for _, def in ipairs(FONT_FIELDS) do Specs.AddRow("unit." .. text.path .. def.key:lower(), StyleRow) end
+end
+function Specs.AddCastbarTextRows(part, scope)
+    local text = textByPart[part.key]
+    if not text then return end
+    local page = "uf_" .. scope
+    for _, def in ipairs(FONT_FIELDS) do
+        local path = text.path .. def.key:lower()
+        local id = "menu2." .. page .. ".unit." .. path
+        part.settings[#part.settings + 1] = { key = id, control = id, page = page, section = "castbar", group = "text",
+            savedKey = "general." .. DetailKey(scope, text.suffix .. def.key), kind = def.kind or "dropdown", label = def.label,
+            stylePath = path, castText = text, castField = def }
+    end
+end
+
+-- Text outside a unit castbar uses the same style controls. Keep the
+-- existing size and color owners, including the two combat-state colors.
+local HUD = {
+    gcdBarSpell = { path = "gcd.spell", label = "Spell name", gate = "showGCDBarSpell", example = "GCD" },
+    gcdBarTime = { path = "gcd.time", label = "Castbar time", gate = "showGCDBarTime", example = "0.8" },
+    focusKickText = { path = "focus.kick.style", label = "Focus interrupt tracker", gate = "enableFocusKickIcon",
+        size = "focusKickTextSize", min = 8, max = 24, example = "1.5", focus = true },
+    combatTimer = { label = "Combat Timer", gate = "enableCombatTimer", size = "combatFontSize",
+        colors = { "gameplay.timer" }, example = "1:23" },
+    combatState = { label = "Combat Enter/Leave", gate = "enableCombatStateText", size = "combatStateFontSize",
+        colors = { "gameplay.enter", "gameplay.leave" }, example = "+Combat" },
+}
+local EMPTY = {}
+local SIZE, COLOR = { key = "FontSize", label = "Font size" }, { key = "Color", label = "Text color" }
+local function HUDSource(role)
+    if role.colors then return M.EnsureDB().gameplay or EMPTY end
+    return General()
+end
+local function HUDEnabled(role, g)
+    if role.focus then return g.enableFocusKickIcon == true and M.UnitPage.FrameEnabled("focus") end
+    if role.colors then return g[role.gate] == true end
+    return g.showGCDBar == true and g.gcdBarDetached == true and g[role.gate] ~= false
+end
+local function HUDStyle(role, g)
+    local default
+    if not role.colors then default = role.focus == true end
+    return MSUF.MSUF_ResolveHUDTextStyle(g, role.base, General(), default)
+end
+local function HUDSize(role, g, effective)
+    local size = tonumber(g[role.size])
+    if role.colors then return size or 24 end
+    if role.focus then return size or ((tonumber(g.focusKickIconHeight) or 40) >= 48 and 14 or 12) end
+    if not effective then return size or 0 end
+    if size and size > 0 then return math.max(6, math.min(48, size)) end
+    return math.min(12, math.max(8, (tonumber(g.gcdBarHeight) or 12) - 2))
+end
+local function HUDColor(role, g)
+    if role.base == "combatState" then return MSUF.MSUF_GetCombatStateColors(g) end
+    local r, green, b = 1, 1, 1
+    if role.focus then r, green, b = MSUF.MSUF_GetConfiguredFontColor(g) end
+    return MSUF.MSUF_NormalizeRGB(g[role.base .. "Color"], r, green, b)
+end
+local function HUDWrite(key, value, role, def, apply)
+    if not role.colors and def ~= SIZE and def ~= COLOR then
+        local saved = def.key == "Shadow" and Specs.CastbarShadowChoice(General()[key]) or General()[key]
+        if def.key == "Shadow" and type(value) == "boolean" then value = Specs.CastbarShadowChoice(value) end
+        if def.key ~= "Font" and saved == value and Layers.Own(General(), role.base) then return end
+        return WriteStyle(key, value, def)
+    end
+    if def.key == "Shadow" then value = Specs.CastbarShadowValue(value) end
+    if value == "" or value == 0 then value = nil end
+    if role.colors then
+        return Specs.WriteGameplayText(role.base, key, value, apply or M.ApplyGameplay)
+    end
+    if not M.SetGeneralValue(key, value, "MSUF2_CASTBAR_TEXT_STYLE", GENERAL_OPTS) then return end
+    if role.focus then M.GlobalPage.FocusKickTextChanged()
+    else
+        MSUF.Castbars.Config.Refresh()
+        MSUF.Castbars.GCD.ApplyDetachedFonts()
+        M.GlobalPage.RefreshCastPreview()
+    end
+end
+-- Both writes run inside ChooseRendering's history action. Stage the renderer
+-- when the following style write will paint it. If Slug only masked an already
+-- saved choice, the renderer itself must do the single refresh.
+local function HUDRendering(role, mode, choice, apply)
+    local key = role.base .. "Rendering"
+    if not role.colors then
+        local source, base = StyleSource(General(), role.base)
+        local field = base .. (choice == true and "Shadow" or "Outline")
+        if source[field] ~= choice then
+            WriteStyle(key, mode, byKey.Rendering, true)
+            return
+        end
+    end
+    HUDWrite(key, mode, role, byKey.Rendering, apply)
+end
+local function HUDColorTarget(role)
+    local key = role.base .. "Color"
+    local function Write(v) HUDWrite(key, v, role, COLOR) end
+    return { label = M.Tr(COLOR.label), get = function() return HUDColor(role, General()) end,
+        set = function(r, g, b) Write({ r, g, b }) end,
+        captureState = function() return General()[key] end, restoreState = Write }
+end
+for base, role in pairs(HUD) do
+    role.base, role.size = base, role.size or (base .. "FontSize")
+    role.fields = {}
+    for _, def in ipairs(FONT_FIELDS) do role.fields[#role.fields + 1] = def end
+    if not role.focus and not role.colors then role.fields[#role.fields + 1] = SIZE end
+    if not role.colors then role.fields[#role.fields + 1] = COLOR end
+end
+Specs.HUDTexts = HUD
+local function CombatStateFonts()
+    return Specs.LinkedFontValues("Combat Timer", MSUF.GameplayText.Source(HUDSource(HUD.combatTimer), "combatTimer"))
+end
+local function CombatTimerFonts()
+    return Specs.LinkedFontValues("Global Font")
+end
+local function HUDFontValues(role)
+    if role.base == "combatState" then return CombatStateFonts end
+    return role.colors and CombatTimerFonts or FontValues
+end
+function Specs.HUDTextDeclaration(role, def, width, apply)
+    local key, kind = role.base .. def.key, def == SIZE and "slider" or def == COLOR and "color" or "dropdown"
+    local function Enabled()
+        local g = HUDSource(role)
+        if not HUDEnabled(role, g) then return false end
+        if not def.metric then return true end
+        local _, shadow = HUDStyle(role, g)
+        return shadow
+    end
+    local row = { kind, key, def.metric and 0 or "", { def.label },
+        write = { call = HUDWrite, keyOnly = true, args = { role, def, apply } } }
+    local decl = { kind = kind, row = row, enabled = Enabled, dependents = def.key == "Rendering" or def.key == "Shadow" }
+    if def == COLOR then
+        row[3], row.get = nil, function() return HUDColor(role, General()) end
+        row.write.convert = function(r, g, b) return { r, g, b } end
+        decl.state = function() return HUDColorTarget(role) end
+    elseif def == SIZE then
+        row[3], row[4] = 0, { def.label, 0, 48, 1, width }
+        row.get = function() return HUDSize(role, General()) end
+        row.write.round = true
+        row.tip = Specs.Tip(def.label, "0 = " .. M.Tr("Auto"), M.GlobalPage.CAST_TIP)
+    else
+        row.get = function() return ReadStyle(role.base, def, HUDSource(role), role.colors) end
+        if def.key == "Outline" then
+            row.get, decl.values = OutlineField(row.get, function()
+                local flags = HUDStyle(role, HUDSource(role))
+                return flags:find("SLUG", 1, true)
+            end, "GLOBAL")
+        elseif def.key == "Font" then decl.values, decl.dependents = HUDFontValues(role), true
+        else decl.values = Specs.CastbarTextChoices(def.key, "GLOBAL") end
+        row[4][2], row[4][3] = decl.values, width
+    end
+    return Specs.BindTextChoice(decl, def.key, function() return HUDStyle(role, HUDSource(role)) end,
+        function(mode, choice) HUDRendering(role, mode, choice, apply) end)
+end
+
+-- Global Font binds the same rows outside a unit editor. Keep the scope on
+-- the row, so switching the unit editor never retargets an open color picker.
+local CastText = {}
+CastText.__index = CastText
+local function CastStyle(row)
+    local g = General()
+    if row.family then
+        if row.base == "castbarTimerText" and g.castbarTimerTextOwn == nil then
+            return MSUF.Castbars.Visuals.ResolveTextStyle(g, "player", "Time")
+        end
+        return MSUF.Castbars.Visuals.ResolveTextStyle(g, nil, "", row.base)
+    end
+    return MSUF.Castbars.Visuals.ResolveTextStyle(g, row.unit, row.text.suffix)
+end
+function CastText:sample()
+    if self.hud then
+        local g = HUDSource(self.hud)
+        self.flags, self.shadow, self.shadowAlpha, self.distance = HUDStyle(self.hud, g)
+        self.r, self.g, self.b = HUDColor(self.hud, g)
+        self.alpha = self.hud.colors and math.max(0.7, math.min(1, tonumber(General().fontTextAlpha) or 1)) or 1
+        return
+    end
+    self.flags, self.shadow, self.shadowAlpha, self.distance, self.r, self.g, self.b, self.alpha =
+        CastStyle(self)
+end
+function CastText:savedValue()
+    local g = self.hud and HUDSource(self.hud) or General()
+    return g[self.base .. "Font"] or ""
+end
+function CastText:read(global)
+    local role, text, base = self.hud, self.text, self.base
+    local g = role and HUDSource(role) or General()
+    if role and role.colors then self.linked = not MSUF.GameplayText.Own(g, base)
+    else self.linked = not OwnStyle(g, base) end
+    self.value = ReadStyle(base, FONT_FIELDS[1], g, role and role.colors)
+    self.ownFace = not self.linked and self.value ~= ""
+    self.face = self.value ~= "" and self.value or global
+    self.source = M.Tr(self.linked and self.parentLabel or self.ownFace and "Custom font" or "Global Font")
+    if self.family then
+        self.enabled, self.size, self.ownStyle, self.ownColors = true, 14, false, false
+    elseif role then
+        self.enabled = HUDEnabled(role, g)
+        self.size = HUDSize(role, g, true)
+        self.ownStyle = role.colors and self.size ~= 24 or not role.colors and (tonumber(g[role.size]) or 0) > 0
+        self.ownColors = g[base .. "Color"] ~= nil
+        if role.colors then
+            local r, green, b, lr, lg, lb = HUDColor(role, g)
+            self.ownColors = r ~= 1 or green ~= 1 or b ~= 1 or lr ~= nil and (lr ~= 0.7 or lg ~= 0.7 or lb ~= 0.7)
+        end
+    else
+        local visuals = MSUF.Castbars.Visuals
+        self.enabled = TextEnabled(self.unit, text)
+        self.size = tonumber(g[base .. "FontSize"]) or text.size
+        self.ownStyle = self.size ~= text.size
+        if self.size == 0 then
+            self.size = (text.suffix == "Time" and visuals.ResolveTimeTextFontSize or visuals.ResolveSpellTextFontSize)(g, self.prefix)
+        end
+        self.ownColors = g[base .. "ColorR"] ~= nil and g[base .. "ColorG"] ~= nil and g[base .. "ColorB"] ~= nil
+    end
+    self.reason = not self.enabled and M.Tr("Unavailable with the current settings.") or nil
+    if not self.linked then
+        for _, def in ipairs(TEXT_STYLES) do
+            if ReadStyle(base, def, g, role and role.colors) ~= (def.metric and 0 or "") then self.ownStyle = true break end
+        end
+    end
+    self.hasColors = not self.family and self.enabled
+    self.custom = not self.linked or self.ownStyle or self.ownColors
+end
+function CastText:values()
+    if self.family then return GlobalFontValues() end
+    if self.hud then return HUDFontValues(self.hud)() end
+    return FontValues()
+end
+local function WriteField(row, def, value)
+    if not row.enabled or M.BlockCombatAction() then return end
+    M.RunWithHistory(row.label, "menu:font:" .. row.id .. "." .. def.key, function()
+        if row.hud then HUDWrite(def == SIZE and row.hud.size or row.base .. def.key, value, row.hud, def)
+        elseif def == SIZE then SetNumber(row.base .. def.key, value, row.text.reason)
+        else WriteStyle(row.base .. def.key, value, def) end
+    end)
+end
+function CastText:set(value) WriteField(self, FONT_FIELDS[1], value) end
+function CastText:colors()
+    if self.family then return {} end
+    if self.hud then
+        if self.hud.colors then return M.ResolveContextColorReferences(self.hud.colors, {}) end
+        return { HUDColorTarget(self.hud) }
+    end
+    local suffix = self.text.suffix
+    local color = M.ColorsPage.CastDetailState(self.unit, suffix)
+    local invoke = M.UnitEditorRows.ScopedInvoker("editorCastDetailUnit", self.unit)
+    color.label = M.Tr("Text color")
+    color.get = function() return invoke(M.AdvancedColorsParts.CastDetailRGB, suffix) end
+    color.set = function(r, g, b) invoke(M.AdvancedColorsParts.SetCastDetailRGB, suffix, r, g, b) end
+    return { color }
+end
+function CastText:fields()
+    self:sample()
+    local role = self.hud
+    local function Resolve()
+        if role then return HUDStyle(role, HUDSource(role)) end
+        return CastStyle(self)
+    end
+    local function Render(mode, choice)
+        if role then HUDRendering(role, mode, choice)
+        else WriteStyle(self.base .. "Rendering", mode, byKey.Rendering, true) end
+    end
+    local min, max = 0, 48
+    if role then min, max = role.min or (role.colors and 10 or 0), role.max or (role.colors and 64 or 48)
+    elseif self.text and self.text.size ~= 0 then min = 6 end
+    local fields = {}
+    if role and role.colors then
+        fields.owner = Specs.GameplayTextOwner(self)
+    else
+        fields.owner = Specs.LinkedTextOwner(self, self.parentLabel, function() return OwnStyle(General(), self.base) end,
+            function(custom)
+                local g = General()
+                if custom or self.base == "castbarTimerText" and g.castbarTimerTextOwn == nil then
+                    BeginStyle(g, self.base, custom)
+                end
+                if not custom then g[self.base .. "Own"] = false end
+                ApplyTextStyle(self.base)
+            end)
+    end
+    if not self.family then fields[1] = {
+        id = SIZE.key, kind = "slider", label = M.Tr(SIZE.label), min = min, max = max, step = 1,
+        get = function()
+            if role then return HUDSize(role, HUDSource(role)) end
+            return ReadNumber(self.base .. SIZE.key, self.text.size)
+        end,
+        set = function(v) WriteField(self, SIZE, v) end, enabled = function() return self.enabled end,
+    } end
+    for _, def in ipairs(TEXT_STYLES) do
+        if not def.metric or self.shadow then
+            fields[#fields + 1] = Specs.TextChoiceField({
+                id = def.key, kind = "dropdown", label = M.Tr(def.label), values = Specs.CastbarTextChoices(def.key, "GLOBAL"),
+                enabled = function()
+                    if not self.enabled then return false end
+                    if role then
+                        if not HUDEnabled(role, HUDSource(role)) then return false end
+                    elseif not self.family and not TextEnabled(self.unit, self.text) then return false end
+                    if not def.metric then return true end
+                    local _, shadow = Resolve()
+                    return shadow
+                end,
+                get = function()
+                    local value = ReadStyle(self.base, def, role and HUDSource(role), role and role.colors)
+                    return value == "THICKOUTLINE" and NeedsRendering(value, Resolve) and "OUTLINE" or value
+                end, set = function(v) WriteField(self, def, v) end,
+            }, def.key, Resolve, Render)
+        end
+    end
+    return fields
+end
+function Specs.AddCastTextFamily(rows, id, label, group, base, example)
+    rows[#rows + 1] = setmetatable({ id = id, family = true, group = M.Tr(group), label = M.Tr(label),
+        parentLabel = "Global Font", base = base, example = example }, CastText)
+end
+function Specs.CollectCastbarFonts(rows)
+    Specs.AddCastTextFamily(rows, "castbar.shared", "Castbar text", "Castbars", "castbarText", M.Tr("Spell name"))
+    for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
+        if MSUF.Client.SupportsUnit(unit) then
+            local label = M.Tr(unit:sub(1, 1):upper() .. unit:sub(2))
+            local prefix = Kit().prefix[unit]
+            for _, text in ipairs(CAST_TEXTS) do
+                rows[#rows + 1] = setmetatable({ id = "castbar." .. unit .. "." .. text.suffix, group = M.Tr("Castbars"),
+                    label = label .. " · " .. M.Tr(text.label), text = text, unit = unit, prefix = prefix, base = prefix .. text.suffix,
+                    parentId = "castbar.shared", parentLabel = "Castbar text",
+                    example = text.suffix == "Time" and "1.5 / 2.0" or M.Tr(text.label) }, CastText)
+            end
+        end
+    end
+    for _, base in ipairs({ "gcdBarSpell", "gcdBarTime", "focusKickText", "combatTimer", "combatState" }) do
+        local role = HUD[base]
+        if role.colors or role.focus and MSUF.Client.SupportsUnit("focus") or not role.focus and M.CastbarGCDBarSupported() then
+            local label = M.Tr(role.label)
+            if not role.focus and not role.colors then label = M.Tr("Player GCD bar") .. " · " .. label end
+            rows[#rows + 1] = setmetatable({ id = (role.colors and "gameplay." or "castbar.") .. base,
+                group = M.Tr(role.colors and "Gameplay" or "Castbars"), label = label,
+                parentId = not role.colors and "castbar.shared" or base == "combatState" and "gameplay.combatTimer" or nil,
+                parentLabel = base == "combatTimer" and "Global Font" or role.colors and "Combat Timer" or "Castbar text",
+                base = base, hud = role, example = role.example }, CastText)
+        end
+    end
+end
+
 -- General: Show interrupt, Show interrupter name, the provider, the size rows.
 local function ToggleRow(path, id, key, default, label, reason, enabled)
     Specs.AddRow("unit.castbar." .. path, function(env)

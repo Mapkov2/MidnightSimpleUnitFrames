@@ -13,10 +13,8 @@ local ClampNumber = dependencies.Platform.ClampNumber
 local DEFAULT_SHARED = dependencies.Schema.DEFAULT_SHARED
 local FrameLayers = dependencies.Platform.FrameLayers
 local Round = dependencies.Platform.Round
-local STANDARD_TEXT_FONT = dependencies.Platform.STANDARD_TEXT_FONT
 local FILE = "Auras3/Runtime/MSUF_Auras3_Runtime_DurationText.lua"
 -- Font and color services load in the Kernel and Runtime files before Auras3.
-local GetGlobalFontSettings = MSUF.Require("MSUF_GetGlobalFontSettings", FILE)
 local GetConfiguredFontColor = MSUF.Optional("MSUF_GetConfiguredFontColor")
 local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
 
@@ -33,14 +31,10 @@ function A3.RoundUpDurationText(lane)
     return not (auras and auras.shared and auras.shared.roundUpDurationText == false)
 end
 
-local function ResolveAuraFontSettings(A3)
-    local readFont = GetGlobalFontSettings
-    local gen = A3._nativeVisualInputRev or 0
-    if A3._auraFontCacheGen ~= gen or A3._auraFontCacheReader ~= readFont then
-        A3._auraFontCacheGen, A3._auraFontCacheReader = gen, readFont
-        local unusedSize
-        A3._auraFontPath, A3._auraFontFlags, A3._auraFontR, A3._auraFontG, A3._auraFontB, unusedSize, A3._auraFontShadow = readFont()
-    end
+local function AppendTextStyle(parts, style)
+    parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = tostring(style.path), tostring(style.key), style.flags
+    parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = tostring(style.r), tostring(style.g), tostring(style.b)
+    parts[#parts + 1], parts[#parts + 2] = tostring(style.shadow and style.opacity), tostring(style.shadow and style.distance)
 end
 
 local DISPEL_TYPES = { "Magic", "Curse", "Disease", "Poison", "Bleed" }
@@ -71,15 +65,18 @@ local function NativeVisualSignature(A3, MSUF)
     if A3._nativeColorInteraction then return A3._nativeVisualSignature end
     local rev = A3._nativeVisualInputRev or 0
     if A3._nativeVisualSignatureRev == rev then return A3._nativeVisualSignature end
-    ResolveAuraFontSettings(A3)
+    local fonts = A3.GetAuraFontInputs()
+    local font = fonts.font
     local general = GeneralSettings()
     local key = general and general.fontKey
     local roundUp = A3.RoundUpDurationText()
     local parts = {
         tostring(roundUp),
-        tostring(A3._auraFontPath), tostring(A3._auraFontFlags), tostring(A3._auraFontR), tostring(A3._auraFontG),
-        tostring(A3._auraFontB), tostring(A3._auraFontShadow), tostring(key), tostring(MSUF.LOCALE),
+        tostring(font[1]), tostring(font[2]), tostring(font[3]), tostring(font[4]),
+        tostring(font[5]), tostring(font[6]), tostring(key), tostring(MSUF.LOCALE),
     }
+    AppendTextStyle(parts, fonts.countdownText)
+    AppendTextStyle(parts, fonts.stackText)
     general = general or {}
     for _, name in ipairs(TIMER_FIELDS) do
         if name == "aurasCooldownTextSafeColor" then break end
@@ -114,25 +111,13 @@ local function NativeVisualSignature(A3, MSUF)
         local suffixes = {}
         for i = 1, #SUFFIX_KEYS do suffixes[SUFFIX_KEYS[i]] = MSUF.Translate and MSUF.Translate(SUFFIX_KEYS[i]) end
         local inputs = { token = token, general = saved, suffixes = suffixes, roundUpDurationText = roundUp,
-            font = { A3._auraFontPath, A3._auraFontFlags, A3._auraFontR, A3._auraFontG, A3._auraFontB, A3._auraFontShadow },
+            font = font, fontKey = key, countdownText = fonts.countdownText, stackText = fonts.stackText,
             durationColor = { r, g, b } }
         A3._nativeVisualInputs = A3._nativeVisualInputs or {}
         A3._nativeVisualInputs[token] = inputs
     end
     A3._nativeVisualSignatureRev, A3._nativeVisualSignature = rev, token
     return A3._nativeVisualSignature
-end
-
-local function NativeFontSettings(A3, lane)
-    local inputs = lane and lane._msufA3NativeVisualInputs
-    if inputs then
-        local font = inputs.font
-        return font[1], font[2], font[3], font[4], font[5], font[6], inputs.general.fontKey
-    end
-    ResolveAuraFontSettings(A3)
-    local general = GeneralSettings()
-    return A3._auraFontPath, A3._auraFontFlags, A3._auraFontR, A3._auraFontG, A3._auraFontB, A3._auraFontShadow,
-        general and general.fontKey
 end
 
 local function DurationVisualToken(A3, lane)
@@ -165,15 +150,15 @@ function A3.GetNativeVisualInputs()
     return A3._nativeVisualInputs[token]
 end
 
-local function ApplyFont(fs, size, lane)
+local function ApplyFont(fs, size, lane, role)
     if not fs then return end
-    local fontPath, fontFlags, r, g, b, useShadow, fontKey = NativeFontSettings(A3, lane)
-    fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    fontFlags = fontFlags or "OUTLINE"
+    local fonts = lane and lane._msufA3NativeVisualInputs or A3.GetAuraFontInputs()
     size = ClampNumber(size, 12, 6, 200)
-    ApplyResolvedFont(fs, fontPath, size, fontFlags, fontKey)
-    fs:SetTextColor(r or 1, g or 1, b or 1, 1)
-    if useShadow then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end
+    if role then return A3.ApplyAuraTextFont(fs, size, fonts[role]) end
+    local font = fonts.font
+    ApplyResolvedFont(fs, font[1], size, font[2], fonts.fontKey)
+    fs:SetTextColor(font[3], font[4], font[5], 1)
+    if font[6] then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end
 end
 
 -- Aura timer text format/color: a C-side NumericRuleFormatter plus a
@@ -486,7 +471,7 @@ local function ConfigureStandaloneAuraDurationText(owner, fs, lane, duration, en
         or owner._msufA3StandaloneDurationStyle ~= style then
         binding:Assign(template)
         binding:SetFontString(fs)
-        ApplyFont(fs, lane.cooldownSize)
+        ApplyFont(fs, lane.cooldownSize, lane, "countdownText")
         if type(fs.SetDrawLayer) == "function" then
             fs:SetDrawLayer("OVERLAY", FrameLayers.AURA_COOLDOWN_TEXT_DRAW_SUBLEVEL or 7)
         end

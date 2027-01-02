@@ -70,10 +70,11 @@ local COPY_TEXT_FIELDS = WL [[
     hpTextLeftOffsetX hpTextLeftOffsetY hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY
     powerTextLeftOffsetX powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX powerTextRightOffsetY
     hpPowerTextOverride
-    fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontOutline
+    fontOverride fontStyle savedFontStyle fontKey fontFamily boldText noOutline textBackdrop fontMonochrome fontSlug fontOutline
     fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha fontBaselineOffset
     useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
     colorPowerTextByType powerTextColorByType colorHealthTextByHealth
+    npcNameColorR npcNameColorG npcNameColorB healthTextColorR healthTextColorG healthTextColorB powerTextColorR powerTextColorG powerTextColorB
     nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat
     shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots
     hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize
@@ -300,12 +301,20 @@ local function CopyPowerBarFields(db, dst, src, srcKey, dstKey)
     end
     widthOwner.detachedPowerBarWidthMode = mode ~= "manual" and mode or nil
 end
--- Plain castbar keys by CASTBAR_FIELDS name; the Player castbar has no targetName, which is skipped.
+-- Plain castbar keys by CASTBAR_FIELDS name.
 local CASTBAR_COPY_FIELDS = WL "time icon text targetName timeFormat w h match"
 -- The fields and suffixes no default fills: without a value they are automatic, global or manual (match), so nil travels too.
 local CASTBAR_OPTIONAL = KSW [[
     match IconSize IconShape IconFrameLevelOffset SpellNameFontSize TimeFontSize GlowMode SpellNameColorR SpellNameColorG
     SpellNameColorB TimeColorR TimeColorG TimeColorB TargetNameColorR TargetNameColorG TargetNameColorB]]
+-- A missing text override means inherit, so copy its absence as well as an explicit false.
+for _, part in ipairs({ "SpellName", "Time", "TargetName" }) do
+    local suffixes = part == "TargetName" and CASTBAR_TARGET_NAME_COPY_SUFFIXES or CASTBAR_COPY_SUFFIXES
+    for _, field in ipairs({ "Own", "Font", "Outline", "Rendering", "Shadow", "ShadowOpacity", "ShadowDistance" }) do
+        local suffix = part .. field
+        suffixes[#suffixes + 1], CASTBAR_OPTIONAL[suffix] = suffix, true
+    end
+end
 local function CopyCastbarValue(g, sourceKey, destinationKey, optional)
     if not sourceKey or not destinationKey then return end
     local value = g[sourceKey]

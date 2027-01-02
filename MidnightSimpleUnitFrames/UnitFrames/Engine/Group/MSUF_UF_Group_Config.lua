@@ -352,13 +352,8 @@ local function ResolveNameTextOptions(kind, conf, draft, profile)
     -- A scope can explicitly turn off either shared NPC colour rule.
     text.nameNpcColor = NameColorFlag(conf, general, "npcNameRed")
     text.nameNpcClassColor = NameColorFlag(conf, general, "nameNpcClassColor")
+    text.nameNpcTint = Shared.ResolveNPCNameTint(general, conf)
   end
-  local healthTextColorMode = general and general.colorHealthTextByHealth
-  if FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then
-    healthTextColorMode = conf.colorHealthTextByHealth
-  end
-  text.healthColorByHealth = healthTextColorMode == true or healthTextColorMode == "HEALTH"
-  text.healthColorByClass = healthTextColorMode == "CLASS"
 
   local maxChars, noEllipsis, side
   if GF.ResolveNameTruncation then
@@ -394,7 +389,6 @@ local function IsPowerTextEnabled(kind, conf)
   return conf.showPowerText == true or conf.showPower == true
 end
 
-local ResolvePowerTextColorByType = Shared.ResolvePowerTextColorByType
 local ResolveTextSlotHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol
 
 local GetRole = GF.GetUnitGroupRole
@@ -1544,6 +1538,7 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     nameClassColor = nameTextOptions.nameClassColor == true,
     nameNpcColor = nameTextOptions.nameNpcColor == true,
     nameNpcClassColor = nameTextOptions.nameNpcClassColor == true,
+    nameNpcTint = nameTextOptions.nameNpcTint,
     nameColor = nameTextOptions.nameColor,
     nameAnchor = conf.nameBarEnabled == true and "TOP" or conf.nameAnchor or "LEFT",
     -- The name bar centres the name in its strip: like nameY below, the free
@@ -1559,8 +1554,6 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     nameShortenSide = nameSide,
     nameShortenDots = nameDots,
     hideNameOnDeadOffline = nameTextOptions.hideNameOnDeadOffline == true,
-    healthColorByHealth = nameTextOptions.healthColorByHealth == true,
-    healthColorByClass = nameTextOptions.healthColorByClass == true,
     healthLeft = healthLeft,
     healthCenter = healthCenter,
     healthRight = healthRight,
@@ -1611,7 +1604,6 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     powerCenterY = powerY + Num(conf.powerTextCenterOffsetY, 0),
     powerRightX = powerX + Num(conf.powerTextRightOffsetX, 0),
     powerRightY = powerY + Num(conf.powerTextRightOffsetY, 0),
-    powerColorByType = ResolvePowerTextColorByType(general, conf),
     shortNumbers = conf.powerFullValueShort ~= false,
   }
 end
@@ -1768,6 +1760,7 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
     nameTextOptions.nameColor.a = textAlpha
   end
   local textSpec = CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount)
+  Shared.ResolveValueTextColors(textSpec, general, conf, textAlpha)
   local status = CompileStatus(kind, conf, sampleCount, general)
   local group = CompileGroupVisuals(kind, conf, sampleCount, general)
   local alpha = Shared.CompileAlpha({}, conf, true)
@@ -1896,6 +1889,7 @@ local function RefreshFontDomain(kind, base, conf)
   base.showPowerText = IsPowerTextEnabled(kind, conf)
   local sampleCount = base._msufGFSampleCount
   base.text = ReplaceTableContents(base.text, CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount))
+  Shared.ResolveValueTextColors(base.text, general, conf, textAlpha)
   -- RaidGroupIndicator is part of the font apply mask, but its font size lives
   -- below status instead of the regular text domain. Keep the shared compiled
   -- table in place so existing frame specs and the menu preview see the new
@@ -1958,9 +1952,8 @@ local function RefreshColorDomain(kind, base, conf)
   text.nameNpcColor = nameTextOptions.nameNpcColor == true
   text.nameNpcClassColor = nameTextOptions.nameNpcClassColor == true
   text.nameColor = nameTextOptions.nameColor
-  text.healthColorByHealth = nameTextOptions.healthColorByHealth == true
-  text.healthColorByClass = nameTextOptions.healthColorByClass == true
-  text.powerColorByType = ResolvePowerTextColorByType(general, conf)
+  text.nameNpcTint = nameTextOptions.nameNpcTint
+  Shared.ResolveValueTextColors(text, general, conf, textAlpha)
   if oldHealthColorByHealth ~= (text.healthColorByHealth == true)
     or oldHealthColorByClass ~= (text.healthColorByClass == true)
     or oldPowerColorByType ~= (text.powerColorByType == true) then

@@ -113,19 +113,23 @@ local function OnAuraLeave(button)
     end
 end
 
---- The Fonts page's font, outline and shadow for the stack count and the
---- countdown. Their colours are their owners' (cfg.stackR, PaintCooldownTextColor).
-local function ApplyFont(fs, size)
-    if not fs then return end
-    -- Castbars_Core.lua owns the global font settings; it loads after this
-    -- file, before any aura button exists.
-    local fontPath, fontFlags, _, _, _, _, useShadow = MSUF.MSUF_GetGlobalFontSettings()
-    fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    fontFlags = fontFlags or "OUTLINE"
-    if fs.SetFont then fs:SetFont(fontPath, size or 14, fontFlags) end
-    if fs.SetShadowOffset then
-        if useShadow then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end
+-- The scan backend paints the lane's own number-indicator and threshold
+-- colors separately, after each FontString has its configured style.
+local function ApplyFont(fs, size, role)
+    if not (fs and fs.SetFont) then return end
+    local style = A3.GetAuraFontInputs()[role]
+    size = size or 14
+    -- Only our own stack label keeps its style. Recheck cleared or failed
+    -- requests, media changes and fallbacks through the normal font service.
+    if role == "stackText" and fs._msufA3StackFontStyle == style
+        and fs._msufFontRequestSize == size
+        and fs._msufFontRequestPath == style.path
+        and fs._msufFontRequestFlags == style.flags
+        and fs._msufFontRequestEpoch == (tonumber(MSUF_FontApplyEpoch) or 0) then
+        return
     end
+    A3.ApplyAuraTextFont(fs, size, style, true)
+    if role == "stackText" then fs._msufA3StackFontStyle = style end
 end
 
 --- The edge and centre stack anchors the group and custom container menus
@@ -189,7 +193,7 @@ local function ApplyCooldownTextLayout(cooldown, button, cfg)
     if cfg.showCooldownText == false then return end
     local fs = CooldownTextRegion(cooldown)
     if not fs then return end
-    ApplyFont(fs, cfg.cooldownSize)
+    ApplyFont(fs, cfg.cooldownSize, "countdownText")
     if fs.ClearAllPoints and fs.SetPoint then
         local anchor, x, y = cfg.cooldownAnchor or "CENTER", cfg.cooldownX or 0, cfg.cooldownY or 0
         if fs._msufA3Anchor ~= anchor or fs._msufA3X ~= x or fs._msufA3Y ~= y then
@@ -254,7 +258,7 @@ local function ApplyButtonLayout(lane, button, index)
             button.Count:Hide()
         else
             button.Count:Show()
-            ApplyFont(button.Count, cfg.stackSize)
+            ApplyFont(button.Count, cfg.stackSize, "stackText")
             PlaceStackText(button.Count, button, cfg)
             if button.Count.SetTextColor then
                 button.Count:SetTextColor(cfg.stackR or 1, cfg.stackG or 1, cfg.stackB or 1, 1)

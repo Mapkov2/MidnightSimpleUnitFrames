@@ -679,6 +679,91 @@ assert(#picker.savedHint:GetText() * 5 <= 328, "the hint does not fit on its lin
 picker:Finish(true)
 methods.GetUnboundedStringWidth = unbounded
 
+-- Choosing Custom color from Player while Target is expanded opens that one color directly.
+do
+    assert(mw:Select("opt_fonts"))
+    local fonts = assert(M.cache.opt_fonts.fontList)
+    local list = M.GlobalFontsParts.List
+    local player, target = fonts.byId.player, fonts.byId.target
+    list.Select(fonts, target, true)
+    mw:RunTimers()
+    list.OpenColors(fonts, player)
+    local field = fonts.fields["colors.player_name"]
+    local function Pick(value)
+        World.FireScript(field, "OnClick", "LeftButton")
+        assert(W.IsDropdownOpen(field))
+        field:SetValue(value)
+        field._msuf2OnValueChanged(value)
+        W.CloseDropdown()
+        mw:RunTimers()
+    end
+    Pick("CLASS")
+    assert(not W.IsColorContextPickerOpen() and field.read() == "CLASS")
+    local db = M.EnsureDB()
+    local old, shared, other = db.player.nameColorR, db.general.nameColorR, db.target.nameColorR
+    Pick("CUSTOM")
+    assert(panel and panel:IsShown(), "Global Font > Player > Custom color did not open the MSUF picker")
+    assert(#panel.owners == 1 and panel.owner._msuf2ColorLabel == "Custom name color")
+    panel:Apply(.21, .43, .65)
+    assert(db.player.nameColorR == .21 and field.read() == "CUSTOM")
+    World.FireScript(panel.cancel, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(field.read() == "CLASS" and db.player.nameColorR == old, "Cancel lost the previous mode or RGB")
+    Pick("CUSTOM")
+    panel:Apply(.31, .45, .67)
+    World.FireScript(panel.done, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(field.read() == "CUSTOM" and db.player.nameColorR == .31)
+    Pick("CUSTOM")
+    assert(panel:IsShown() and panel.owner:GetRGB() == .31, "reselect did not edit the saved tint")
+    panel:Finish(true)
+    mw:RunTimers()
+    assert(db.general.nameColorR == shared and db.target.nameColorR == other and fonts.selected == target)
+    assert(M.Undo(), "no picker undo")
+    mw:RunTimers()
+    assert(db.player.nameColorR == old and field.read() == "CLASS", "one undo must restore color and mode")
+    Pick("CUSTOM")
+    panel:Finish(false)
+    mw:RunTimers()
+    assert(field.read() == "CUSTOM", "Apply with unchanged RGB did not select Custom color")
+end
+
+-- The native All frames picker follows matching overrides exactly once. Cancel restores the old masks.
+do
+    local db = M.EnsureDB()
+    local player, focus = db.player, db.focus
+    db.general.colorHealthTextByHealth = false
+    player.fontOverride, player.fontStyle, player.colorHealthTextByHealth = false, { colorHealthTextByHealth = true }, false
+    focus.fontOverride, focus.fontStyle, focus.colorHealthTextByHealth = false, { colorHealthTextByHealth = true }, "CLASS"
+    local function HealthPicker()
+        local field = Rows.Show(mw, "all frames", function(row)
+            return row.control == "menu2.opt.fonts.global.colors.color.health.text.by.health"
+        end)
+        World.FireScript(field, "OnClick", "LeftButton")
+        assert(W.IsDropdownOpen(field))
+        field:SetValue("CUSTOM")
+        field._msuf2OnValueChanged("CUSTOM")
+        W.CloseDropdown()
+        assert(panel and panel:IsShown(), "missing All frames custom health picker")
+        panel:Apply(.13, .36, .72)
+        panel:Apply(.16, .37, .82)
+        mw:RunTimers()
+        assert(db.general.colorHealthTextByHealth == "CUSTOM" and not player.fontStyle.colorHealthTextByHealth,
+            "All frames picker left a matching override behind")
+        assert(focus.fontStyle.colorHealthTextByHealth and focus.colorHealthTextByHealth == "CLASS", "independent tint lost")
+    end
+    HealthPicker()
+    panel:Finish(true)
+    mw:RunTimers()
+    assert(player.fontStyle.colorHealthTextByHealth and db.general.colorHealthTextByHealth == false, "cancel lost the exact masks")
+    HealthPicker()
+    panel:Finish(false)
+    mw:RunTimers()
+    assert(M.Undo(), "missing All frames color undo")
+    mw:RunTimers()
+    assert(player.fontStyle.colorHealthTextByHealth and db.general.colorHealthTextByHealth == false, "undo split the shared tint")
+end
+
 -- Suite uses the German direction "Links" as an English key for chat links.
 do
     local locale = mw.core.L

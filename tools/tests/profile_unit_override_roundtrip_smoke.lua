@@ -9,9 +9,13 @@ end
 
 local source, destination = Login({}), Login({})
 local db = source.env.MSUF_DB
-for _, key in ipairs({ "gcdBarColorEnabled", "gcdBarColor" }) do
+for _, key in ipairs({ "gcdBarColorEnabled", "gcdBarColor", "gcdBarSpellColor", "gcdBarTimeColor", "focusKickTextColor" }) do
     assert(source.core.ProfileFields.GeneralSyncOwner(key) == "castbars", "GCD castbar sync lost " .. key)
     assert(source.core.ProfileFields.GeneralKeyInKind(key, "colors"), "GCD color export lost " .. key)
+end
+for _, key in ipairs({ "gcdBarSpellFont", "gcdBarTimeShadow", "focusKickTextShadowOpacity", "arenaCastTargetNameRendering" }) do
+    assert(source.core.ProfileFields.GeneralSyncOwner(key) == "castbars"
+        and source.core.ProfileFields.GeneralKeyInKind(key, "castbar"), "incorrect castbar style owner " .. key)
 end
 local fadeScopes = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
 local featureDefaults = { castbarFadeEnabled = false, castbarPlayerShowSpellRank = false, castbarPlayerShowTargetName = false,
@@ -27,6 +31,22 @@ db.general.castbarFadeEnabled, db.general.castbarPlayerShowSpellRank, db.general
 db.general.castbarPlayerTargetNameFontSize, db.general.castbarPlayerTargetNameOffsetX = 13, 0
 db.general.castbarPlayerTargetNameOffsetY = -9
 db.general.castbarTargetGlowMode = "OFF"
+db.general.castbarTargetTimeRendering, db.general.castbarTargetTimeShadow = "SHARP", false
+db.general.castbarPlayerTargetNameShadowOpacity, db.general.castbarPlayerTargetNameShadowDistance = .45, 2
+db.player.colorHealthTextByHealth, db.player.healthTextColorR = "CUSTOM", .38
+db.player.fontStyle = { colorHealthTextByHealth = true, healthTextColorR = true }
+db.focus.powerTextColorByType, db.focus.powerTextColorG = "CUSTOM", .53
+db.focus.fontStyle = { powerTextColorByType = true, powerTextColorG = true }
+-- Transfer a mixture of legacy sparse, linked and intentionally dormant text.
+db.general.unitFrameText = { enabled = true, fontKey = "ARIALN", textBackdrop = true, fontTextAlpha = .8 }
+db.general.groupFrameText = { enabled = false, fontKey = "FRIZQT", textBackdrop = false }
+db.target.textBackdrop, db.target.fontStyle = false, { textBackdrop = false }
+db.target.savedFontStyle = { textBackdrop = true, fontMonochrome = false }
+db.general.castbarTimerTextOwn, db.general.castbarTimerTextShadow = true, false
+db.general.castbarTimers = { feign = { timeOwn = false, timeShadow = true } }
+db.bars.classPowerTextStyles = { shared = { Own = true, Shadow = false }, mana = { Own = false, Shadow = true } }
+db.gameplay = db.gameplay or {}
+db.gameplay.combatTimerOwn, db.gameplay.combatStateOwn, db.gameplay.combatStateShadow = true, false, false
 db.general.gcdBarColorEnabled, db.general.gcdBarColor = true, { .21, .34, .55 }
 db.bars.classPowerTextAlign, db.target.eliteIconAnchor = "RIGHT", "NAMELEFT"
 local layout = db.auras3.perUnit.target.layout
@@ -36,6 +56,28 @@ local function CheckFeatureDefaults(world)
     assert(profile.player.fadeInOnShow == true and profile.target.fadeInOnShow == false, "explicit appearance overrides were lost")
     for _, scope in ipairs(fadeScopes) do assert(profile[scope].fadeInOnShow ~= nil, "roundtrip lacks fade default: " .. scope) end
     local g = profile.general
+    assert(g.castbarTargetTimeRendering == "SHARP" and g.castbarTargetTimeShadow == false
+        and g.castbarPlayerTargetNameShadowOpacity == .45 and g.castbarPlayerTargetNameShadowDistance == 2,
+        "castbar text overrides lost")
+    assert(profile.player.colorHealthTextByHealth == "CUSTOM" and profile.player.healthTextColorR == .38
+        and profile.player.fontStyle.healthTextColorR and profile.focus.powerTextColorByType == "CUSTOM"
+        and profile.focus.powerTextColorG == .53 and profile.focus.fontStyle.powerTextColorG,
+        "sparse text color ownership lost")
+    local target = world.core.UF.Config.CompileSpec("target", {})
+    assert(target.font == world.core.MSUF_GetFontPathForKey("ARIALN") and target.textColor.a == .8 and target.fontShadow,
+        "target failed to inherit the active unit family")
+    assert(profile.target.textBackdrop == false and profile.target.fontStyle.textBackdrop == false
+        and profile.target.savedFontStyle.textBackdrop and profile.target.savedFontStyle.fontMonochrome == false,
+        "a dormant text style or explicit false disappeared")
+    assert(g.groupFrameText.enabled == false and g.groupFrameText.textBackdrop == false,
+        "dormant group family was enabled or lost")
+    assert(g.castbarTimerTextOwn and g.castbarTimerTextShadow == false and g.castbarTimers.feign.timeOwn == false
+        and g.castbarTimers.feign.timeShadow, "timer ownership lost")
+    local resources = profile.bars.classPowerTextStyles
+    assert(resources.shared.Own and resources.shared.Shadow == false and resources.mana.Own == false and resources.mana.Shadow,
+        "resource inheritance was flattened")
+    assert(profile.gameplay.combatTimerOwn and profile.gameplay.combatStateOwn == false
+        and profile.gameplay.combatStateShadow == false, "gameplay text restyled on transfer")
     assert(g.castbarTargetGlowMode == "OFF" and g.gcdBarColorEnabled and g.gcdBarColor[2] == .34, "castbar overrides lost")
     assert(profile.bars.classPowerTextAlign == "RIGHT" and profile.target.eliteIconAnchor == "NAMELEFT", "text or elite anchor lost")
     local lane = profile.auras3.perUnit.target.layout

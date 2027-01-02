@@ -1088,6 +1088,494 @@ do
     assert(entries["498"].spells == "498,403876" and entries["403876"] == occupied and occupied.spells == "21562")
     M.ShowPrompt, mw.env.C_Spell, mw.env.C_UnitAuras = show, spells, auras
 end
+-- A castbar copy carries all text roles, including sparse overrides and explicit false.
+do
+    local copy = M.DeepCopy(db)
+    local g = copy.general
+    g.castbarPlayerSpellNameFont, g.castbarPlayerSpellNameOutline = "GLOBAL", "OUTLINE"
+    g.castbarPlayerTimeRendering, g.castbarPlayerTimeShadow = "SHARP", false
+    g.castbarPlayerTimeOwn, g.castbarTargetTimeOwn = false, true
+    g.castbarPlayerSpellNameOwn, g.castbarTargetSpellNameOwn = true, false
+    g.castbarPlayerTargetNameOwn, g.castbarTargetTargetNameOwn = nil, true
+    g.castbarPlayerTargetNameShadowOpacity, g.castbarPlayerTargetNameShadowDistance = .45, nil
+    g.castbarTargetTimeShadow, g.castbarTargetTargetNameShadowDistance = true, 2
+    assert(M.UnitPage.CopyUnitInto(copy, "player", "target", { castbar = true }))
+    assert(g.castbarTargetSpellNameFont == "GLOBAL" and g.castbarTargetSpellNameOutline == "OUTLINE"
+        and g.castbarTargetTimeRendering == "SHARP" and g.castbarTargetTimeShadow == false
+        and g.castbarTargetTargetNameShadowOpacity == .45 and g.castbarTargetTargetNameShadowDistance == nil,
+        "castbar copy lost a role or left the old shadow in place")
+    local function Saved(from, to)
+        from.fontFamily, from.fontStyle = "ARIALN", { fontFamily = false }
+        from.savedFontStyle, to.savedFontStyle = { fontFamily = true, textBackdrop = false }, { fontSlug = true }
+    end
+    local function Copied(from, to)
+        local saved = to.savedFontStyle
+        return saved and saved ~= from.savedFontStyle and saved.fontFamily and saved.textBackdrop == false
+            and saved.fontSlug == nil and to.fontFamily == "ARIALN" and to.fontStyle.fontFamily == false
+    end
+    Saved(copy.player, copy.target)
+    assert(M.UnitPage.CopyUnitInto(copy, "player", "target", { text = true }))
+    local party, raid = {}, {}
+    copy.gf_party, copy.gf_raid = party, raid
+    Saved(party, raid)
+    assert(M.GroupPage.CopyGroupSettings("party", "raid", { text = true }, copy))
+    assert(raid.savedFontStyle.fontSlug, "group layout copy touched the font switch")
+    assert(M.GroupPage.CopyGroupSettings("party", "raid", { font = true }, copy))
+    local cast = g.castbarTargetTimeOwn == false and g.castbarTargetSpellNameOwn == true
+        and g.castbarTargetTargetNameOwn == nil
+    local unit, group = Copied(copy.player, copy.target), Copied(party, raid)
+    assert(cast and unit and group, ("lost text ownership in copy: cast=%s unit=%s group=%s")
+        :format(tostring(cast), tostring(unit), tostring(group)))
+    party.savedFontStyle, copy.player.savedFontStyle = nil, nil
+    assert(M.GroupPage.CopyGroupSettings("party", "raid", { font = true }, copy))
+    assert(M.UnitPage.CopyUnitInto(copy, "player", "target", { text = true }))
+    assert(not raid.savedFontStyle and not copy.target.savedFontStyle, "copy retained a stale Custom mask")
+end
+-- The native editors and Global Font are two views of the same scoped fields. In particular,
+-- switching renderer must never discard a saved shadow or enable it while Slug is selected.
+local function ClickThickOutline(widget, expectChooser)
+    local thick
+    for _, button in ipairs(widget.buttons) do
+        if button._msuf2Value == "THICKOUTLINE" then thick = button break end
+    end
+    assert(thick and thick:IsEnabled() and thick._msuf2OnClickHandler, "missing styled thick outline button")
+    -- Bound the actual themed dispatch. Recursing into its proxy would otherwise play clicks forever.
+    local sound, count = M.Widgets.PlayMenuClickSound, 0
+    M.Widgets.PlayMenuClickSound = function()
+        count = count + 1
+        assert(count == 1, "thick outline re-entered the themed click proxy")
+    end
+    local ok, err = pcall(World.FireScript, thick, "OnClick", "LeftButton")
+    M.Widgets.PlayMenuClickSound = sound
+    assert(ok, err)
+    mw:RunTimers()
+    assert(count == 1, "thick outline bypassed the themed click handler")
+    if expectChooser then
+        local anchor = thick:IsVisible() and thick or widget._msuf2DropdownFace
+        assert(anchor and M.Widgets.IsDropdownOpen(anchor), "missing Slug outline renderer choice")
+        M.Widgets.CloseDropdown()
+    else
+        assert(widget._msuf2CommandAction.get() == "THICKOUTLINE", "thick outline click lost its selection")
+    end
+end
+if mw.core.Client.SupportsUnit("focus") then
+    db.focus.enabled = true
+    local ui = Editor("focus")
+    local _, rendering = Row(ui, "Text settings", "menu2.opt.fonts.global.text.style.rendering")
+    rendering._msuf2CommandAction.set("SMOOTH")
+    local _, outline = Row(ui, "Text settings", "menu2.opt.fonts.global.text.style.outline")
+    outline._msuf2CommandAction.set("OUTLINE")
+    ClickThickOutline(outline)
+    assert(db.focus.boldText and not db.focus.noOutline, "focus outline was not saved")
+end
+for _, key in ipairs({ "target", "gf_party" }) do
+    local conf = assert(db[key])
+    conf.enabled, conf.showName, conf.showHPText, conf.showPowerText = true, true, true, true
+    local ui = Editor(key)
+    local home = assert(ui.homes.byKey["Text style"], key .. " hides text style")
+    assert(home.byName.Font.open and home.byName.Shadow.open, key .. " hides shadow controls")
+    local function Font(suffix)
+        local _, widget = Row(ui, "Text settings", "menu2.opt.fonts.global.text.style." .. suffix)
+        assert(ui.homeKey == "Text style", key .. " opened the wrong text editor")
+        return widget
+    end
+    local function Set(suffix, value)
+        local widget = Font(suffix)
+        assert(widget._msuf2AppliedEnabled ~= false, key .. " disabled " .. suffix)
+        M.RunWithHistory(suffix, "editor:" .. key .. ":" .. suffix, function() widget._msuf2CommandAction.set(value) end)
+        mw:RunTimers()
+    end
+    Set("rendering", "SMOOTH")
+    ClickThickOutline(Font("outline"))
+    Set("shadow.enabled", false)
+    Click(Font("shadow.enabled"))
+    assert(conf.textBackdrop and Font("shadow.enabled"):GetChecked(), key .. " ordinary shadow click did not toggle on")
+    Set("shadow.opacity", 0.65)
+    Set("shadow.distance", 2)
+    assert(conf.textBackdrop and math.abs(conf.fontShadowOpacity - 0.65) < 0.001 and conf.fontShadowDistance == 2, key .. " shadow owner")
+    Set("shadow.enabled", false)
+    Set("rendering", "SLUG")
+    ClickThickOutline(Font("outline"), true)
+    assert(conf.fontSlug and not conf.textBackdrop, key .. " cancelling the outline chooser changed the style")
+    local shadow = Font("shadow.enabled")
+    assert(shadow._msuf2SwitchKnob and shadow._msuf2AppliedEnabled ~= false and not shadow:GetChecked(), key .. " locked Slug switch")
+    assert(Font("shadow.opacity")._msuf2AppliedEnabled == false, key .. " enabled Slug opacity")
+    local function Offer()
+        World.FireScript(shadow, "OnClick", "LeftButton")
+        assert(M.Widgets.IsDropdownOpen(shadow) and conf.fontSlug and not conf.textBackdrop, key .. " silently changed rendering")
+        return assert(shadow._msuf2DropdownListSelect)
+    end
+    Offer()
+    M.Widgets.CloseDropdown()
+    assert(conf.fontSlug and not conf.textBackdrop and not shadow:GetChecked(), key .. " changed style on cancel")
+    Offer()("SHARP")
+    M.Widgets.CloseDropdown()
+    mw:RunTimers()
+    assert(conf.fontMonochrome and not conf.fontSlug and conf.textBackdrop, key .. " missing resolved shadow")
+    assert(M.Undo(), key .. " missing combined shadow undo")
+    mw:RunTimers()
+    assert(db[key].fontSlug and not db[key].textBackdrop, key .. " shadow and renderer need multiple undos")
+    assert(M.Redo(), key .. " missing combined shadow redo")
+    mw:RunTimers()
+    conf = db[key]
+    assert(Font("shadow.distance")._msuf2CommandAction.get() == 2 and conf.textBackdrop, key .. " lost its shadow")
+    assert(Font("outline")._msuf2CommandAction.get() == "THICKOUTLINE", key .. " Slug discarded the saved outline")
+    Set("outline", "OUTLINE")
+    ClickThickOutline(Font("outline"))
+    assert(conf.fontMonochrome and not conf.fontSlug, key .. " thick outline changed Sharp rendering")
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local W, scope = M.Widgets, key == "gf_party" and "party" or key
+    local function Tint(suffix, mode, r, g, b)
+        local id = "menu2.opt.fonts.global.colors." .. suffix
+        local widget = Rows.Show(mw, scope, function(row) return row.control == id end)
+        local opened, finish, open = nil, nil, W.OpenColorContextPicker
+        W.OpenColorContextPicker = function(_, owners, _, first, done)
+            assert(#owners == 1 and owners[1] == first, id .. " selected a different color")
+            opened, finish = first, done
+        end
+        local before = conf[mode]
+        World.FireScript(widget, "OnClick", "LeftButton")
+        assert(W.IsDropdownOpen(widget), key .. " did not open " .. id)
+        widget:SetValue("CUSTOM")
+        widget._msuf2OnValueChanged("CUSTOM")
+        W.CloseDropdown()
+        W.OpenColorContextPicker = open
+        assert(opened and conf[mode] == before, key .. " " .. id .. " must open the picker before changing the mode")
+        opened._msuf2OnColorChanged(r, g, b)
+        if finish then finish(false) end
+        mw:RunTimers()
+        assert(conf[mode] == "CUSTOM" and widget._msuf2CommandAction.get() == "CUSTOM", key .. " lost its " .. mode)
+    end
+    Tint("color.health.text.by.health", "colorHealthTextByHealth", 0.1, 0.2, 0.3)
+    Tint("color.power.text.by.type", "colorPowerTextByType", 0.4, 0.5, 0.6)
+    Tint("npc.name", "nameNpcClassColor", 0.7, 0.8, 0.9)
+    local function Compile()
+        if key == "gf_party" then return mw.core.GF.CompileSpecFromConf("party", conf, 5, db.general, db) end
+        return mw.core.UF.Config.CompileSpec(key, {}, false, db)
+    end
+    local gp, parts = M.GlobalPage, M.GlobalFontsParts
+    local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", key)
+    local sibling = key == "target" and db.player or db.gf_raid
+    local other, shared = sibling.fontFamily, db.general.fontKey
+    local family
+    for _, font in ipairs(gp.FontValues(false)) do
+        if font.value ~= gp.SharedFontValue() then family = font.value break end
+    end
+    assert(family, "missing a second family in the media catalogue")
+    local setting, face = Row(ui, "Text settings", "menu2.opt.fonts.global.font.family")
+    assert(setting.savedKey == key .. ".fontFamily" and face._msuf2AppliedEnabled ~= false, key .. " disabled family override")
+    local map = M.FrameDefaultsOwn.Global("general.fontKey")
+    assert(setting.fontField == "fontFamily" and map and map[2] == setting.fontField and map[3] == setting.fontField,
+        key .. " lacks a frame-default link for its font family")
+    M.RunWithHistory("Font", "test:family:" .. key, function() face._msuf2CommandAction.set(family) end)
+    mw:RunTimers()
+    assert(invoke(parts.Rows.family.get) == family and Compile().font == mw.core.MSUF_GetFontPathForKey(family),
+        key .. " font selection did not reach the renderer")
+    assert(sibling.fontFamily == other and db.general.fontKey == shared, key .. " overwrote another font")
+    ui:RefreshSelection()
+    local holder = assert(ui.currentRows.widgets[setting.key])
+    assert(holder.styleDefault and holder.styleDefault:IsShown() and holder.styleCopy and holder.styleApplyAll,
+        key .. " omitted individual font actions")
+    local current, common = M.UnitEditorOverrides.CompareField(key, "font", "fontFamily")
+    assert(current == family and common == gp.SharedFontValue(), key .. " compared to the wrong shared font")
+    if not holder.styleApplyAll:IsShown() then World.FireScript(holder.styleDefault, "OnClick", "RightButton") end
+    Click(holder.styleApplyAll)
+    assert(gp.SharedFontValue() == family and db.general.fontFamily == nil and db[key].fontFamily == nil
+        and not M.FrameDefaultsOwn.Side(setting, key), key .. " did not promote the font to general.fontKey")
+    assert(M.Undo(), key .. " missing shared font undo")
+    mw:RunTimers()
+    conf = db[key]
+    assert(db.general.fontKey == shared and conf.fontFamily == family, key .. " font promotion lost its old scope")
+    ui:RefreshSelection()
+    Click(assert(ui.currentRows.widgets[setting.key].styleDefault))
+    assert(conf.fontFamily == nil and not (conf.fontStyle and conf.fontStyle.fontFamily), key .. " reset left a local family")
+    invoke(parts.Rows.family.set, family)
+    invoke(parts.Rows.family.set, "")
+    assert(face._msuf2CommandAction.get() == "" and conf.fontFamily == nil and Compile().font == mw.core.MSUF_GetFontPathForKey(shared),
+        key .. " did not return to the global font")
+    -- An explicitly selected face stays selected even when it happens to match today's default.
+    do
+        local prior = gp.SharedFontValue()
+        invoke(parts.Rows.family.set, prior)
+        local change = M.FrameDefaultsOwn.GlobalWrite("general.fontKey")
+        M.RunWithHistory("Font", "test:family-pin:" .. key, function()
+            if change then change(parts.Rows.family.set, family) else parts.Rows.family.set(family) end
+        end)
+        assert(gp.SharedFontValue() == family and conf.fontFamily == prior and invoke(parts.Rows.family.get) == prior,
+            key .. " All frames silently dropped an explicit matching face")
+        assert(M.Undo())
+        mw:RunTimers()
+        conf = db[key]
+        invoke(parts.Rows.family.set, "")
+    end
+    local spec = Compile()
+    local text = spec.text
+    assert(text.healthTextColor.r == 0.1 and text.powerTextColor.g == 0.5 and text.nameNpcTint.b == 0.9, key .. " mixed up text tints")
+    assert(not text.healthColorByHealth and not text.healthColorByClass and not text.powerColorByType, key .. " kept a dynamic color")
+    assert(spec.fontShadow and math.abs(spec.fontShadowAlpha - 0.65) < 0.001 and spec.fontShadowX == 2, key .. " shadow did not compile")
+    Tint("player.name", "nameColorMode", 0.8, 0.6, 0.4)
+    text = Compile().text
+    assert(text.nameColor.r == 0.8 and not text.nameNpcTint, key .. " custom name override must still own all names")
+end
+-- Native resource captions, the Global Font rows and the cold runtime resolver must share
+-- one sparse record. A disabled shadow and the absence of an override are distinct.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local bars, captions, byId = db.bars, {}, {}
+    bars.showClassPower, bars.showAltMana, bars.altManaTextEnabled = true, true, true
+    bars.playerHPBarEnabled, bars.playerHPBarTextEnabled, bars.playerHPBarUsePlayerText = true, true, true
+    bars.showIgnorePain, bars.showArcaneWindow = true, true
+    M.EditorSpecs.CollectClassPowerFonts(captions)
+    for _, caption in ipairs(captions) do
+        caption:read(db.general.fontKey)
+        byId[caption.id] = caption
+    end
+    local mana, health = assert(byId["classpower.mana"]), assert(byId["classpower.health"])
+    assert(mana.enabled and not health.enabled and health.mirror, "Player HP mirror must own its text")
+    local playerSize = db.player.hpFontSize
+    db.player.hpFontSize = 23
+    local player = mw.core.UF.Config.RefreshUnit("player")
+    health:sample()
+    assert(player.healthFontSize == 23 and health.size == player.healthFontSize,
+        "mirrored HP caption must use the compiled player health font size")
+    db.player.hpFontSize = playerSize
+    mw.core.UF.Config.RefreshUnit("player")
+    local function Widget(kind, field)
+        return Rows.Show(mw, "player", "bars.classPowerTextStyles." .. kind .. "." .. field)
+    end
+    local function Set(kind, field, value)
+        local widget = Widget(kind, field)
+        assert(widget._msuf2AppliedEnabled ~= false, "resource editor disabled " .. kind .. "." .. field)
+        widget._msuf2CommandAction.set(value)
+        mw:RunTimers()
+    end
+    local function Field(caption, key)
+        for _, field in ipairs(caption:fields()) do if field.id == key then return field end end
+        error(caption.id .. " has no field " .. key)
+    end
+    Set("mana", "Rendering", "SMOOTH")
+    Set("mana", "Outline", "NONE")
+    Set("mana", "Shadow", false)
+    assert(bars.classPowerTextStyles.mana.Shadow == false and Field(mana, "Shadow").get() == false,
+        "explicit resource shadow Off became inherited")
+    Field(mana, "Shadow").set(true)
+    Set("mana", "ShadowDistance", 2)
+    Set("mana", "ShadowOpacity", 0.65)
+    local tint = mana:colors()[1]
+    local before = tint.captureState()
+    tint.set(0.13, 0.27, 0.48)
+    mana:sample()
+    assert(mana.flags == "" and mana.shadow and mana.distance == 2 and math.abs(mana.shadowAlpha - 0.65) < 0.001,
+        "resource rendering or shadow did not reach the runtime")
+    -- The inspector folds colors into the three dots on the section header.
+    local ui = Rows.Open(mw, "player")
+    local part, color = Rows.Find(ui, "bars.classPowerTextStyles.mana.Color")
+    assert(color and ui:Reveal("player", part.key, color), "could not reveal the Alt mana text color")
+    mw:RunTimers()
+    local dots = assert(ui.colorDots and ui.colorDots[color], "Alt mana text has no color dots")
+    local offered = M.EditorRows.InPalette(ui, dots.dots.colors)
+    assert(dots:IsVisible() and offered[color], "Alt mana text tint missing from its visible palette")
+    local owners, swatch, open = nil, nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, targets, _, initial) owners, swatch = targets, initial end
+    World.FireScript(dots, "OnClick", "LeftButton")
+    M.Widgets.OpenColorContextPicker = open
+    assert(owners and #owners == #offered and swatch and swatch._msuf2ColorLabel == (offered[color].decl.colorLabel or color.label),
+        "Alt mana color dots did not select the text tint")
+    local r, g, b = swatch:GetRGB()
+    assert(r == 0.13 and g == 0.27 and b == 0.48 and mana.g == g, "resource picker and runtime differ")
+    swatch:SetRGB(0.6, 0.3, 0.1)
+    swatch._msuf2OnColorChanged(0.6, 0.3, 0.1)
+    mana:sample()
+    assert(mana.r == 0.6 and mana.g == 0.3 and mana.b == 0.1, "Alt mana dots missed the Global Font owner")
+    tint.restoreState(before)
+    assert(bars.classPowerTextStyles.mana.Color == nil, "cancel created an explicit white tint")
+    Set("mana", "Rendering", "SLUG")
+    mana:sample()
+    for _, field in ipairs(mana:fields()) do
+        assert(field.id ~= "ShadowDistance" and field.id ~= "ShadowOpacity", "resource Slug exposed shadow metrics")
+    end
+    assert(Widget("mana", "ShadowDistance")._msuf2AppliedEnabled == false, "resource Slug enabled the native shadow distance")
+    local toggle = Widget("mana", "Shadow")
+    assert(not mana.shadow and Field(mana, "Shadow").enabled()
+        and toggle._msuf2SwitchKnob and toggle._msuf2AppliedEnabled ~= false and not toggle:GetChecked(),
+        "resource Slug must suppress its shadow without locking the switch")
+    World.FireScript(toggle, "OnClick", "LeftButton")
+    assert(M.Widgets.IsDropdownOpen(toggle) and Field(mana, "Rendering").get() == "SLUG", "silent resource renderer change")
+    toggle._msuf2DropdownListSelect("SHARP")
+    M.Widgets.CloseDropdown()
+    mw:RunTimers()
+    mana:sample()
+    assert(mana.shadow and mana.distance == 2 and mana.flags == "MONOCHROME", "resource renderer lost shadow or outline")
+    local mirror = Rows.Show(mw, "player", "bars.playerHPBarUsePlayerText")
+    mirror._msuf2CommandAction.set(false)
+    mw:RunTimers()
+    Set("health", "Shadow", false)
+    assert(bars.classPowerTextStyles.health.Shadow == false and bars.classPowerTextStyles.mana.Shadow == true,
+        "Extra health and Alt mana captions share settings")
+    Set("resource", "Rendering", "SMOOTH")
+    local primary = byId["classpower.resource"]:colors()[1]
+    local saved = primary.captureState()
+    primary.set(0.13, 0.27, 0.48)
+    byId["classpower.resource"]:sample()
+    assert(byId["classpower.resource"].b == 0.48, "resource text missed the Colors owner")
+    primary.restoreState(saved)
+    if mw.core.Client.IsRetail and not mw.core.Client.IsForever then
+        Set("pain", "Size", 19)
+        Set("arcane", "Size", 21)
+        local arcane = assert(byId["classpower.arcane"])
+        assert(#arcane:colors() == 2 and Field(arcane, "Size").get() == 21 and Field(byId["classpower.pain"], "Size").get() == 19,
+            "resource duration sizes or Arcane warning color missing")
+    else
+        assert(not byId["classpower.pain"] and not byId["classpower.arcane"], "unavailable resource captions leaked to Classic")
+    end
+end
+-- The preview has room for either baseline extreme, even at the three-column breakpoint.
+do
+    local link = mw.core.SuiteLink
+    local hasPlates = link.HasNameplateFonts
+    link.HasNameplateFonts = function() return true end
+    assert(mw:Select("opt_fonts"))
+    local ui, list = assert(M.cache.opt_fonts.fontList), M.GlobalFontsParts.List
+    if not ui.plate then ui.revision = nil list.Refresh(ui) end
+    local width = ui.width
+    for _, row in ipairs({ ui.global, ui.byId.target }) do
+        list.Select(ui, row, true)
+        ui.width = 1498
+        for _, baseline in ipairs({ 4, -4 }) do
+            ui.baseline._msuf2CommandAction.set(baseline)
+            list.LayoutDetails(ui, row)
+            local top = -select(5, ui.sample:GetPoint(1))
+            assert(top >= ui.styleTitle:GetHeight() and (not ui.inherit:IsShown() or top >= ui.inherit:GetHeight())
+                and top + ui.sample:GetHeight() <= -ui.rendering._msuf2ContextLayoutY,
+                row.id .. " font preview overlaps its heading, reset or rendering field at " .. baseline)
+        end
+    end
+    ui.width = width
+    mw:RunTimers()
+    -- Drain the initial click's scheduled refresh before choosing a renderer.
+    local mana = assert(ui.byId["classpower.mana"])
+    list.Select(ui, mana, true)
+    local function Slot(kind, id)
+        for _, widget in pairs(ui.slots[kind]) do
+            if widget.field and widget.field.id == id then return widget end
+        end
+    end
+    local render = assert(Slot("dropdown", "Rendering"))
+    render._msuf2OnValueChanged("SLUG")
+    mw:RunTimers()
+    local toggle = assert(Slot("toggle", "Shadow"))
+    assert(not toggle:GetChecked() and not Slot("dropdown", "ShadowDistance"))
+    Click(toggle)
+    assert(toggle._msuf2DropdownListSelect)("SMOOTH")
+    M.Widgets.CloseDropdown()
+    mw:RunTimers()
+    assert(toggle:GetChecked() and Slot("dropdown", "ShadowDistance") and render:GetValue() == "SMOOTH",
+        "the overview did not repaint its renderer, switch and shadow metrics after the choice")
+    assert(not toggle.restore and ui.styleOwner:IsShown(), "two competing controls for shadow inheritance")
+    Click(ui.styleOwner.buttons[1])
+    assert(not ui.styleOwner.owner.get() and ui.selected.linked,
+        "the overview did not link back to the class resource style")
+
+    -- A mode change can reveal an already stored thick outline or shadow.
+    -- The second choice must still commit exactly once and repaint the editor.
+    local W, gp = M.Widgets, M.GlobalPage
+    local function Compatible(row, shadow)
+        list.Refresh(ui)
+        list.Select(ui, row, true)
+        mw:RunTimers()
+        local field = shadow and ui.shadow or ui.outline
+        assert(ui.rendering:GetValue() == "SLUG" and field._msuf2AppliedEnabled ~= false, row.id .. " locked inherited style")
+        World.FireScript(field, "OnClick", "LeftButton")
+        if not shadow then
+            assert(W.IsDropdownOpen(field))
+            field:SetValue("THICKOUTLINE")
+            field._msuf2OnValueChanged("THICKOUTLINE")
+            W.CloseDropdown()
+            mw:RunTimers()
+        end
+        local choose = assert(field._msuf2DropdownListSelect, row.id .. " did not offer compatible rendering")
+        local request, calls = M.RequestGeneralDomains, 0
+        M.RequestGeneralDomains = function(reason, opts)
+            if opts and opts.fonts and opts.fontScope == row.scope then calls = calls + 1 end
+            return request(reason, opts)
+        end
+        choose("SMOOTH")
+        M.RequestGeneralDomains = request
+        W.CloseDropdown()
+        mw:RunTimers()
+        assert(calls == 1, row.id .. " compatibility change applied " .. calls .. " times")
+        assert(ui.rendering:GetValue() == "SMOOTH" and ui.outline:GetValue() == "THICKOUTLINE"
+            and ui.shadow:GetChecked() and ui.distance:IsShown(), row.id .. " kept stale Slug constraints")
+    end
+    local function Slug(entry)
+        entry.fontSlug, entry.fontMonochrome, entry.boldText, entry.noOutline, entry.textBackdrop = true, false, true, false, true
+    end
+    Slug(db.general)
+    Compatible(ui.global)
+    Slug(db.target)
+    db.target.fontOverride, db.target.fontStyle = true, nil
+    Compatible(ui.byId.target)
+    Slug(db.general)
+    local plate = assert(ui.plate)
+    local function Dormant()
+        db.nameplates = { fontOverride = false, fontKey = "DORMANT", noOutline = true, fontMonochrome = true,
+            textBackdrop = false, fontShadowDistance = 1, fontColorR = .1, nameColorMode = "CUSTOM", nameColorR = .3,
+            nameMaxChars = 4, nameFormat = "CUT", enabled = false }
+        list.Refresh(ui)
+        list.Select(ui, plate, true)
+        assert(plate.enabled and plate.hasColors and not plate.master and plate.face == ui.global.face,
+            "dormant plate style blocked its first edit")
+    end
+    local function Restored()
+        local p = db.nameplates
+        assert(p.fontOverride == false and p.fontKey == "DORMANT" and p.noOutline and p.fontMonochrome
+            and p.textBackdrop == false and p.nameFormat == "CUT" and p.nameMaxChars == 4 and p.fontStyle == nil
+            and p.fontColorR == .1 and p.nameColorR == .3 and p.enabled == false, "cancel lost the saved nameplate style")
+    end
+    db.general.fontShadowDistance, db.general.nameFormat = 2, "FULL"
+    db.general.nameColorMode, db.general.nameColorR = "CUSTOM", .7
+    local function PlateSpec() return mw.core.UF.Config.ResolveNameplateFont({}) end
+    Dormant()
+    Compatible(plate)
+    local spec = PlateSpec()
+    assert(spec.fontShadow and spec.fontShadowX == 2 and spec.nameDisplayFormat == "FULL"
+        and spec.text.nameColor.r == .7 and db.nameplates.enabled == false, "inactive fields replaced the visible plate style")
+    assert(M.Undo(), "first nameplate edit needs one undo")
+    mw:RunTimers()
+    Restored()
+    Dormant()
+    Compatible(plate, true)
+    assert(db.nameplates.fontOverride and PlateSpec().fontShadow, "shadow did not take ownership")
+    Dormant()
+    local family
+    for _, font in ipairs(gp.FontValues(false)) do
+        if font.value ~= ui.global.face then family = font.value break end
+    end
+    plate.invoke(list.WriteFamily, plate, assert(family))
+    assert(PlateSpec().font == mw.core.MSUF_GetFontPathForKey(family) and plate.invoke(ui.rendering.def.get) == "SLUG"
+        and db.nameplates.enabled == false, "plate family revived dormant rendering or enabled a module")
+    Dormant()
+    Click(ui.own.buttons[2])
+    assert(db.nameplates.fontOverride and db.nameplates.fontKey == "DORMANT" and db.nameplates.noOutline
+        and not db.nameplates.textBackdrop and db.nameplates.nameMaxChars == 4, "explicit Custom lost its saved style")
+    Dormant()
+    list.OpenColors(ui, plate)
+    assert(ui.editColors._msuf2AppliedEnabled ~= false and ui.fields["colors.player_name"]._msuf2AppliedEnabled ~= false)
+    local color = assert(plate.invoke(list.CoreColors, plate)[1])
+    assert(color._msuf2ContextColorId == "font.default.nameplates" and color.isEnabled())
+    local state = color.captureState()
+    color.setRGB(.2, .4, .6)
+    assert(PlateSpec().textColor.b == .6 and PlateSpec().text.nameColor.r == .7 and db.nameplates.enabled == false)
+    color.restoreState(state)
+    Restored()
+    local custom = W.EditorTextColorTarget("nameplates", plate.invoke, "name")
+    state = custom.captureState()
+    custom.setRGB(.2, .5, .8)
+    assert(PlateSpec().text.nameColor.b == .8 and db.nameplates.fontOverride and not db.nameplates.noOutline)
+    custom.restoreState(state)
+    Restored()
+    link.HasNameplateFonts = hasPlates
+end
 -- Inspector disclosures use the clicked section, even when its part is already selected.
 do
     local motion, shift = db.general.reduceMotion, mw.env.IsShiftKeyDown

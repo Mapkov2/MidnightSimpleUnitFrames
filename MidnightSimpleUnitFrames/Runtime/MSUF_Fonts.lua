@@ -15,6 +15,50 @@ local MSUF_MarkFontApplyFailed = Require("MSUF_MarkFontApplyFailed", FILE)
 local GetLSM = Require("MSUF_GetSharedMedia", FILE)
 local table_insert = table.insert
 
+-- The six linked font attributes travel together. Size, colour and placement
+-- remain with the displayed text. Old profiles have only the sparse fields.
+local Layers = { fields = { "Font", "Outline", "Rendering", "Shadow", "ShadowOpacity", "ShadowDistance" } }
+MSUF.FontLayers = Layers
+local emptyStyle = {}
+local function StyleValue(value)
+    if value ~= "" and value ~= "GLOBAL" and value ~= 0 then return value end
+end
+local function HasStyle(record, prefix)
+    for _, field in ipairs(Layers.fields) do
+        if StyleValue(record[prefix .. field]) ~= nil then return true end
+    end
+    return false
+end
+function Layers.Own(record, prefix)
+    if not record then return false end
+    local own = record[prefix .. "Own"]
+    if own ~= nil then return own == true end
+    return HasStyle(record, prefix)
+end
+-- Return the record and prefix together. No profile writes or scratch tables
+-- when the renderer, an editor row or an inactive sample reads the style.
+function Layers.Source(record, prefix, parent, base)
+    if record then
+        local own = record[prefix .. "Own"]
+        if own == true or own == nil and (not parent or HasStyle(record, prefix)) then return record, prefix end
+    end
+    if parent and parent[base .. "Own"] ~= false then return parent, base end
+    return emptyStyle, ""
+end
+-- A direct edit begins with the displayed style. An explicit switch back to
+-- Custom revives the saved one. A saved false shadow is a real choice.
+function Layers.Begin(record, prefix, source, base, revive)
+    if record[prefix .. "Own"] == true then return end
+    -- Own=false can also mean a dormant Custom style with six global values.
+    -- An old sparse style is already local and needs no copy from its parent.
+    if not Layers.Own(record, prefix) and not (revive and record[prefix .. "Own"] == false) then
+        for _, field in ipairs(Layers.fields) do
+            record[prefix .. field] = StyleValue(source[base .. field])
+        end
+    end
+    record[prefix .. "Own"] = true
+end
+
 local FONT_LIST = {
     {
         key  = "FRIZQT",

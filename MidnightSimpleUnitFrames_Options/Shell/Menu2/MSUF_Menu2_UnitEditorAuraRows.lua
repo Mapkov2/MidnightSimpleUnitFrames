@@ -183,6 +183,7 @@ function Aura.ArrangeAppearance(parts)
         aurasPart.settings[#aurasPart.settings + 1] = style
     end
     if MSUF.Client.IsRetail then AddRounding(aurasPart, #aurasPart.settings + 1) end
+    M.EditorSpecs.AddAuraFontRows(aurasPart)
     -- 4. Any other row of a legacy part stays under the single Auras part (Blizzard's frames are Player's: AddBlizzardFrames).
     for _, row in ipairs(extraRows) do
         row.detailGroup = "Blizzard frames"
@@ -224,6 +225,9 @@ function Aura.AppearanceTarget(page, control, exact)
     local weapon = suffix == "appearance.native-flow.weapon-enchants"
     local skinOpen = suffix == "appearance.icon-skin.open"
     if skinOpen then return "menu2.auras3_styling.auras.style.appearance.icon-skin.open", nil end
+    if suffix:find("appearance.countdown-text.", 1, true) == 1 or suffix:find("appearance.stack-text.", 1, true) == 1 then
+        return "menu2.auras3_styling.auras.style." .. suffix, nil
+    end
     if not shape and not motion and not style and not hide and not weapon then return end
     if exact.prepareKind and exact.prepareKind ~= "auraStyleContainer" then return false end
     if hide or weapon then

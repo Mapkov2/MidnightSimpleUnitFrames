@@ -5,6 +5,7 @@ if not MSUF.Client.IsForever then return end
 local FILE = "Game/Forever/SwingTimer.lua"
 local Require = MSUF.Require
 local PixelLayoutRegion = Require("MSUF_PixelLayoutRegion", FILE)
+local ResolveFontShadowMetrics = Require("MSUF_ResolveFontShadowMetrics", FILE)
 local issecretvalue = issecretvalue
 local Swing = {}
 MSUF.SwingTimer = Swing
@@ -16,6 +17,7 @@ local DEFAULTS = {
     scale = 100, opacity = 100, x = 0, y = -220, texture = "MSUF Smooth",
     backgroundTexture = "", backgroundOpacity = 65, borderSize = 1,
     title = true, time = true, font = "", fontSize = 12, outline = "OUTLINE",
+    rendering = "SMOOTH", shadow = true, shadowOpacity = 1, shadowDistance = 1,
     display = "bar", direction = "RIGHT", fill = "elapsed", color = { 0.85, 0.65, 0.25 },
     textAlign = "AUTO", textX = 0, textY = 0,
     backgroundColor = { 0.08, 0.08, 0.08 }, borderColor = { 0, 0, 0 },
@@ -37,6 +39,7 @@ local LIMITS = {
     width = { 4, 1200 }, height = { 4, 400 }, scale = { 50, 200 }, opacity = { 0, 100 },
     x = { -2000, 2000 }, y = { -1200, 1200 }, backgroundOpacity = { 0, 100 },
     borderSize = { 0, 8 }, fontSize = { 6, 72 }, textX = { -300, 300 }, textY = { -200, 200 },
+    shadowOpacity = { 0.20, 1 }, shadowDistance = { 1, 2 },
     reachOpacity = { 0, 100 },
 }
 local frames, byType = {}, {}
@@ -787,10 +790,39 @@ local function StyleLane(main, off)
     StyleLaneSurface(main, off, off.Lane)
 end
 
+local function ResolveStyle(cfg)
+    local outline = cfg.outline or DEFAULTS.outline
+    local slug = cfg.rendering == "SLUG"
+    local mode = slug and "SLUG" or cfg.rendering == "SHARP" and "MONOCHROME"
+    if slug and outline == "THICKOUTLINE" then outline = "OUTLINE" end
+    local flags = mode and (outline ~= "" and outline .. "," .. mode or mode) or outline
+    local color = type(cfg.textColor) == "table" and cfg.textColor or DEFAULTS.textColor
+    local opacity, distance = ResolveFontShadowMetrics(cfg.shadowOpacity, cfg.shadowDistance)
+    return flags, not slug and cfg.shadow ~= false, opacity, distance, color[1], color[2], color[3], 1
+end
+-- Global Font can inspect a dormant hand without running DB's native migration.
+function Swing.ResolveTextStyle(hand)
+    local db = ProfileDB()
+    local cfg = db and db.swingTimers
+    local bar = type(cfg) == "table" and cfg[hand]
+    return ResolveStyle(type(bar) == "table" and bar or DEFAULTS)
+end
 local function StyleFonts(frame, cfg)
     local font = cfg.font ~= "" and cfg.font or Require("MSUF_GetFontPath", FILE)() or STANDARD_TEXT_FONT
-    frame.Title:SetFont(font, cfg.fontSize, cfg.outline)
-    frame.Time:SetFont(font, cfg.fontSize, cfg.outline)
+    local flags, shadow, opacity, distance = ResolveStyle(cfg)
+    frame.Title:SetFont(font, cfg.fontSize, flags)
+    frame.Time:SetFont(font, cfg.fontSize, flags)
+    if not shadow then distance = 0 end
+    if frame.shadowDistance ~= distance then
+        frame.Title:SetShadowOffset(distance, -distance)
+        frame.Time:SetShadowOffset(distance, -distance)
+        frame.shadowDistance = distance
+    end
+    if shadow and frame.shadowOpacity ~= opacity then
+        frame.Title:SetShadowColor(0, 0, 0, opacity)
+        frame.Time:SetShadowColor(0, 0, 0, opacity)
+        frame.shadowOpacity = opacity
+    end
 end
 
 function Swing.ApplyFonts()
@@ -1097,12 +1129,13 @@ end
 function Swing.Store(hand, key, value)
     local cfg = DB()
     if not cfg or not NAMES[hand] or DEFAULTS[key] == nil then return false end
+    if not Public(value) then return false end
     local limit = LIMITS[key]
     if limit then
         value = tonumber(value)
         if not value or value ~= value or value < limit[1] or value > limit[2] then return false end
         if key == "layer" and (value == 0 or value ~= math.floor(value)) then return false end
-        value = math.floor(value + 0.5)
+        if key ~= "shadowOpacity" then value = math.floor(value + 0.5) end
     elseif type(DEFAULTS[key]) == "boolean" then value = value == true
     elseif type(DEFAULTS[key]) == "table" then
         if type(value) ~= "table" then return false end
@@ -1119,6 +1152,7 @@ function Swing.Store(hand, key, value)
     if key == "direction" and value ~= "RIGHT" and value ~= "LEFT" and value ~= "UP" and value ~= "DOWN" then return false end
     if key == "textAlign" and value ~= "AUTO" and value ~= "LEFT" and value ~= "CENTER" and value ~= "RIGHT" then return false end
     if key == "outline" and value ~= "" and value ~= "OUTLINE" and value ~= "THICKOUTLINE" then return false end
+    if key == "rendering" and value ~= "SMOOTH" and value ~= "SHARP" and value ~= "SLUG" then return false end
     cfg[hand][key] = value
     return true
 end

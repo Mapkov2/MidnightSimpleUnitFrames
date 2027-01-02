@@ -1136,14 +1136,16 @@ end
 local function ApplyDirectTextColors(frame, text, base)
   if text.healthColorByHealth ~= true and text.healthColorByClass ~= true then
     local hpLeftDirectColor, hpRightDirectColor = HealthSlotDirectColors(text)
-    ApplyTextColor(frame.hpTextLeft, hpLeftDirectColor or base)
-    ApplyTextColor(frame.hpTextCenter, text.directHealthCenterColor or base)
-    ApplyTextColor(frame.hpTextRight, hpRightDirectColor or base)
+    local health = text.healthTextColor
+    ApplyTextColor(frame.hpTextLeft, health or hpLeftDirectColor or base)
+    ApplyTextColor(frame.hpTextCenter, health or text.directHealthCenterColor or base)
+    ApplyTextColor(frame.hpTextRight, health or hpRightDirectColor or base)
   end
   if text.powerColorByType ~= true then
-    ApplyTextColor(frame.powerTextLeft, text.directPowerLeftColor or base)
-    ApplyTextColor(frame.powerTextCenter, text.directPowerCenterColor or base)
-    ApplyTextColor(frame.powerTextRight, text.directPowerRightColor or base)
+    local power = text.powerTextColor
+    ApplyTextColor(frame.powerTextLeft, power or text.directPowerLeftColor or base)
+    ApplyTextColor(frame.powerTextCenter, power or text.directPowerCenterColor or base)
+    ApplyTextColor(frame.powerTextRight, power or text.directPowerRightColor or base)
   end
 end
 
@@ -1151,12 +1153,18 @@ local function RefreshAppliedTextColors(frame, spec, text)
   local rt = frame._msufTextRuntime
   local base = spec and spec.textColor
   if rt then
-    rt.textColorR = base and base.r or 1
-    rt.textColorG = base and base.g or 1
-    rt.textColorB = base and base.b or 1
+    local power = text and text.powerTextColor or base
+    rt.textColorR = power and power.r or 1
+    rt.textColorG = power and power.g or 1
+    rt.textColorB = power and power.b or 1
     rt.textColorA = base and base.a or 1
     rt.healthTextAlpha = rt.textColorA
     rt._textGradientPct = nil
+    if rt.inlineToT then
+      local inline = text and text.inlineToT
+      rt.inlineToT.targetNameNpcTint = inline and inline.targetNameNpcTint
+      rt.inlineToT.totNameNpcTint = inline and inline.totNameNpcTint
+    end
   end
   if text and text.directLayout == true then
     -- A cleared slot inherits the base color even when the layout is reused.
@@ -1172,7 +1180,8 @@ local function RefreshAppliedTextColors(frame, spec, text)
     -- The health-color updater is intentionally a no-op in the default color
     -- mode. Refresh that cold path here so font opacity changes cannot leave HP
     -- text on its previous alpha while name/power text already use the new one.
-    SetHealthTextColor(frame, rt, rt.textColorR, rt.textColorG, rt.textColorB, rt.textColorA)
+    local health = text.healthTextColor or base
+    SetHealthTextColor(frame, rt, health and health.r or 1, health and health.g or 1, health and health.b or 1, rt.textColorA)
   elseif UpdateHealthTextColor then
     UpdateHealthTextColor(frame, rt, frame.MSUFUnitKey)
   end

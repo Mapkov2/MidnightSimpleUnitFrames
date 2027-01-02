@@ -584,20 +584,13 @@ local function ContextNPCHealthTarget(context)
     return ContextNPCColor(type(kind) == "string" and kind or ContextReactionKind(context))
 end
 
-local function ContextNameColorFlags(key)
-    local general, conf = G(), DB()[key]
-    local classColor = general.nameClassColor == true
-    local npcColor = general.npcNameRed == true
-    local npcClassColor = general.nameNpcClassColor == true
-    if type(conf) == "table" and conf.fontOverride == true then
-        if conf.nameClassColor ~= nil then classColor = conf.nameClassColor == true end
-        if conf.npcNameRed ~= nil then npcColor = conf.npcNameRed == true end
-        if conf.nameNpcClassColor ~= nil then npcClassColor = conf.nameNpcClassColor == true end
-    end
-    -- ResolveToTInline intentionally inherits the Target frame's NPC-type text
-    -- switch for TARGET_NAME, TOT_NAME and AUTO.
-    local targetTypeColor = general.npcColorMode == "type" and general.npcTypeColorText ~= false
-    return classColor, npcColor or targetTypeColor, npcClassColor
+-- Edit the same record that supplies the inline text, including an inherited custom color.
+local function ContextInlineTint(key, kind)
+    local field = M.GlobalFontsParts.CustomTextColors[kind][1]
+    local scope = GP.FontColorOwner(key, nil, field) and key or "shared"
+    local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+    local tint = M.Widgets.EditorTextColorTarget(scope, invoke, kind)
+    return ContextTarget("text.inline_tot." .. scope .. "." .. kind, tint.label, tint.getRGB, tint.setRGB, tint)
 end
 
 local function ContextTextNPCKind(unit, key)
@@ -609,10 +602,19 @@ local function ContextTextNPCKind(unit, key)
     return type(kind) == "string" and kind or ContextReactionKind({ unit = unit })
 end
 
-local function ContextNameEntityTarget(unit, key, classColor, npcColor, npcClassColor, npcKey)
+local function ContextNameEntityTarget(unit, key, mode, npcKey)
     local exists = ContextUnitExists(unit)
     local preview = not exists and ContextPreviewUnitData(unit) or nil
-    local isPlayer = exists and ContextPlainUnitValue(UnitIsPlayer, unit) or (preview and preview.isPlayer)
+    local isPlayer
+    if exists then isPlayer = ContextPlainUnitValue(UnitIsPlayer, unit) else isPlayer = preview and preview.isPlayer end
+    local general = G()
+    local classColor, npcColor, npcClassColor, nameTint = MSUF.UF.Config.ResolveNameColorFlags(general, DB()[key])
+    if nameTint and (mode ~= "AUTO" or isPlayer == true) then return ContextInlineTint(key, "name") end
+    if not nameTint and isPlayer == false and GP.FontTextColorModeGetFor(key, "npc") == "CUSTOM" then
+        return ContextInlineTint(key, "npc")
+    end
+    -- ResolveToTInline takes the NPC-type switch from the Target frame.
+    npcColor = npcColor or general.npcColorMode == "type" and general.npcTypeColorText ~= false
     local classToken
     if exists then
         classToken = ContextUnitClassToken(unit)
@@ -826,27 +828,15 @@ local function RegisterUnitContextFactories()
         local scope = ContextValue(context and context.scope, context) or "shared"
         if type(globalPage.NormalizeScopeKey) == "function" then scope = globalPage.NormalizeScopeKey(scope) end
         if scope == "nameplates" then
-            local function Apply()
-                globalPage.ApplyFontsFor(scope, "MSUF2_CONTEXT_NAMEPLATE_FONT_COLOR")
-            end
-            local function Enabled()
-                return globalPage.FontOverrideGetFor(scope) == true
-            end
-            local state = ContextDBRowsState({ "nameplates" }, { "fontColorR", "fontColorG", "fontColorB" }, Apply)
-            state.isEnabled = Enabled
-            local nameplateFontScratch = {}
-            return ContextTarget("font.default.nameplates", "Default font color", function()
-                local color = MSUF.UF.Config.ResolveNameplateFont(nameplateFontScratch).textColor
-                return color.r, color.g, color.b
-            end, function(r, g, b)
-                if not Enabled() then return end
-                globalPage.FontScopeSetFor(scope, "fontColorR", r, nil, nil, true)
-                globalPage.FontScopeSetFor(scope, "fontColorG", g, nil, nil, true)
-                globalPage.FontScopeSetFor(scope, "fontColorB", b, nil, nil, true)
-                Apply()
-            end, state)
+            local target = M.Widgets.NameplateFontColorTarget()
+            return ContextTarget("font.default.nameplates", target.label, target.getRGB, target.setRGB, target)
         end
-        if not globalPage.GroupFontRGB(scope) then return CONTEXT_COLOR_FACTORIES["font.global"]() end
+        if not globalPage.GroupFontRGB(scope) then
+            local category = globalPage.FontCategory(scope)
+            if not category then return CONTEXT_COLOR_FACTORIES["font.global"]() end
+            local target = M.Widgets.CategoryFontColorTarget(category)
+            return ContextTarget("font.default." .. category, target.label, target.getRGB, target.setRGB, target)
+        end
         local target = M.Widgets.GroupFontColorTarget(scope)
         return ContextTarget("font.default." .. scope, target.label, target.getRGB, target.setRGB, target)
     end)
@@ -858,7 +848,8 @@ local function RegisterUnitContextFactories()
             local unit = "targettarget"
             local exists = ContextUnitExists(unit)
             local preview = not exists and ContextPreviewUnitData(unit) or nil
-            local isPlayer = exists and ContextPlainUnitValue(UnitIsPlayer, unit) or (preview and preview.isPlayer)
+            local isPlayer
+            if exists then isPlayer = ContextPlainUnitValue(UnitIsPlayer, unit) else isPlayer = preview and preview.isPlayer end
             if isPlayer ~= false then return CONTEXT_COLOR_FACTORIES["font.global"]() end
             return ContextNPCColor(ContextTextNPCKind(unit, "targettarget"))
         end
@@ -871,9 +862,7 @@ local function RegisterUnitContextFactories()
             -- TOT_NAME instead uses the Target-of-Target frame's own name rules.
             unit, key = "targettarget", mode == "TOT_NAME" and "targettarget" or "target"
         end
-        local classColor, npcColor, npcClassColor = ContextNameColorFlags(key)
-        return ContextNameEntityTarget(unit, key, classColor, npcColor, npcClassColor,
-            unit == "targettarget" and "targettarget" or key)
+        return ContextNameEntityTarget(unit, key, mode, unit == "targettarget" and "targettarget" or key)
     end)
 end
 local CAST_DETAIL_PREFIX = {

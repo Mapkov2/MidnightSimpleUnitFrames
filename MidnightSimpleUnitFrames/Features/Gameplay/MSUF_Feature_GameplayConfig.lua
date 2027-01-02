@@ -142,6 +142,52 @@ do
     end
 end
 
+-- Enter/leave text follows the combat timer even when the timer is hidden.
+-- Earlier profiles have no owner flag. An explicit shadow Off is a local style.
+local Layers = MSUF.FontLayers
+local GameplayText = { Own = Layers.Own }
+MSUF.GameplayText = GameplayText
+function GameplayText.Source(g, base)
+    if base == "combatState" then return Layers.Source(g, base, g, "combatTimer") end
+    return Layers.Source(g, base)
+end
+
+local function ResolveHUDTextStyle(record, prefix, general, defaultShadow)
+    local outline = record[prefix .. "Outline"]
+    if not outline or outline == "" or outline == "GLOBAL" then
+        outline = general.noOutline and "NONE" or general.boldText and "THICKOUTLINE" or "OUTLINE"
+    end
+    local rendering = record[prefix .. "Rendering"]
+    local inherit = not rendering or rendering == "" or rendering == "GLOBAL"
+    local slug = rendering == "SLUG" or inherit and general.fontSlug == true
+    local flags = Require("MSUF_ComposeFontFlags", FILE)(outline,
+        rendering == "SHARP" or inherit and general.fontMonochrome == true, slug)
+    local enabled = record[prefix .. "Shadow"]
+    if enabled == nil then enabled = defaultShadow end
+    if enabled == nil then enabled = general.textBackdrop ~= false end
+    local metrics = Require("MSUF_ResolveFontShadowMetrics", FILE)
+    local opacity, distance = metrics(general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
+    local alpha, offset = record[prefix .. "ShadowOpacity"], record[prefix .. "ShadowDistance"]
+    if alpha or offset then opacity, distance = metrics(alpha, offset, nil, opacity, distance) end
+    return flags, enabled == true and not slug, opacity, distance
+end
+-- The detached GCD and the focus tracker have their own FontStrings too.
+-- Reads are side-effect free so the font overview never seeds a disabled HUD.
+function MSUF.MSUF_ResolveHUDTextStyle(record, prefix, general, defaultShadow)
+    if prefix == "combatState" or prefix == "combatTimer" then
+        record, prefix = GameplayText.Source(record, prefix)
+    else
+        local visuals = MSUF.Castbars and MSUF.Castbars.Visuals
+        if visuals and visuals.TextStyleSource then
+            local source, base = visuals.TextStyleSource(record, prefix)
+            -- Only untouched legacy GCD and focus text keeps its native shadow default.
+            if base ~= prefix or record[prefix .. "Own"] ~= nil then defaultShadow = nil end
+            record, prefix = source, base
+        end
+    end
+    return ResolveHUDTextStyle(record, prefix, general, defaultShadow)
+end
+
 local function GetGameplayFontSettings(kind)
     local gGameplay = EnsureGameplayDefaults()
 
@@ -150,7 +196,9 @@ local function GetGameplayFontSettings(kind)
 
     local fontPath
 
-    local fontKey = general.fontKey
+    local source, prefix = GameplayText.Source(gGameplay, kind == "timer" and "combatTimer" or kind == "state" and "combatState" or "")
+    local fontKey = source[prefix .. "Font"]
+    if not fontKey or fontKey == "" or fontKey == "GLOBAL" then fontKey = general.fontKey end
     if fontKey and fontKey ~= "" then
         fontPath = Require("MSUF_GetFontPathForKey", FILE)(fontKey)
     end
@@ -169,19 +217,7 @@ local function GetGameplayFontSettings(kind)
         fontPath = ResolveFontPath("Fonts/FRIZQT__.TTF", general.fontSize or 14, "")
     end
 
-    local flags
-    if general.noOutline then
-        flags = ""
-    elseif general.boldText then
-        flags = "THICKOUTLINE"
-    else
-        flags = "OUTLINE"
-    end
-    if general.fontSlug then
-        flags = flags == "" and "SLUG" or "OUTLINE,SLUG"
-    elseif general.fontMonochrome then
-        flags = flags ~= "" and (flags .. ",MONOCHROME") or "MONOCHROME"
-    end
+    local flags, useShadow, opacity, distance = ResolveHUDTextStyle(source, prefix, general)
 
     local colorKey = (general.fontColor or "white"):lower()
     local colors = Optional("MSUF_FONT_COLORS")
@@ -208,10 +244,7 @@ local function GetGameplayFontSettings(kind)
         effSize = math.floor(baseSize * 1.6 + 0.5)
     end
 
-    local useShadow = not (general and general.textBackdrop == false)
-        and not tostring(flags or ""):upper():find("SLUG", 1, true)
-
-    return fontPath, flags, fr, fg, fb, effSize, useShadow
+    return fontPath, flags, fr, fg, fb, effSize, useShadow, opacity, distance
 end
 
 local function _MSUF_NormalizeRGB(tbl, dr, dg, db)

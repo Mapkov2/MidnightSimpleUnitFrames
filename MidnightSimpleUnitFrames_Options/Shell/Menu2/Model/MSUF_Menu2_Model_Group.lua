@@ -407,6 +407,7 @@ local GF_COPY_CATEGORIES = {
             dispelOverlayOnHealth dispelOverlayAlpha dispelOverlayTrigger dispelOverlayLayer dispelOverlayStrata]], prefix = WL [[dispelSymbol]] },
     { key = "text", label = "Text and name", keys = WL [[showName hideNameOnDeadOffline deadSkull nameFontSize nameAnchor
             nameOffsetX nameOffsetY nameTextLayer nameColorMode nameColorR nameColorG nameColorB npcNameRed nameNpcClassColor
+            npcNameColorR npcNameColorG npcNameColorB
             nameBarR nameBarG nameBarB nameBarAlpha
             textLeftCustom textCenterCustom textRightCustom powerTextLeftCustom powerTextCenterCustom powerTextRightCustom
             nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat showHPText hpFontSize textLeft textCenter textRight
@@ -422,9 +423,11 @@ local GF_COPY_CATEGORIES = {
             powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX
             powerTextRightOffsetY]] },
     -- Every key the group font override resolves (GroupFrames/MSUF_GroupFrames_DB_Text.lua).
-    { key = "font", label = "Font override", keys = WL [[fontOverride fontStyle fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
-        textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength useGlobalFontColor fontR fontG fontB
-        colorHealthTextByHealth colorPowerTextByType powerTextColorByType]] },
+    { key = "font", label = "Font override", keys = WL [[fontOverride fontStyle savedFontStyle fontFamily fontOutline fontMonochrome
+        fontSlug fontTextAlpha fontBaselineOffset textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength
+        useGlobalFontColor fontR fontG fontB
+        colorHealthTextByHealth colorPowerTextByType powerTextColorByType
+        healthTextColorR healthTextColorG healthTextColorB powerTextColorR powerTextColorG powerTextColorB]] },
     { key = "range", label = "Range fade", keys = WL [[rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha]] },
     { key = "indicators", label = "Status and indicators", keys = GF_INDICATOR_COPY_FIELDS, prefix = WL [[si_ statusIcon indicator]],
         colors = WL [[groupBorderR groupBorderG groupBorderB groupBorderA]] },

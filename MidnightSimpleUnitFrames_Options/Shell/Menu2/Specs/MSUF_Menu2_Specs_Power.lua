@@ -890,6 +890,292 @@ local function PickerRow(name, label, values, get, set, enabled)
     end)
 end
 
+-- The player resource tabs and Global Font share these owners, including the
+-- existing size keys, the Colors-page resource swatch and the player HP mirror.
+local CAPTIONS = {
+    { kind = "resource", label = "Class resource text", part = "Class resource", prefix = "style.text.resource.",
+        size = "classPowerFontSize", default = 16, max = 32, gate = "cp", example = "4 / 5" },
+    { kind = "mana", label = "Alt mana bar", part = "Alt mana bar", prefix = "alternative_mana.text.caption.",
+        size = "altManaTextSize", default = 12, max = 48, gate = "altText", example = "67%" },
+    { kind = "health", label = "Extra health bar", part = "Extra health bar", prefix = "player_hp.text.caption.",
+        size = "playerHPBarTextSize", default = 14, max = 48, gate = "hpCustom", example = "36,420" },
+}
+if MSUF.Client.IsRetail and not MSUF.Client.IsForever then
+    CAPTIONS[4] = { kind = "pain", label = "Ignore Pain duration", part = "Class resource", prefix = "resource_extras.pain.caption.",
+        max = 48, switch = "showIgnorePain", example = "5.2" }
+    CAPTIONS[5] = { kind = "arcane", label = "Arcane window text", part = "Class resource", prefix = "resource_extras.arcane.caption.",
+        max = 48, switch = "showArcaneWindow", example = "4.5 / 3" }
+end
+local EMPTY = {}
+local function CaptionStyle(info)
+    return MSUF.CPFactoryShared.Core.ResourceTextOptions(M.ClassPowerPageParts.Bars(), info.kind) or EMPTY
+end
+local function ResolveCaption(info)
+    return MSUF.CPFactoryShared.Core.TextStyle(M.EnsureDB(), info.kind)
+end
+local function CaptionEnabled(info)
+    if info.kind == "shared" then return true end
+    if info.switch then return M.ClassPowerPageParts.Bars()[info.switch] == true end
+    return info.enabled()
+end
+local function CaptionValue(info, def)
+    local A = M.ClassPowerPageParts
+    if def.key == "Size" and info.size then return tonumber(A.Bars()[info.size]) or info.default end
+    if def.key == "Size" then return tonumber(CaptionStyle(info).Size) or tonumber(A.Bars().classPowerFontSize) or 14 end
+    local source = MSUF.CPFactoryShared.Core.ResourceTextSource(A.Bars(), info.kind)
+    local value = source and source[def.key]
+    if def.key == "Shadow" then return Specs.CastbarShadowChoice(value) end
+    if def.metric then return tonumber(value) or 0 end
+    if value == "GLOBAL" then return "" end
+    return value or ""
+end
+local function WriteCaption(info, field, value, defer)
+    local A = M.ClassPowerPageParts
+    local bars, kind = A.Bars(), info.kind
+    if field == "Font" and kind ~= "shared" and (value == "" or value == "GLOBAL") then field, value = "Own", false end
+    if field == "Size" and info.size then
+        bars[info.size] = value
+    else
+        if field == "Shadow" then value = Specs.CastbarShadowValue(value) end
+        if value == "" or value == 0 then value = nil end
+        local styles = bars.classPowerTextStyles
+        if type(styles) ~= "table" then styles = {} end
+        local style = MSUF.CPFactoryShared.Core.ResourceTextOptions(bars, kind) or {}
+        if field == "Own" and not value and not MSUF.FontLayers.Own(style, "") then return end
+        if field ~= "Color" and field ~= "Size" and (field ~= "Own" or value) then
+            local source = MSUF.CPFactoryShared.Core.ResourceTextSource(bars, kind)
+            MSUF.FontLayers.Begin(style, "", source or EMPTY, "", field == "Own")
+        end
+        style[field] = value
+        styles[kind] = next(style) and style or nil
+        bars.classPowerTextStyles = next(styles) and styles or nil
+    end
+    if defer then return end
+    if kind == "health" then A.ApplyPlayerHPText() else A.ApplyClassPowerText() end
+end
+local function CaptionColor(info)
+    if info.kind == "resource" then
+        local target = M.ResolveContextColorReferences("class_power.text", {})[1]
+        return { label = M.Tr("Text color"), get = target.getRGB, set = target.setRGB,
+            captureState = target.captureState, restoreState = target.restoreState }
+    end
+    return { label = M.Tr("Text color"),
+        get = function()
+            local rgb = CaptionStyle(info).Color
+            if type(rgb) == "table" then return rgb[1], rgb[2], rgb[3] end
+            return 1, 1, 1
+        end,
+        set = function(r, g, b) WriteCaption(info, "Color", { r, g, b }) end,
+        captureState = function() return CaptionStyle(info).Color end,
+        restoreState = function(value) WriteCaption(info, "Color", value) end }
+end
+local function CaptionFieldEnabled(info, def)
+    if not CaptionEnabled(info) then return false end
+    if not def.metric then return true end
+    local _, _, _, _, _, _, _, shadow = ResolveCaption(info)
+    return shadow
+end
+local function CaptionTextStyle(info)
+    local _, flags, _, _, _, _, _, shadow = ResolveCaption(info)
+    return flags, shadow
+end
+local function CaptionFontValues()
+    local source = MSUF.CPFactoryShared.Core.ResourceTextSource(M.ClassPowerPageParts.Bars(), "shared")
+    return Specs.LinkedFontValues("Class resource text", source, "")
+end
+local function CaptionRow(env)
+    local setting, A = env.setting, M.ClassPowerPageParts
+    local info, def, kind = setting.caption, setting.captionField, setting.kind
+    local meta = A.Meta(setting.stylePath, "setting", { settingKey = setting.savedKey })
+    local function Enabled() return CaptionFieldEnabled(info, def) end
+    local row = { kind, def.key, def.metric and 0 or "", { def.label }, meta = meta }
+    local decl = { kind = kind, row = row, enabled = Enabled, reason = info.reason,
+        dependents = def.key == "Shadow" or def.key == "Rendering", spec = function() return Declaration(row, kind) end }
+    if def.key == "Font" then meta.reapplySelection, decl.dependents = true, true end
+    if kind == "color" then
+        local color = CaptionColor(info)
+        decl.state = function() return color end
+        row.get, row.set, row[3] = color.get, color.set, nil
+    else
+        row.get = function() return CaptionValue(info, def) end
+        row.set = function(v) WriteCaption(info, def.key, v) end
+        if kind == "slider" then
+            row[3], row[4] = 14, { def.label, 6, info.max, 1 }
+        else
+            if def.key == "Outline" then
+                row.get, decl.values = Specs.CastbarOutlineField(row.get, function()
+                    local _, flags = ResolveCaption(info)
+                    return flags:find("SLUG", 1, true)
+                end, "GLOBAL")
+            else
+                decl.values = def.key == "Font" and CaptionFontValues or Specs.CastbarTextChoices(def.key, "GLOBAL")
+            end
+            row[4] = { def.label, decl.values, env.width }
+        end
+    end
+    return Specs.BindTextChoice(decl, def.key, function() return CaptionTextStyle(info) end,
+        function(mode) WriteCaption(info, "Rendering", mode, true) end)
+end
+local SIZE = { key = "Size", label = "Text size", kind = "slider" }
+local FONT = { key = "Font", label = "Font" }
+local function PrepareCaptions()
+    if CAPTIONS[1].fields then return end
+    local A = M.ClassPowerPageParts
+    local gates = Gates(A)
+    local reasons = Reasons(A, gates)
+    for _, info in ipairs(CAPTIONS) do
+        info.enabled, info.reason = gates[info.gate], reasons[info.gate]
+        local fields = { FONT }
+        if not info.size then fields[#fields + 1] = SIZE end
+        for _, def in ipairs(Specs.CastbarTextStyles) do fields[#fields + 1] = def end
+        fields[#fields + 1] = { key = "Color", label = "Text color", kind = "color" }
+        info.fields = fields
+        for _, def in ipairs(fields) do Specs.AddRow(ControlId(info.prefix .. def.key:lower()), CaptionRow) end
+    end
+end
+function Specs.AddClassPowerTextRows(part)
+    for _, info in ipairs(CAPTIONS) do
+        if info.part == part.key then
+            PrepareCaptions()
+            for _, def in ipairs(info.fields) do
+                local path = info.prefix .. def.key:lower()
+                local id = ControlId(path)
+                local saved = M.ClassPowerPageParts.textStylePath .. "." .. info.kind .. "." .. def.key
+                if def.kind == "color" and info.kind == "resource" then saved = "general.classPowerColorOverrides.RESOURCE_TEXT" end
+                part.settings[#part.settings + 1] = { key = id, control = id, page = "classpower", section = "advanced", group = "text",
+                    savedKey = saved, label = def.label, color = def.kind == "color", kind = def.kind or "dropdown",
+                    stylePath = path, caption = info, captionField = def }
+            end
+        end
+    end
+end
+
+local Caption = {}
+Caption.__index = Caption
+function Caption:values()
+    if self.family then return M.GlobalPage.FontValues(true) end
+    return CaptionFontValues()
+end
+function Caption:savedValue() return CaptionStyle(self.info).Font or "" end
+function Caption:sample()
+    local path, flags, size, r, g, b, alpha, shadow, opacity, x = ResolveCaption(self.info)
+    self.flags, self.shadow, self.shadowAlpha, self.distance = flags, shadow, opacity, x
+    self.r, self.g, self.b, self.alpha = r, g, b, alpha
+    if self.mirror then self.size, self.face, self.path = size, path, path end
+end
+function Caption:read(global)
+    local info, bars = self.info, M.ClassPowerPageParts.Bars()
+    local style = CaptionStyle(info)
+    self.mirror = info.kind == "health" and bars.playerHPBarUsePlayerText ~= false
+    self.enabled = CaptionEnabled(info)
+    self.reason = not self.enabled and M.Tr(self.mirror and "Use player health text" or "Unavailable with the current settings.") or nil
+    self.path = nil
+    if self.mirror then
+        -- Reuse the compiled player style, exactly as the live HP mirror does.
+        self:sample()
+        self.value, self.source, self.linked = self.face or "", M.Tr("Player"), true
+        self.hasColors, self.ownColors, self.ownStyle, self.ownFace, self.custom = false, false, false, false, false
+        return
+    end
+    self.value = CaptionValue(info, FONT)
+    self.linked = not MSUF.FontLayers.Own(style, "")
+    self.ownFace = not self.linked and self.value ~= ""
+    self.face = self.value ~= "" and self.value or global
+    self.source = M.Tr(self.linked and self.parentLabel or self.ownFace and "Custom font" or "Global Font")
+    self.size = CaptionValue(info, SIZE)
+    self.ownStyle = info.size and self.size ~= info.default or style.Size ~= nil
+    if not self.linked then
+        for _, def in ipairs(Specs.CastbarTextStyles) do
+            if style[def.key] ~= nil then self.ownStyle = true break end
+        end
+    end
+    self.hasColors, self.ownColors = self.enabled and not self.family, style.Color ~= nil
+    if info.kind == "resource" then
+        local overrides = M.EnsureDB().general.classPowerColorOverrides
+        self.ownColors = type(overrides) == "table" and overrides.RESOURCE_TEXT ~= nil
+    elseif info.kind == "arcane" and bars.arcaneWindowWarnColor ~= nil then self.ownColors = true end
+    self.custom = not self.linked or self.ownStyle or self.ownColors
+end
+local function ChangeCaption(row, def, value)
+    if not CaptionFieldEnabled(row.info, def) or M.BlockCombatAction() then return end
+    M.RunWithHistory(row.label, "menu:font:" .. row.id .. "." .. def.key, function() WriteCaption(row.info, def.key, value) end)
+end
+function Caption:set(value) ChangeCaption(self, FONT, value) end
+function Caption:open()
+    if M.BlockCombatAction() then return end
+    local info = self.info
+    if self.family then return M.EditorPilot.Open("player", "Class resource") end
+    local ui = M.EditorPilot.Open("player", info.part)
+    if not ui then return end
+    local part = ui.partByKey[info.part]
+    if not part then return end
+    -- Bring the switch into view if the independent controls are locked.
+    local field = info.switch
+    if info.kind == "health" then
+        local bars = M.ClassPowerPageParts.Bars()
+        field = not bars.playerHPBarEnabled and "playerHPBarEnabled"
+            or bars.playerHPBarTextEnabled == false and "playerHPBarTextEnabled" or "playerHPBarUsePlayerText"
+    elseif info.kind == "mana" then
+        field = M.ClassPowerPageParts.Bars().showAltMana and "altManaTextEnabled" or "showAltMana"
+    end
+    local target = not CaptionEnabled(info) and field and M.UnitEditorRows.PartField(part, field)
+    return ui:Reveal("player", info.part, target or ControlId(info.prefix .. "font"))
+end
+function Caption:colors()
+    local colors = { CaptionColor(self.info) }
+    if self.info.kind == "arcane" then
+        local A = M.ClassPowerPageParts
+        for _, row in ipairs(M.ResourceExtrasPage.ColorRows(A.Bars, A.ApplyClassPowerText, "arcane")) do
+            if row.meta().settingKey == "bars.arcaneWindowWarnColor" then
+                colors[2] = { label = M.Tr(row.label), get = row.get, set = row.set,
+                    captureState = function() return A.Bars().arcaneWindowWarnColor end,
+                    restoreState = function(value) A.Bars().arcaneWindowWarnColor = value A.ApplyClassPowerText() end }
+            end
+        end
+    end
+    return colors
+end
+function Caption:fields()
+    if self.mirror then return {} end
+    self:sample()
+    local info = self.info
+    local function Resolve() return CaptionTextStyle(info) end
+    local function Render(mode) WriteCaption(info, "Rendering", mode, true) end
+    local fields = {}
+    fields.owner = Specs.LinkedTextOwner(self, self.parentLabel,
+        function() return MSUF.FontLayers.Own(CaptionStyle(info), "") end,
+        function(custom) WriteCaption(info, "Own", custom) end)
+    if not self.family then fields[1] = {
+        id = SIZE.key, kind = "slider", label = M.Tr(SIZE.label), min = 6, max = info.max, step = 1,
+        get = function() return CaptionValue(info, SIZE) end, set = function(v) ChangeCaption(self, SIZE, v) end,
+        enabled = function() return self.enabled end,
+    } end
+    for _, def in ipairs(Specs.CastbarTextStyles) do
+        if not def.metric or self.shadow then
+            fields[#fields + 1] = Specs.TextChoiceField({
+                id = def.key, kind = "dropdown", label = M.Tr(def.label), values = Specs.CastbarTextChoices(def.key, "GLOBAL"),
+                enabled = function() return CaptionFieldEnabled(info, def) end,
+                get = function()
+                    local value = CaptionValue(info, def)
+                    return value == "THICKOUTLINE" and Resolve():find("SLUG", 1, true) and "OUTLINE" or value
+                end, set = function(v) ChangeCaption(self, def, v) end,
+            }, def.key, Resolve, Render)
+        end
+    end
+    return fields
+end
+function Specs.CollectClassPowerFonts(rows)
+    PrepareCaptions()
+    local family = { id = "classpower.shared", group = M.Tr("Class resource"), label = M.Tr("Class resource text"),
+        parentLabel = "Global Font", family = true, info = { kind = "shared" }, example = "4 / 5" }
+    rows[#rows + 1] = setmetatable(family, Caption)
+    for _, info in ipairs(CAPTIONS) do
+        rows[#rows + 1] = setmetatable({ id = "classpower." .. info.kind, group = family.group,
+            parentId = family.id, parentLabel = "Class resource text",
+            label = M.Tr(info.kind == "resource" and "Resource count" or info.label), info = info, example = info.example }, Caption)
+    end
+end
+
 -- The Colors page rows of the class resource (Class Power Colors, Additional resource colors, marks) and its Reset buttons are specs
 -- in Specs_ColorsGlobal.lua, next to the other opt_colors rows.
 Specs.Late(function()

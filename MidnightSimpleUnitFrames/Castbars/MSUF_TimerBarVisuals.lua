@@ -20,14 +20,50 @@ end
 -- The castbar painter lays its texts out from the Player castbar's profile keys.
 -- A timer's own text choices answer for those keys in a view of the profile;
 -- every other key, and every choice left empty, reads the profile itself.
-local function TextSource(state, general)
-    state.showTime = Castbars.Visuals.ShowTimeForUnit(general, "player")
+local function TimeStyle(state, general)
     local view = state.textSource
     if not view then
-        view = setmetatable({}, { __index = general })
+        view = setmetatable({ _msufTimerText = {} }, { __index = general })
         state.textSource = view
     end
     getmetatable(view).__index = general
+    local outline, rendering, shadow = state.timeOutline, state.timeRendering, state.timeShadow
+    local opacity, distance, color = state.timeShadowOpacity, state.timeShadowDistance, state.timeColor
+    local style = view._msufTimerText
+    -- Older profiles used the player spell font for the label. Join it to
+    -- the clock only after a choice on this timer or its shared text row.
+    local timers = general.castbarTimers
+    local saved = type(timers) == "table" and timers[state.id]
+    style.styleLabel = general.castbarTimerTextOwn ~= nil or type(saved) == "table" and saved.timeOwn ~= nil
+    style.usePlayerShadow = general.castbarTimerTextOwn == nil
+    if style.usePlayerShadow and general.castbarTextOwn ~= nil then
+        local _, clock = Bars.TextParent(general)
+        style.usePlayerShadow = clock == "castbarPlayerTime" and general.castbarPlayerTimeOwn == nil
+    end
+    style.timeFont = state.timeFont
+    style.timeOutline, style.timeRendering = outline, rendering
+    if shadow == "" then shadow = nil end
+    style.timeShadow = shadow
+    style.timeShadowOpacity = opacity > 0 and opacity or nil
+    style.timeShadowDistance = distance > 0 and distance or nil
+    if type(color) ~= "table" then color = nil end
+    view.castbarPlayerTimeColorR = color and color[1]
+    view.castbarPlayerTimeColorG = color and color[2]
+    view.castbarPlayerTimeColorB = color and color[3]
+    return view
+end
+-- Read just the style of an inactive timer without creating a runtime frame
+-- or updating its state. The same view maps style keys for the real painter.
+local sample = setmetatable({}, { __index = function(state, key) return Bars.Get(state.id, key) end })
+function Bars.ResolveTextStyle(id)
+    local source = Castbars.Config.Source(false)
+    sample.id = id
+    local view = TimeStyle(sample, source and source.general or {})
+    return Castbars.Visuals.ResolveTextStyle(view, "player", "Time")
+end
+local function TextSource(state, general)
+    state.showTime = Castbars.Visuals.ShowTimeForUnit(general, "player")
+    local view = TimeStyle(state, general)
     view.castbarPlayerFrameLevelOffset = state.layer and state.layer >= 1 and state.layer or nil
     local ownLabel, ownTime = state.labelPosition ~= "", state.timePosition ~= ""
     view.castbarPlayerSpellNamePosition = ownLabel and state.labelPosition or nil
@@ -39,7 +75,6 @@ local function TextSource(state, general)
     view.castbarPlayerTimeOffsetX = ownTime and state.timeX - 2 or nil
     view.castbarPlayerTimeOffsetY = ownTime and state.timeY or nil
     view.castbarPlayerTimeFontSize = state.timeSize > 0 and state.timeSize or nil
-    view.castbarPlayerTimeFont = state.timeFont ~= "" and state.timeFont or nil
     -- The painter reserves the time text's room by format.
     view.castbarPlayerTimeFormat = state.timeFormat
     return view

@@ -530,7 +530,10 @@ function Rows.SwitchLabel(row)
     return rest and (rest:sub(1, 1):upper() .. rest:sub(2)) or label
 end
 function Rows.PlainSwitchLabel(widget, setting)
-    if not setting.plainLabel or not widget then return end
+    local shortening = setting.control == "menu2.opt.fonts.global.name.shortening.format"
+        or setting.control == "menu2.opt.fonts.global.name.shortening.enabled"
+        or setting.control == "menu2.opt.castbar.global.name.shortening.shorten"
+    if not widget or not (setting.plainLabel or shortening) then return end
     -- A dropdown's button label is the selection, its title names the field.
     local label = setting.kind == "dropdown" and widget._msuf2Title or widget._msuf2Label or widget._msuf2Title
     if not label then return end
@@ -539,7 +542,7 @@ function Rows.PlainSwitchLabel(widget, setting)
         local full = label:GetText()
         widget._msuf2EditorHistoryWidget = { _msuf2Label = { GetText = function() return full end } }
     end
-    M.Theme.SetTranslatedText(label, M.Tr(setting.label))
+    M.Theme.SetTranslatedText(label, (shortening and M.Theme.nameShorteningIcon or "") .. M.Tr(setting.label))
     -- A swatch's picker names the color as its row does (the dead tint is not a second "Background color").
     if widget._msuf2ColorLabel then widget._msuf2ColorLabel = setting.label end
 end

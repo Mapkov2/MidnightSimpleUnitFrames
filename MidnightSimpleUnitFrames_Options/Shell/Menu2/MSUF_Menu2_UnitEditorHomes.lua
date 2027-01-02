@@ -613,8 +613,7 @@ function Homes.Open(ui, key, matched)
     ui.homeWanted = key
     return ui:SelectPart(part.key)
 end
--- Where one frame keeps what a step of All frames sets for every frame; a step not named here has a home of its own name. Font is
--- one section of the whole frame's home, which units and groups name differently: its part opens that section in both.
+-- Where a frame keeps each step from All frames. Font opens the same Text style part for units and groups.
 local FRAME_HOME = { ["Bar color"] = "Health bar", Texture = "Health bar", ["Border and shape"] = "Borders and highlights",
     Texts = "Health text", ["Aura icons"] = "Buffs", ["Absorbs and effects"] = "Health bar" }
 local FRAME_PART = { Font = "Text settings" }
@@ -724,7 +723,7 @@ local listSections = {
     { "Group layout", "Whole group", "Sorting", "Member targets" },
     { "Frame", "Whole frame", "Borders and highlights", "Portrait" },
     { "Bars", "Health bar", "Power bar", "Class resource", "Castbar" },
-    { "Text", "Name", "Health text", "Power text" },
+    { "Text", "Text style", "Name", "Health text", "Power text" },
     { "Auras and indicators", "Buffs", "Debuffs", "Dispel", "Status icons" },
 }
 local function OrderFrameRows(entries, byKey, homes)

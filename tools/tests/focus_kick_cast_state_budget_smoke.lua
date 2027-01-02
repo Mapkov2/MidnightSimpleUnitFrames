@@ -83,6 +83,7 @@ _G.MSUF_FocusKickDriver_ForceUpdate = NoOp
 
 local ns = { ExportPublic = function(name, value) _G[name] = value return value end }
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Layers.lua"))("MidnightSimpleUnitFrames", ns)
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_CastbarVisuals.lua"))("MidnightSimpleUnitFrames", ns)
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_FocusKickIcon.lua"))("MidnightSimpleUnitFrames", ns)
 local apply = assert(_G.MSUF.Castbars.FocusKick.FocusKick_ApplyCastState, "MSUF_FocusKick_ApplyCastState missing")
 

@@ -176,28 +176,61 @@ local function AttachTimeDriver(state)
     end
 end
 
---- One time-text font apply (file scope: a cast state must not build a closure).
-local function ApplyTimeTextFontTo(fs, fontPath, fontSize, fontFlags, fontKey)
+local textProfile, textRevision, textSize
+local function ApplyTimeTextFontTo(fs, fontPath, fontSize, fontFlags, fontKey, red, green, blue, shadow, opacity, distance)
     if not fs then return end
     ApplyResolvedFont(fs, fontPath, fontSize, fontFlags, fontKey)
+    if red and green and blue then fs:SetTextColor(red, green, blue, 1) end
+    -- Restore the client's original GameFontNormalSmall shadow when an
+    -- override is cleared, including after switching back from Slug.
+    local original = fs._msufFocusShadow
+    if shadow == nil then
+        if original then
+            fs:SetShadowOffset(original.x, original.y)
+            fs:SetShadowColor(original.r, original.g, original.b, original.a)
+            fs._msufFocusShadow = nil
+        end
+        return
+    end
+    if not original then
+        local x, y = fs:GetShadowOffset()
+        local r, g, b, a = fs:GetShadowColor()
+        fs._msufFocusShadow = { x = x, y = y, r = r, g = g, b = b, a = a }
+    end
+    if shadow then
+        fs:SetShadowOffset(distance, -distance)
+        fs:SetShadowColor(0, 0, 0, opacity)
+    else
+        fs:SetShadowOffset(0, 0)
+    end
 end
 
 local function ApplyTimeTextFont()
     local general = EnsureOptions()
-    local fontPath = Core.GetFontPath() or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local source, base = MSUF.Castbars.Visuals.TextStyleSource(general, "focusKickText")
+    local fontKey = source[base .. "Font"]
+    local fontPath
+    if not fontKey or fontKey == "" or fontKey == "GLOBAL" then
+        fontKey = general.fontKey
+        fontPath = Core.GetFontPath() or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    end
     local fontFlags = Core.GetFontFlags() or "OUTLINE"
     local fontSize = ResolveTextSize(general)
-    local g = Config.Read().general
-    local fontKey = g and g.fontKey
-    fontPath = ResolveSafeFontPath(fontPath, fontSize, fontFlags, fontKey)
-    ApplyTimeTextFontTo(iconFrame and iconFrame.timeText, fontPath, fontSize, fontFlags, fontKey)
-    ApplyTimeTextFontTo(previewFrame and previewFrame.timeText, fontPath, fontSize, fontFlags, fontKey)
-
-    local red, green, blue = GetConfiguredFontColor()
-    if red and green and blue then
-        if iconFrame and iconFrame.timeText then iconFrame.timeText:SetTextColor(red, green, blue, 1) end
-        if previewFrame and previewFrame.timeText then previewFrame.timeText:SetTextColor(red, green, blue, 1) end
+    local shadow, opacity, distance
+    local ownShadow = base ~= "focusKickText" or general.focusKickTextOwn ~= nil
+        or source[base .. "Shadow"] ~= nil or source[base .. "ShadowOpacity"] or source[base .. "ShadowDistance"]
+    if ownShadow or source[base .. "Outline"] or source[base .. "Rendering"] or fontFlags:find("SLUG", 1, true) then
+        fontFlags, shadow, opacity, distance = MSUF.MSUF_ResolveHUDTextStyle(general, "focusKickText", general, true)
+        if not ownShadow and shadow then shadow = nil end
     end
+    fontPath = ResolveSafeFontPath(fontPath, fontSize, fontFlags, fontKey)
+    local red, green, blue = GetConfiguredFontColor()
+    if general.focusKickTextColor then
+        red, green, blue = MSUF.MSUF_NormalizeRGB(general.focusKickTextColor, red, green, blue)
+    end
+    ApplyTimeTextFontTo(iconFrame and iconFrame.timeText, fontPath, fontSize, fontFlags, fontKey, red, green, blue, shadow, opacity, distance)
+    ApplyTimeTextFontTo(previewFrame and previewFrame.timeText, fontPath, fontSize, fontFlags, fontKey, red, green, blue, shadow, opacity, distance)
+    textProfile, textRevision, textSize = general, Config.styleRevision, general.focusKickTextSize
 end
 
 -- Focus Kick takes the aura icon shapes (Auras3/MSUF_Auras3_IconShape.lua).
@@ -843,12 +876,11 @@ local function ApplyCastState(state)
     iconFrame:Show()
     -- The option, font, drag and shake paths own the geometry; a cast state
     -- only re-lays the icon out when it no longer matches the settings (a
-    -- profile switch, a drag or a shake in flight). The time-text font is
-    -- reapplied on every cast state as before.
-    if IconLayoutCurrent(general) then
-        ApplyTimeTextFont()
-    else
+    -- profile switch, a drag or a shake in flight).
+    if not IconLayoutCurrent(general) then
         ApplyIconLayout()
+    elseif textProfile ~= general or textRevision ~= Config.styleRevision or textSize ~= general.focusKickTextSize then
+        ApplyTimeTextFont()
     end
     AttachTimeDriver(state)
 end

@@ -825,6 +825,32 @@ do
     end
     general.nameColorMode = "DEFAULT"
 
+    -- The extra blocks take their shadow from the same group spec as regular members.
+    -- Reusing the preview must also clear an old shadow when it is turned off.
+    do
+        local oldShadow, oldSlug = general.textBackdrop, general.fontSlug
+        local opacity, distance = general.fontShadowOpacity, general.fontShadowDistance
+        general.fontSlug, general.fontShadowOpacity, general.fontShadowDistance = false, 0.65, 2
+        for _, enabled in ipairs({ true, false }) do
+            general.textBackdrop = enabled
+            h2.GF.InvalidateCompiledSpecs("party")
+            local function Shadow(region, label)
+                local x, y = region:GetShadowOffset()
+                local _, _, _, a = region:GetShadowColor()
+                local expected = enabled and 2 or 0
+                assert(x == expected and y == -expected and (not enabled or math.abs(a - 0.65) < 0.001), label .. " missed group shadow")
+            end
+            for _, prefix in ipairs({ "targets", "pets", "healerMana" }) do
+                local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", prefix, 5, { showDisabled = true })
+                Shadow(samples.buttons[1].Name, prefix)
+                if prefix == "healerMana" then Shadow(samples.buttons[1].Value, "healer mana value") end
+            end
+        end
+        general.textBackdrop, general.fontSlug = oldShadow, oldSlug
+        general.fontShadowOpacity, general.fontShadowDistance = opacity, distance
+        h2.GF.InvalidateCompiledSpecs("party")
+    end
+
     -- A pooled pet sample reserves the same icon row as the live header, including after a resize or toggle.
     do
         local oldWidth, oldHeight, oldHoTs = c2.petsWidth, c2.petsHeight, c2.petsHoTsEnabled
@@ -903,8 +929,10 @@ do
             { mode = "Font color", live = "1.00 1.00 1.00", sample = "1.00 1.00 1.00" },
             { mode = "NPC colors", npc = true, live = "0.00 1.00 0.00", sample = "0.00 1.00 0.00" },
             { mode = "Class color", npcClass = true, live = "0.78 0.61 0.43", sample = "0.67 0.83 0.45" },
+            { mode = "Custom color", tint = true, live = "0.25 0.50 0.75", sample = "0.25 0.50 0.75" },
         }) do
-            names.npcNameRed, names.nameNpcClassColor = case.npc == true, case.npcClass == true
+            names.npcNameRed, names.nameNpcClassColor = case.npc == true, case.tint and "CUSTOM" or case.npcClass == true
+            if case.tint then names.npcNameColorR, names.npcNameColorG, names.npcNameColorB = 0.25, 0.5, 0.75 end
             h2.GF.RefreshColors()
             h2:RunTimers()
             local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", "friendlyBoss", 5)
@@ -913,6 +941,7 @@ do
             assert(sample == case.sample, "NPC / Boss Name Color = " .. case.mode .. ": wrong name colour of its sample: " .. sample)
         end
         names.nameColorMode, names.nameClassColor, names.npcNameRed, names.nameNpcClassColor = "DEFAULT", false, false, false
+        names.npcNameColorR, names.npcNameColorG, names.npcNameColorB = nil, nil, nil
         h2.GF.RefreshColors()
         h2:RunTimers()
         registrations = 0

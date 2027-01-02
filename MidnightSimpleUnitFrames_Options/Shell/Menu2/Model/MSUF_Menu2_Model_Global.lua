@@ -39,6 +39,7 @@ end })
 -- GlobalPage helper module.
 -- Provides DB readers/writers, scope override helpers, and apply fanout used by the global
 -- fonts/bars/castbars/misc pages. Page files should reuse these helpers for consistent state.
+local GlobalPage = M.GlobalPage or {}
 local VTP = M.ValueTextPairs
 
 local ControlMeta = M.ControlMeta
@@ -119,7 +120,47 @@ local function IsFrameScope(scope)
     scope = NormalizeScopeKey(scope)
     return UNIT_SCOPE_KEYS[scope] == true or IsGFScope(scope)
 end
+-- The two catalog rows are virtual scopes. Keep their saved styles separate
+-- from the per-frame records and from the actual global font.
+local categories = { unittext = "unitFrameText", grouptext = "groupFrameText" }
+local function CategoryKey(scope)
+    return categories[scope] or UNIT_SCOPE_KEYS[scope] and "unitFrameText" or groupEditorScopes[scope] and "groupFrameText"
+end
+local function TextBase(scope)
+    local general = G()
+    local base = general[CategoryKey(scope)]
+    if type(base) == "table" and base.enabled == true then return base end
+    return general
+end
+local function StyleSnapshot(general)
+    local opacity, distance = Core.MSUF_ResolveFontShadowMetrics(general.fontShadowOpacity,
+        general.fontShadowDistance, general.fontShadowStrength)
+    return {
+        fontKey = general.fontKey or "FRIZQT", noOutline = general.noOutline == true, boldText = general.boldText == true,
+        fontMonochrome = general.fontMonochrome == true, fontSlug = general.fontSlug == true,
+        fontTextAlpha = general.fontTextAlpha or 1, fontBaselineOffset = general.fontBaselineOffset or 0,
+        textBackdrop = general.textBackdrop ~= false, fontShadowOpacity = opacity, fontShadowDistance = distance,
+    }
+end
+local function EditCategory(scope, restore)
+    local general, key = G(), categories[scope]
+    local base = general[key]
+    if type(base) ~= "table" or (not base.enabled and not restore) then
+        base = StyleSnapshot(general)
+        general[key] = base
+    end
+    base.enabled = true
+    return base
+end
+GlobalPage.TextBase, GlobalPage.FontCategories = TextBase, categories
+function GlobalPage.FontCategory(scope)
+    if categories[scope] then return scope end
+    local base = TextBase(scope)
+    if base ~= G() and base.useCustomFontColor then return IsGFScope(scope) and "grouptext" or "unittext" end
+end
+GlobalPage.EditFontCategory = EditCategory
 local function ScopeHasOverride(scope, flag)
+    if flag == "fontOverride" and categories[scope] then return TextBase(scope) ~= G() end
     local keys = ScopeDBKeys(scope)
     if not keys then return false end
     local db = DB()
@@ -161,19 +202,23 @@ local function RestoreBarOwners(entry, fields, captured)
     if not captured then return end
     for _, field in ipairs(fields) do SetBarKeyOwner(entry, field, captured[field]) end
 end
-local function CaptureFontOwners(entry, fields)
+function GlobalPage.CaptureFontOwners(entry, fields)
     local result, keys = {}, entry and entry.fontStyle
     if type(keys) == "table" then
         for _, field in ipairs(fields) do result[field] = keys[field] end
     end
     return result
 end
-local function RestoreFontOwners(entry, fields, captured)
+function GlobalPage.RestoreFontOwners(entry, fields, captured)
     if not captured then return end
     for _, field in ipairs(fields) do SetFontKeyOwner(entry, field, captured[field]) end
 end
 local function ScopeRead(scope, flag, sharedTable, key, default)
     scope = NormalizeScopeKey(scope)
+    if flag == "fontOverride" and (categories[scope] or IsFrameScope(scope)) then
+        local base = TextBase(scope)
+        if base ~= sharedTable and base[key] ~= nil and sharedTable == G() then sharedTable = base end
+    end
     if IsFrameScope(scope) and (flag == "hlOverride" or flag == "fontOverride")
         or scope == "nameplates" and flag == "fontOverride" then
         local db, keys = DB(), ScopeDBKeys(scope)
@@ -182,6 +227,7 @@ local function ScopeRead(scope, flag, sharedTable, key, default)
             local entry = db[keys[i]]
             -- The frame compiler gives an owned legacy power color priority over the current key.
             if key == "colorPowerTextByType" and entry and entry.powerTextColorByType ~= nil and owned(entry, "powerTextColorByType") then
+                if entry.powerTextColorByType == "CUSTOM" then return "CUSTOM" end
                 return entry.powerTextColorByType == true
             end
             if entry and owned(entry, key) and entry[key] ~= nil then return entry[key] end
@@ -466,8 +512,46 @@ local function WriteFrameBarKey(scope, shared, field, value, default)
         keys[key] = mark
     end
 end
+-- A direct edit starts with the visible, inherited plate. Only the explicit
+-- saved-style switch may reactivate a dormant style. Include legacy spellings
+-- consumed by ResolveNameplateFont, and nothing owned by another module.
+local PLATE_FONT_FIELDS = M.WordList [[
+    fontOverride fontStyle fontKey fontSize nameFontSize noOutline boldText fontMonochrome fontSlug
+    textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength fontTextAlpha fontBaselineOffset
+    nameFormat shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots shortenNameFrontMaskPx
+    nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameColorMode nameClassColor npcNameRed
+    nameNpcClassColor nameColorR nameColorG nameColorB fontColorR fontColorG fontColorB
+]]
+function GlobalPage.NameplateEditFields(fields)
+    return ScopeHasOverride("nameplates", "fontOverride") and fields or PLATE_FONT_FIELDS
+end
+local function StartPlateEdit(db)
+    local entry = db.nameplates
+    if entry and entry.fontOverride == true then return end
+    if not entry then entry = {} db.nameplates = entry end
+    -- A locally owned name color can already be live without a master.
+    -- Keep its three channels together and leave a shared Custom color shared.
+    local owners = { nameColorMode = false, nameClassColor = false, npcNameRed = false, nameNpcClassColor = false }
+    if type(entry.fontStyle) == "table" then
+        for key, own in pairs(entry.fontStyle) do owners[key] = own end
+    end
+    for i = 3, #PLATE_FONT_FIELDS do
+        local field = PLATE_FONT_FIELDS[i]
+        if entry[field] ~= nil and not owners[field] then
+            local pair = (field == "noOutline" or field == "boldText") and (owners.noOutline or owners.boldText)
+            local rgb = (field == "nameColorR" or field == "nameColorG" or field == "nameColorB") and owners.nameColorMode
+                or (field == "fontColorG" or field == "fontColorB") and owners.fontColorR
+            if not (pair or rgb) then entry[field] = nil end
+        end
+    end
+    entry.fontStyle = owners
+end
 local function ScopeWrite(scope, flag, sharedTable, key, value, default)
     scope = NormalizeScopeKey(scope)
+    if flag == "fontOverride" and categories[scope] then
+        EditCategory(scope)[key] = value
+        return
+    end
     if scope == "shared" then
         -- A new positive width supersedes the legacy outline switch.
         if key == "barOutlineThickness" and sharedTable.showBarBorder == false
@@ -507,6 +591,7 @@ local function ScopeWrite(scope, flag, sharedTable, key, value, default)
         end
         return
     end
+    if scope == "nameplates" and flag == "fontOverride" then StartPlateEdit(db) end
     ScopeSetOverride(scope, flag, true)
     for i = 1, #(keys or {}) do
         local entry = db[keys[i]]
@@ -651,6 +736,7 @@ local function SetGroupTextureOwner(scope, owned)
 end
 local function ApplyFontsFor(scope, reason)
     scope = NormalizeScopeKey(scope)
+    if categories[scope] then scope = "shared" end
     M.RequestGeneralDomains(reason or "MSUF2_FONTS", {
         preview = true,
         applyAll = false,
@@ -668,13 +754,23 @@ local function FontScopeSetFor(scope, key, value, reason, rootKey, suppressApply
     ScopeWrite(scope, "fontOverride", shared, rootKey or key, value)
     if suppressApply ~= true then ApplyFontsFor(scope, reason or "MSUF2_FONTS_SCOPE") end
 end
-local function FontOverrideGetFor(scope)
+function GlobalPage.FontOverrideGetFor(scope)
     scope = NormalizeScopeKey(scope)
     return scope ~= "shared" and ScopeHasOverride(scope, "fontOverride")
 end
 -- Presence alone cannot tell whether an owned field affects the renderer.
 -- A group format can own raw details. Only unit names read the class flag.
+local colorModeByChannel = {}
+for prefix, mode in pairs({ npcNameColor = "nameNpcClassColor", healthTextColor = "colorHealthTextByHealth",
+    powerTextColor = "colorPowerTextByType", nameColor = "nameColorMode" }) do
+    for _, suffix in ipairs({ "R", "G", "B" }) do colorModeByChannel[prefix .. suffix] = mode end
+end
 local function FontFieldActive(scope, entry, key)
+    local mode = colorModeByChannel[key]
+    if mode == "colorPowerTextByType" and entry.powerTextColorByType ~= nil and MSUF.UF.FontKeyOwned(entry, "powerTextColorByType") then
+        return entry.powerTextColorByType == "CUSTOM"
+    end
+    if mode then return entry[mode] == "CUSTOM" and MSUF.UF.FontKeyOwned(entry, mode) end
     if key == "nameClassColor" then return not IsGFScope(scope) end
     if entry[key] ~= nil or key == "nameColorMode" then return true end
     if key == "nameFormat" then return IsGFScope(scope) end
@@ -684,13 +780,19 @@ local function FontFieldActive(scope, entry, key)
     end
     return false
 end
-local function FontScopeHasCustom(scope)
+function GlobalPage.FontScopeHasCustom(scope)
+    if categories[scope] then return ScopeHasOverride(scope, "fontOverride") end
     local keys = ScopeDBKeys(scope)
     if not keys then return false end
     local db = DB()
     for i = 1, #keys do
         local entry = db[keys[i]]
-        if entry and entry.fontOverride == true then return true end
+        if entry and entry.fontOverride == true then
+            if not entry.savedFontStyle then return true end
+            for key in pairs(M.FontScopeKeys) do
+                if entry[key] ~= nil and MSUF.UF.FontKeyOwned(entry, key) and FontFieldActive(scope, entry, key) then return true end
+            end
+        end
         local style = entry and entry.fontStyle
         if type(style) == "table" then
             for key, own in pairs(style) do
@@ -713,7 +815,7 @@ local function KeepGroupAliasInactive(entry, key)
 end
 -- Owning a cut makes all raw details visible to the renderer. A value lent by
 -- the style switch is still inherited unless the player edited that field.
-local function PreserveGroupCutDetails(entry)
+function GlobalPage.PreserveGroupCutDetails(entry)
     local owns = MSUF.UF.FontKeyOwned
     local hasFormat = owns(entry, "nameFormat")
     local owners = type(entry.fontStyle) == "table" and entry.fontStyle
@@ -766,10 +868,16 @@ local function SeedGFFontOverride(entry, enabled)
     Detail("nameMaxChars", tonumber(general.shortenNameMaxChars) or 6, inherited)
 end
 local FONT_NAME_COLOR_KEYS = { "nameColorMode", "nameClassColor", "npcNameRed", "nameNpcClassColor" }
-local function FontOverrideSetFor(scope, enabled, reason)
+function GlobalPage.FontOverrideSetFor(scope, enabled, reason)
     scope = NormalizeScopeKey(scope)
     if scope == "shared" then return false end
     enabled = enabled and true or false
+    if categories[scope] then
+        if enabled then EditCategory(scope, true)
+        elseif ScopeHasOverride(scope, "fontOverride") then TextBase(scope).enabled = false end
+        ApplyFontsFor(scope, reason or "MSUF2_FONT_OVERRIDE")
+        return enabled
+    end
     local db = DB()
     for _, key in ipairs(ScopeDBKeys(scope) or {}) do
         db[key] = db[key] or {}
@@ -807,7 +915,7 @@ local function FontOverrideSetFor(scope, enabled, reason)
     ApplyFontsFor(scope, reason or "MSUF2_FONT_OVERRIDE")
     return enabled
 end
-local function FontOutlineGetFor(scope)
+function GlobalPage.FontOutlineGetFor(scope)
     scope = NormalizeScopeKey(scope)
     if IsGFScope(scope) then
         local db, keys = DB(), ScopeDBKeys(scope)
@@ -820,8 +928,9 @@ local function FontOutlineGetFor(scope)
                 return "OUTLINE"
             end
         end
-        if G().noOutline == true then return "NONE" end
-        if G().boldText == true then return "THICKOUTLINE" end
+        local base = TextBase(scope)
+        if base.noOutline == true then return "NONE" end
+        if base.boldText == true then return "THICKOUTLINE" end
         return "OUTLINE"
     end
     -- Resolve the pair together, as ResolveFontFlags does. A missing half
@@ -829,12 +938,57 @@ local function FontOutlineGetFor(scope)
     local entry = scope ~= "shared" and DB()[scope]
     local owned = MSUF.UF.FontKeyOwned
     if not (entry and (entry.noOutline ~= nil or entry.boldText ~= nil)
-        and (owned(entry, "noOutline") or owned(entry, "boldText"))) then entry = G() end
+        and (owned(entry, "noOutline") or owned(entry, "boldText"))) then entry = TextBase(scope) end
     if entry.noOutline then return "NONE" end
     if entry.boldText then return "THICKOUTLINE" end
     return "OUTLINE"
 end
-local function FontOutlineSetFor(scope, value, reason)
+-- The legacy master also owns names and colors. A typography switch must
+-- suspend just the active style fields and restore the exact ownership mask.
+local styleKeys = { "fontFamily", "fontOutline", "boldText", "noOutline", "fontMonochrome", "fontSlug", "textBackdrop",
+    "fontShadowOpacity", "fontShadowDistance", "fontShadowStrength", "fontTextAlpha", "fontBaselineOffset" }
+function GlobalPage.OwnTextStyle(scope)
+    if not IsFrameScope(scope) then return GlobalPage.FontOverrideGetFor(scope) end
+    local entry = DB()[scope]
+    if not entry then return false end
+    if entry.fontOverride == true and not entry.savedFontStyle then return true end
+    local owners = entry.fontStyle
+    if type(owners) == "table" then
+        for _, key in ipairs(styleKeys) do if owners[key] == true and entry[key] ~= nil then return true end end
+    end
+    return false
+end
+function GlobalPage.SetTextStyleOwner(scope, custom)
+    if GlobalPage.OwnTextStyle(scope) == custom then return end
+    if not IsFrameScope(scope) then return GlobalPage.FontOverrideSetFor(scope, custom) end
+    local db = DB()
+    local entry = db[scope] or {}
+    db[scope] = entry
+    if not custom then
+        entry.savedFontStyle = GlobalPage.CaptureFontOwners(entry, styleKeys)
+        for _, key in ipairs(styleKeys) do
+            if MSUF.UF.FontKeyOwned(entry, key) then SetFontKeyOwner(entry, key, false) end
+        end
+    elseif type(entry.savedFontStyle) == "table" then
+        GlobalPage.RestoreFontOwners(entry, styleKeys, entry.savedFontStyle)
+        entry.savedFontStyle = nil
+    else
+        local style = StyleSnapshot(TextBase(scope))
+        style.fontFamily, style.fontKey = style.fontKey, nil
+        if IsGFScope(scope) then
+            style.fontOutline = GlobalPage.FontOutlineGetFor(scope)
+            style.noOutline, style.boldText = nil, nil
+        end
+        for key, value in pairs(style) do
+            -- Only a suspended owner above may restore a previous value.
+            -- Reset fields keep dormant data, so start from the visible parent.
+            entry[key] = value
+            SetFontKeyOwner(entry, key, true)
+        end
+    end
+    ApplyFontsFor(scope, "MSUF2_FONT_OVERRIDE")
+end
+function GlobalPage.FontOutlineSetFor(scope, value, reason)
     scope = NormalizeScopeKey(scope)
     value = tostring(value or "OUTLINE"):upper()
     if value ~= "NONE" and value ~= "THICKOUTLINE" then value = "OUTLINE" end
@@ -851,7 +1005,7 @@ local function FontOutlineSetFor(scope, value, reason)
     ApplyFontsFor(scope, reason or "MSUF2_FONT_OUTLINE")
     return value
 end
-local function FontShadowMetricsFor(scope)
+function GlobalPage.FontShadowMetricsFor(scope)
     scope = NormalizeScopeKey(scope)
     local opacity = FontScopeGetFor(scope, "fontShadowOpacity", nil)
     local distance = FontScopeGetFor(scope, "fontShadowDistance", nil)
@@ -869,14 +1023,19 @@ local function NormalizeFontTextColorKind(scope, kind)
     if kind == "power" or kind == "resource" or kind == "power_text" then return "power" end
     return nil
 end
-local function FontNameColorOwner(scope, keys)
+local function FontColorOwner(scope, keys, field)
     local db = DB()
     for i = 1, keys and #keys or 1 do
         local entry = db[keys and keys[i] or scope]
-        if MSUF.UF.FontKeyOwned(entry, "nameColorMode") then return entry end
+        if field == "colorPowerTextByType" and entry and entry.powerTextColorByType ~= nil
+            and MSUF.UF.FontKeyOwned(entry, "powerTextColorByType") then return entry end
+        if MSUF.UF.FontKeyOwned(entry, field) and (field == "nameColorMode" or entry[field] ~= nil) then return entry end
     end
 end
-local function FontTextColorModeGetFor(scope, kind)
+local function FontNameColorOwner(scope, keys)
+    return FontColorOwner(scope, keys, "nameColorMode")
+end
+function GlobalPage.FontTextColorModeGetFor(scope, kind)
     scope = NormalizeScopeKey(scope)
     kind = NormalizeFontTextColorKind(scope, kind)
     if kind == "group" then
@@ -893,18 +1052,22 @@ local function FontTextColorModeGetFor(scope, kind)
         if custom ~= nil then return "CUSTOM" end
         return class and "CLASS" or "DEFAULT"
     elseif kind == "npc" then
-        if FontScopeGetFor(scope, "nameNpcClassColor", false) then return "CLASS" end
+        local value = FontScopeGetFor(scope, "nameNpcClassColor", false)
+        if value == "CUSTOM" and scope ~= "nameplates" then return value end
+        if value == true then return "CLASS" end
         return FontScopeGetFor(scope, "npcNameRed", false) and "NPC" or "DEFAULT"
     elseif kind == "hp" then
         local value = FontScopeGetFor(scope, "colorHealthTextByHealth", false)
-        if value == "CLASS" then return "CLASS" end
+        if value == "CLASS" or value == "CUSTOM" then return value end
         return (value == true or value == "HEALTH") and "HEALTH" or "DEFAULT"
     elseif kind == "power" then
-        return FontScopeGetFor(scope, "colorPowerTextByType", false) and "RESOURCE" or "DEFAULT"
+        local value = FontScopeGetFor(scope, "colorPowerTextByType", false)
+        if value == "CUSTOM" then return value end
+        return value and "RESOURCE" or "DEFAULT"
     end
     return "DEFAULT"
 end
-local function FontTextColorModeSetFor(scope, kind, value, reason)
+function GlobalPage.FontTextColorModeSetFor(scope, kind, value, reason)
     scope = NormalizeScopeKey(scope)
     kind = NormalizeFontTextColorKind(scope, kind)
     value = tostring(value or "DEFAULT"):upper()
@@ -918,18 +1081,19 @@ local function FontTextColorModeSetFor(scope, kind, value, reason)
         ScopeWrite(scope, "fontOverride", G(), "nameClassColor", value == "CLASS")
         ApplyFontsFor(scope, reason or "MSUF2_NAME_CLASS_COLOR")
     elseif kind == "npc" then
-        if value ~= "CLASS" and value ~= "NPC" then value = "DEFAULT" end
-        ScopeWrite(scope, "fontOverride", G(), "nameNpcClassColor", value == "CLASS")
+        if value == "CUSTOM" and scope == "nameplates" then return end
+        if value ~= "CLASS" and value ~= "NPC" and value ~= "CUSTOM" then value = "DEFAULT" end
+        ScopeWrite(scope, "fontOverride", G(), "nameNpcClassColor", value == "CUSTOM" and value or value == "CLASS")
         ScopeWrite(scope, "fontOverride", G(), "npcNameRed", value == "NPC")
         ApplyFontsFor(scope, reason or "MSUF2_NPC_NAME_COLOR")
     elseif kind == "hp" then
-        if value ~= "CLASS" and value ~= "HEALTH" then value = "DEFAULT" end
+        if value ~= "CLASS" and value ~= "HEALTH" and value ~= "CUSTOM" then value = "DEFAULT" end
         ScopeWrite(scope, "fontOverride", G(), "colorHealthTextByHealth",
-            value == "CLASS" and "CLASS" or (value == "HEALTH"))
+            (value == "CLASS" or value == "CUSTOM") and value or value == "HEALTH")
         ApplyFontsFor(scope, reason or "MSUF2_HP_TEXT_COLOR")
     elseif kind == "power" then
-        value = value == "RESOURCE" and "RESOURCE" or "DEFAULT"
-        local on = value == "RESOURCE"
+        if value ~= "RESOURCE" and value ~= "CUSTOM" then value = "DEFAULT" end
+        local on = value == "CUSTOM" and value or value == "RESOURCE"
         ScopeWrite(scope, "fontOverride", G(), "colorPowerTextByType", on)
         if IsFrameScope(scope) then
             local db, keys = DB(), ScopeDBKeys(scope)
@@ -946,10 +1110,10 @@ local function FontTextColorModeSetFor(scope, kind, value, reason)
     end
     return value
 end
-local function FontScopeGet(key, default, rootKey)
+function GlobalPage.FontScopeGet(key, default, rootKey)
     return FontScopeGetFor(CurrentFontScope(), key, default, rootKey)
 end
-local function FontScopeSet(key, value, reason, rootKey)
+function GlobalPage.FontScopeSet(key, value, reason, rootKey)
     FontScopeSetFor(CurrentFontScope(), key, value, reason, rootKey)
 end
 local function BarScopeGet(key, default)
@@ -1078,7 +1242,11 @@ local function FontValues(includeGlobalDefault)
     local out = {}
     for i = 1, #items do out[i] = items[i] end
     if includeGlobalDefault then
-        out[1] = { value = "", text = "(Global Default)", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) }
+        local scope = M.editorFontScope
+        local frame = scope and IsFrameScope(scope)
+        local label = frame and (IsGFScope(scope) and "Group Frames" or "Unit Frames") or "(Global Default)"
+        local base = frame and TextBase(scope) or G()
+        out[1] = { value = "", text = label, fontPath = FontSelectionValue(base.fontKey or "FRIZQT") }
     end
     return out
 end
@@ -1091,16 +1259,54 @@ local function ClearUFFontKeyOverrides()
         if type(db[key]) == "table" then db[key].fontKey = nil end
     end
 end
-local function FontKeyGet()
+-- Existing profiles discarded local fontKey on load. A scoped choice has its own
+-- field so a stale key can never turn into an override during an upgrade.
+function GlobalPage.FrameFontScope()
+    local scope = M.editorFontScope
+    if scope and IsFrameScope(scope) then return scope end
+end
+function GlobalPage.SharedFontValue()
+    return FontSelectionValue(ReadG("fontKey", "FRIZQT"))
+end
+function GlobalPage.FontKeyGet()
+    local key = CurrentFontScope()
+    if categories[key] then return FontSelectionValue(TextBase(key).fontKey or "FRIZQT") end
+    local scope = GlobalPage.FrameFontScope()
+    if scope then
+        local entry = DB()[scope]
+        local value = entry and entry.fontFamily
+        if type(value) == "string" and value ~= "" and MSUF.UF.FontKeyOwned(entry, "fontFamily") then
+            return FontSelectionValue(value)
+        end
+        return ""
+    end
     if CurrentFontScope() == "nameplates" then
         return FontSelectionValue(FontScopeGetFor("nameplates", "fontKey", "FRIZQT"))
     end
-    return FontSelectionValue(ReadG("fontKey", "FRIZQT"))
+    return GlobalPage.SharedFontValue()
 end
-local function FontKeySet(value)
+function GlobalPage.FontKeySet(value)
+    local key = CurrentFontScope()
+    if categories[key] then
+        EditCategory(key).fontKey = FontSelectionValue(value)
+        return
+    end
+    local scope = GlobalPage.FrameFontScope()
+    if scope then
+        if value == "" then
+            local entry = DB()[scope]
+            if entry then
+                entry.fontFamily = nil
+                SetFontKeyOwner(entry, "fontFamily", nil)
+            end
+        else
+            FontScopeSetFor(scope, "fontFamily", FontSelectionValue(value), "MSUF2_FONT_KEY", nil, true)
+        end
+        return
+    end
     value = FontSelectionValue(value)
     if CurrentFontScope() == "nameplates" then
-        if ScopeHasOverride("nameplates", "fontOverride") then
+        if MSUF.SuiteLink.HasNameplateFonts() then
             FontScopeSetFor("nameplates", "fontKey", value, "MSUF2_FONT_KEY", nil, true)
         end
         return
@@ -1109,7 +1315,7 @@ local function FontKeySet(value)
     ClearUFFontKeyOverrides()
     if G().menuFontKey == "GLOBAL" then M.Theme.RefreshMenuFonts() end
 end
-local function MenuFontValues()
+function GlobalPage.MenuFontValues()
     local out = {
         { value = "", text = "Blizzard default" },
         { value = "GLOBAL", text = "Same as All frames", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) },
@@ -1120,13 +1326,13 @@ local function MenuFontValues()
     end
     return out
 end
-local function MenuFontKeyGet()
+function GlobalPage.MenuFontKeyGet()
     local value = ReadG("menuFontKey", "")
     if value == nil or value == "" then return "" end
     if value == "GLOBAL" then return value end
     return FontSelectionValue(value)
 end
-local function MenuFontKeySet(value)
+function GlobalPage.MenuFontKeySet(value)
     if value == nil or value == "" or value == "GLOBAL" then
         G().menuFontKey = value or ""
         return
@@ -1228,13 +1434,12 @@ local function PriorityColor(key)
     end
     return tonumber(r) or fallback[1], tonumber(g) or fallback[2], tonumber(b) or fallback[3]
 end
-local function ApplyFonts(reason)
+function GlobalPage.ApplyFonts(reason)
     ApplyFontsFor(CurrentFontScope(), reason)
 end
 local function ApplyBars(reason)
     M.RequestGeneralDomains(reason or "MSUF2_BARS", { preview = true, applyAll = false, bars = true, barsScope = CurrentBarsScope() })
 end
-local GlobalPage = M.GlobalPage or {}
 M.GlobalPage = GlobalPage
 M.Assign(GlobalPage, {
     UNIT_SCOPE_KEYS = UNIT_SCOPE_KEYS, GRADIENT_DIR_KEYS = GRADIENT_DIR_KEYS, PRIORITY_LABELS = PRIORITY_LABELS,
@@ -1243,8 +1448,7 @@ M.Assign(GlobalPage, {
     ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys, GroupScopeKeys = GroupScopeKeys,
     KeepBarGeometry = KeepBarGeometry, RestoreBarGeometry = RestoreBarGeometry,
     SetBarKeyOwner = ReplaceBarKeyOwner, CaptureBarOwners = CaptureBarOwners, RestoreBarOwners = RestoreBarOwners,
-    PreserveGroupCutDetails = PreserveGroupCutDetails,
-    SetFontKeyOwner = SetFontKeyOwner, CaptureFontOwners = CaptureFontOwners, RestoreFontOwners = RestoreFontOwners,
+    SetFontKeyOwner = SetFontKeyOwner,
     ScopeHasOverride = ScopeHasOverride, ScopeSetOverride = ScopeSetOverride, ScopeRead = ScopeRead, ScopeWrite = ScopeWrite,
     GradientKeyActive = GradientKeyActive, MarkGradientKey = MarkGradientKey,
     GradientScopeGet = GradientScopeGet, GradientScopeSet = GradientScopeSet, GradientScopeHasExplicit = GradientScopeHasExplicit,
@@ -1253,20 +1457,15 @@ M.Assign(GlobalPage, {
     GroupEntryOwnsTextures = GroupEntryOwnsTextures, GroupTexturesOwned = GroupTexturesOwned, GroupTextureRead = GroupTextureRead,
     SetGroupTextureOwner = SetGroupTextureOwner,
     ApplyFontsFor = ApplyFontsFor, FontScopeGetFor = FontScopeGetFor, FontScopeSetFor = FontScopeSetFor,
-    FontOverrideGetFor = FontOverrideGetFor, FontOverrideSetFor = FontOverrideSetFor,
-    FontScopeHasCustom = FontScopeHasCustom, FontFieldActive = FontFieldActive,
-    FontOutlineGetFor = FontOutlineGetFor, FontOutlineSetFor = FontOutlineSetFor,
-    FontShadowMetricsFor = FontShadowMetricsFor,
-    FontNameColorOwner = FontNameColorOwner,
-    FontTextColorModeGetFor = FontTextColorModeGetFor, FontTextColorModeSetFor = FontTextColorModeSetFor,
-    FontScopeGet = FontScopeGet, FontScopeSet = FontScopeSet, BarScopeGet = BarScopeGet, BarScopeSet = BarScopeSet,
+    FontFieldActive = FontFieldActive,
+    FontNameColorOwner = FontNameColorOwner, FontColorOwner = FontColorOwner,
+    BarScopeGet = BarScopeGet, BarScopeSet = BarScopeSet,
     BarScopeGetBars = BarScopeGetBars, BarScopeSetBars = BarScopeSetBars, NormalizeFontKey = NormalizeFontKey,
-    FontValues = FontValues, FontKeyGet = FontKeyGet, FontKeySet = FontKeySet,
-    MenuFontValues = MenuFontValues, MenuFontKeyGet = MenuFontKeyGet, MenuFontKeySet = MenuFontKeySet,
+    FontValues = FontValues,
     TextureValues = TextureValues,
     ControlMeta = ControlMeta, RegisterControl = RegisterControl,
     SCOPE_VALUES = GLOBAL_SCOPE_VALUES,
     NormalizeHpMode = NormalizeHpMode, NormalizePowerMode = NormalizePowerMode,
     PriorityOrder = PriorityOrder, PriorityColor = PriorityColor,
-    ApplyFonts = ApplyFonts, ApplyBars = ApplyBars,
+    ApplyBars = ApplyBars,
 })

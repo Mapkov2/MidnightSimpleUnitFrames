@@ -82,6 +82,7 @@ DeclareGeneral("auraColors", "aurasOwnBuffHighlightColor aurasOwnDebuffHighlight
 DeclareGeneral("castbarColors", [[
     castbarLatencyR castbarLatencyG castbarLatencyB castbarLatencyA
     focusCastbarOverrideEnabled focusCastbarOverrideColor gcdBarColorEnabled gcdBarColor
+    gcdBarSpellColor gcdBarTimeColor focusKickTextColor
     castbarInterruptColor castbarInterruptibleColor castbarNonInterruptibleColor empowerColorStages
     playerCastbarOverrideEnabled playerCastbarOverrideMode playerCastbarOverrideR playerCastbarOverrideG
     playerCastbarOverrideB castbarInterruptibleR castbarInterruptibleG castbarInterruptibleB
@@ -93,7 +94,18 @@ DeclareGeneral("castbarColors", [[
 -- Castbars page and unit castbar sections: the GCD bar, the kick-ready
 -- indicator, the focus kick icon and the cast time switches.
 DeclareGeneral("castbars", [[
+    castbarTextFont castbarTextOutline castbarTextRendering castbarTextShadow castbarTextShadowOpacity castbarTextShadowDistance castbarTextOwn
+    castbarTimerTextFont castbarTimerTextOutline castbarTimerTextRendering castbarTimerTextShadow
+    castbarTimerTextShadowOpacity castbarTimerTextShadowDistance castbarTimerTextOwn
+    gcdBarSpellOwn gcdBarTimeOwn focusKickTextOwn
+    castbarPlayerSpellNameOwn castbarPlayerTimeOwn castbarPlayerTargetNameOwn
+    castbarTargetSpellNameOwn castbarTargetTimeOwn castbarTargetTargetNameOwn
+    castbarFocusSpellNameOwn castbarFocusTimeOwn castbarFocusTargetNameOwn
+    bossCastSpellNameOwn bossCastTimeOwn bossCastTargetNameOwn arenaCastSpellNameOwn arenaCastTimeOwn arenaCastTargetNameOwn
     showGCDBar showGCDBarSpell showGCDBarTime gcdBarCombatOnly gcdBarDetached gcdBarHeight gcdBarIdle
+    gcdBarSpellFont gcdBarSpellFontSize gcdBarSpellOutline gcdBarSpellRendering gcdBarSpellShadow gcdBarSpellShadowOpacity gcdBarSpellShadowDistance
+    gcdBarTimeFont gcdBarTimeFontSize gcdBarTimeOutline gcdBarTimeRendering gcdBarTimeShadow gcdBarTimeShadowOpacity gcdBarTimeShadowDistance
+    focusKickTextFont focusKickTextOutline focusKickTextRendering focusKickTextShadow focusKickTextShadowOpacity focusKickTextShadowDistance
     gcdBarOpacity gcdBarWidth gcdBarAnchor gcdBarX gcdBarY kickReadyAnchor kickReadyAutoSize kickReadyOffsetX
     kickReadyOffsetY kickReadyShowArena kickReadyShowBoss kickReadyShowFocus kickReadyShowNameplates kickReadyShowTarget
     kickReadySize kickReadyStyle kickReadyTimeMarker kickReadyTimeSegment enableFocusKickIcon
@@ -101,7 +113,9 @@ DeclareGeneral("castbars", [[
     focusKickShowCastbar focusKickTextSize showPlayerCastTime showTargetCastTime showFocusCastTime
 ]])
 -- Unit frame settings whose names read like colours to the fallback rule.
+DeclareGeneral("groupframes", "groupFrameText")
 DeclareGeneral("unitframes", [[
+    unitFrameText
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
     useBarBorder portraitFillBorder dispelBorderTrigger fontSlug fontTextAlpha
     opacityEnabled hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
@@ -295,7 +309,9 @@ function Fields.SettingRecords()
         fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity
         fontShadowDistance fontTextAlpha fontBaselineOffset
         nameClassColor npcNameRed nameNpcClassColor nameFormat nameColorMode nameColorR nameColorG nameColorB
+        npcNameColorR npcNameColorG npcNameColorB healthTextColorR healthTextColorG healthTextColorB powerTextColorR powerTextColorG powerTextColorB
     ]])
+    DeclareSettings({ page="fonts", general=true, repaintShared="fonts" }, "unitFrameText groupFrameText")
     DeclareSettings({ page="fonts", general=true, frames=true, root=true, repaintShared="fonts" }, [[
         shortenNameClipSide shortenNameMaxChars shortenNameShowDots
     ]])
@@ -303,7 +319,7 @@ function Fields.SettingRecords()
     DeclareSettings({ page="fonts", general=true }, "characterNameParts")
     DeclareSettings({ page="fonts", frames=true, root=true }, "shortenNames")
     DeclareSettings({ page="fonts", frames=true }, [[
-        fontOverride fontStyle fontOutline useGlobalFontColor fontR fontG fontB
+        fontOverride fontStyle savedFontStyle fontFamily fontOutline useGlobalFontColor fontR fontG fontB
         nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis shortenNameFrontMaskPx powerTextColorByType
     ]])
     DeclareSettings({ repaintShared="fonts" }, [[
@@ -632,7 +648,8 @@ local function SwingHand(root, hand)
     return root == "swingTimers" and (hand == "main" or hand == "off" or hand == "ranged")
 end
 function Fields.ReviewFontGroup(root, key)
-    return key == "fontStyle" and FrameFonts(root) or SwingHand(root, key)
+    if root == "general" and (key == "unitFrameText" or key == "groupFrameText") then return true end
+    return (key == "fontStyle" or key == "savedFontStyle") and FrameFonts(root) or SwingHand(root, key)
 end
 function Fields.ReviewFontStyle(path, provider)
     local name = path[#path]
@@ -640,6 +657,7 @@ function Fields.ReviewFontStyle(path, provider)
     if name ~= "boldText" and name ~= "noOutline" and name ~= "textBackdrop" then return false end
     if path[#path - 1] == "nameplates" then return true end
     if provider then return false end
+    if #path == 3 and path[1] == "general" and Fields.ReviewFontGroup(path[1], path[2]) then return true end
     if #path == 2 then return path[1] == "general" or FrameFonts(path[1]) end
     return #path == 3 and path[2] == "fontStyle" and FrameFonts(path[1])
 end

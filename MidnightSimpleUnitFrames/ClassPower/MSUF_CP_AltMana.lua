@@ -17,10 +17,7 @@ local SMOOTH_INTERP
 local tonumber = tonumber
 local CreateFrame, ResolveClassPowerColor, ResolveClassPowerBgColor, GetBarTexture
 local SetModeText, ModeNeedsPercent
-local GetFontPath = MSUF.Require("MSUF_GetFontPath", FILE)
-local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
-local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
-local ResolveSafeFontPath = MSUF.Require("MSUF_ResolveSafeFontPath", FILE)
+local ApplyResourceCaption = MSUF.CPFactoryShared.Core.ApplyResourceCaption
 
 local function ApplyRoundedSurface()
     local rounded = MSUF.RoundedSurface
@@ -128,24 +125,8 @@ local function Clamp(value, fallback, low, high)
     return value
 end
 
---- Shared font face and outline, this bar's size, the fixed white text of the
---- Class Resources HP text (MSUF_CP_PlayerHP.lua).
 local function ApplyTextFont(b)
-    local fs = AM.text
-    local general = MSUF_DB and MSUF_DB.general
-    local size = Clamp(b.altManaTextSize, 12, 6, 48)
-    local fontPath = GetFontPath() or STANDARD_TEXT_FONT
-    local fontFlags = GetFontFlags() or "OUTLINE"
-    if not fontPath or fontPath == "" then fontPath = "Fonts\\FRIZQT__.TTF" end
-    fontPath = ResolveSafeFontPath(fontPath, size, fontFlags, general and general.fontKey)
-    local stamp = tostring(fontPath) .. ":" .. size .. ":" .. tostring(fontFlags) .. ":" .. (tonumber(MSUF_FontApplyEpoch) or 0)
-    if AM._textFontStamp == stamp then return end
-    ApplyResolvedFont(fs, fontPath, size, fontFlags, general and general.fontKey)
-    fs:SetTextColor(1, 1, 1, 1)
-    local shadow = not tostring(fontFlags):upper():find("SLUG", 1, true)
-    fs:SetShadowColor(0, 0, 0, shadow and 1 or 0)
-    fs:SetShadowOffset(shadow and 1 or 0, shadow and -1 or 0)
-    AM._textFontStamp = stamp
+    ApplyResourceCaption(_cpDB, "mana", Clamp(b.altManaTextSize, 12, 6, 48), AM, AM.text)
 end
 
 --- Cold path (layout, settings, fonts): resolves the saved text settings once.

@@ -602,6 +602,84 @@ function A3.GetDurationBarColor()
     return DurationColorComponent(r), DurationColorComponent(g), DurationColorComponent(b)
 end
 
+-- A lane owns its size, anchors and visibility. Its text style is shared by the
+-- native and scan backends, the aura workbench and the two menu surfaces.
+-- Resolve dependencies after load: Classic loads this file before font services.
+local FONT_FILE = "Auras3/MSUF_Auras3_Core.lua"
+local ComposeFlags, ShadowMetrics, ApplyResolvedFont
+local function TextFlags(shared, role, globalFlags)
+    local outline, rendering = shared[role .. "Outline"], shared[role .. "Rendering"]
+    if not outline or outline == "" or outline == "GLOBAL" then
+        if not rendering or rendering == "" or rendering == "GLOBAL" then return globalFlags end
+        outline = globalFlags:find("THICKOUTLINE", 1, true) and "THICKOUTLINE"
+            or globalFlags:find("OUTLINE", 1, true) and "OUTLINE" or "NONE"
+    end
+    local inherit = rendering ~= "SHARP" and rendering ~= "SMOOTH" and rendering ~= "SLUG"
+    local sharp = rendering == "SHARP" or inherit and globalFlags:find("MONOCHROME", 1, true) ~= nil
+    local slug = rendering == "SLUG" or inherit and globalFlags:find("SLUG", 1, true) ~= nil
+    return ComposeFlags(outline, sharp, slug)
+end
+
+local function TextStyle(role, shared, general, font)
+    local key = shared[role .. "Font"]
+    local path = font[1]
+    if type(key) == "string" and key ~= "" and key ~= "GLOBAL" then
+        path = MSUF.MSUF_GetFontPathForKey(key)
+    else
+        key = general.fontKey
+    end
+    local flags = TextFlags(shared, role, font[2])
+    local enabled = shared[role .. "Shadow"]
+    if enabled == nil then
+        enabled = font[6]
+        if font[2]:find("SLUG", 1, true) then enabled = general.textBackdrop ~= false end
+    end
+    local shadow = enabled == true and not flags:find("SLUG", 1, true)
+    local opacity, distance = ShadowMetrics(shared[role .. "ShadowOpacity"], shared[role .. "ShadowDistance"], nil, font[7], font[8])
+    local color = shared[role .. "Color"]
+    local r, g, b = font[3], font[4], font[5]
+    if MSUF.Client.IsClassic and role == "stackText" and type(color) ~= "table" then
+        r, g, b = 1, 1, 1
+        color = general.aurasStackCountColor
+    end
+    if type(color) == "table" then
+        r = DurationColorComponent(color[1] or color.r or r)
+        g = DurationColorComponent(color[2] or color.g or g)
+        b = DurationColorComponent(color[3] or color.b or b)
+    end
+    return { path = path, key = key, flags = flags, shadow = shadow, opacity = opacity, distance = distance, r = r, g = g, b = b }
+end
+
+-- Never mutate a resolved record: a parked native container may still use it.
+local auraFonts
+function A3.GetAuraFontInputs()
+    local revision = A3._nativeVisualInputRev or 0
+    local reader = MSUF.MSUF_GetGlobalFontSettings
+    if auraFonts and auraFonts.revision == revision and auraFonts.reader == reader then return auraFonts end
+    if not ShadowMetrics then
+        ComposeFlags = MSUF.Require("MSUF_ComposeFontFlags", FONT_FILE)
+        ShadowMetrics = MSUF.Require("MSUF_ResolveFontShadowMetrics", FONT_FILE)
+        ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FONT_FILE)
+    end
+    local path, flags, r, g, b, _, shadow = MSUF.MSUF_GetGlobalFontSettings()
+    local db = RootDB()
+    local general = db and db.general or {}
+    local shared = db and db.auras3 and db.auras3.shared or {}
+    local alpha, distance = ShadowMetrics(general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
+    local font = { path or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", flags or "OUTLINE", r or 1, g or 1, b or 1, shadow, alpha, distance }
+    auraFonts = { revision = revision, reader = reader, font = font, fontKey = general.fontKey,
+        countdownText = TextStyle("countdownText", shared, general, font), stackText = TextStyle("stackText", shared, general, font) }
+    return auraFonts
+end
+
+function A3.ApplyAuraTextFont(fs, size, style, separateColor)
+    ApplyResolvedFont(fs, style.path, size, style.flags, style.key)
+    if not separateColor then fs:SetTextColor(style.r, style.g, style.b, 1) end
+    local offset = style.shadow and style.distance or 0
+    if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, style.shadow and style.opacity or 0) end
+    if fs.SetShadowOffset then fs:SetShadowOffset(offset, -offset) end
+end
+
 local function MigrateAuraBarOwner(owner)
     if type(owner) ~= "table" then return end
     for _, spec in pairs(A3.LaneKeySchema.LANE_SPECS) do

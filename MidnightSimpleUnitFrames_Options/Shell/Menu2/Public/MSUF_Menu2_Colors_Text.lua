@@ -159,11 +159,7 @@ local function FillFont(ctx, font, custom)
     local refreshNameCustomColor
     local refreshNpcNameColor
     local nameModeDropdown = ValueDropdownAt(ctx, font, "Player Name Color", 12, -52, FONT_TEXT_MODE_VALUES.name, 300,
-        function()
-            local g = G()
-            if g.nameColorMode == "CUSTOM" then return "CUSTOM" end
-            return g.nameClassColor and "CLASS" or "DEFAULT"
-        end,
+        function() return M.GlobalPage.FontTextColorModeGetFor("shared", "name") end,
         function(v)
             local g = G()
             if v ~= "CLASS" and v ~= "CUSTOM" then v = "DEFAULT" end
@@ -177,14 +173,10 @@ local function FillFont(ctx, font, custom)
         end,
         Meta("font.text_mode.player_name", "ephemeral"))
     local npcModeDropdown = ValueDropdownAt(ctx, font, "NPC / Boss Name Color", 360, -52, FONT_TEXT_MODE_VALUES.npc, 300,
-        function()
-            local g = G()
-            if g.nameNpcClassColor then return "CLASS" end
-            return g.npcNameRed and "NPC" or "DEFAULT"
-        end,
+        function() return M.GlobalPage.FontTextColorModeGetFor("shared", "npc") end,
         function(v)
             local g = G()
-            g.nameNpcClassColor = v == "CLASS"
+            g.nameNpcClassColor = v == "CUSTOM" and v or v == "CLASS"
             g.npcNameRed = v == "NPC"
             ApplySharedFontTextColors("MSUF2_NPC_NAME_COLOR")
         end,
@@ -202,6 +194,10 @@ local function FillFont(ctx, font, custom)
         Meta(hp.path, hp.classification))
     local powerModeDropdown = ValueDropdownAt(ctx, font, power.label, 360, -112, power.values, 300, power.get,
         { write = power.write }, Meta(power.path, power.classification))
+    Parts.SharedTextPicker("name")(nameModeDropdown)
+    Parts.SharedTextPicker("npc")(npcModeDropdown)
+    hp.afterBind(hpModeDropdown)
+    power.afterBind(powerModeDropdown)
     font.textModes = { player = nameModeDropdown, npc = npcModeDropdown, health = hpModeDropdown,
         power = powerModeDropdown, default = defaultColor }
     if M.AddTooltip then

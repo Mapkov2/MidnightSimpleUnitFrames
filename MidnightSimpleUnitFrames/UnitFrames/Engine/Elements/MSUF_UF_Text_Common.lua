@@ -157,6 +157,10 @@ local function SetFont(fs, spec, size, role, separateColor)
   end
   if not separateColor then
     local color = spec and spec.textColor
+    if spec and spec.text then
+      if role == "health" then color = spec.text.healthTextColor or color
+      elseif role == "power" then color = spec.text.powerTextColor or color end
+    end
     local r, g, b, a = color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1
     if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
       fs:SetTextColor(r, g, b, a)
@@ -455,7 +459,7 @@ end
 local function PlainUnitIsPlayer(frame, unit)
   -- A secret unit token is never compared: the check comes before anything
   -- that looks at the token, the arena test below included.
-  if issecretvalue(unit) == true then
+  if issecretvalue(unit) == true or unit == nil then
     return nil
   end
   -- Arena tokens are player-only even while their identity APIs return secret
@@ -474,22 +478,20 @@ local function TextWantsNPCTypeColor(text)
   return text and text.npcColorMode == "type" and text.npcTypeColorText ~= false
 end
 
-local function NameTextColorFor(frame, unit, classNames, npcNames, keyOverride, npcClassNames)
+local function NameTextColorFor(frame, unit, classNames, npcNames, keyOverride, npcClassNames, npcTint)
   local spec = frame and frame.MSUFSpec
   local fallback = spec and spec.textColor
   local fr, fg, fb, fa = fallback and fallback.r or 1, fallback and fallback.g or 1, fallback and fallback.b or 1, fallback and fallback.a or 1
-  if not classNames and not npcNames and not npcClassNames then
-    return fr, fg, fb, fa
-  end
-  if unit == nil then
-    -- A preview scene frame holds no unit and asks the client nothing: its sample class stands for a player.
-    local sampleR, sampleG, sampleB
-    if classNames then sampleR, sampleG, sampleB = ClassColorForToken(frame and frame._msufPortraitSampleClass) end
-    if sampleR ~= nil then return sampleR, sampleG, sampleB, fa end
+  if not classNames and not npcNames and not npcClassNames and not npcTint then
     return fr, fg, fb, fa
   end
   local isPlayer = PlainUnitIsPlayer(frame, unit)
   if isPlayer == nil then
+    -- A preview scene frame holds no unit and asks the client nothing: its sample class stands for a player.
+    if classNames and issecretvalue(unit) ~= true and unit == nil then
+      local r, g, b = ClassColorForToken(frame and frame._msufPortraitSampleClass)
+      if r ~= nil then return r, g, b, fa end
+    end
     return fr, fg, fb, fa
   end
   if isPlayer then
@@ -499,6 +501,7 @@ local function NameTextColorFor(frame, unit, classNames, npcNames, keyOverride, 
       return r, g, b, fa, secretClass
     end
   else
+    if npcTint then return npcTint.r, npcTint.g, npcTint.b, fa end
     if npcClassNames then
       local _, class = ReadUnitClassCached(frame, unit)
       if issecretvalue(class) ~= true and class then
@@ -533,9 +536,12 @@ local function NameTextColor(frame, unit)
   local override = text.nameColor
   local npcTypeColor = TextWantsNPCTypeColor(text)
   if type(override) == "table" and not npcTypeColor then
+    local tint = text.nameNpcTint
+    if tint and PlainUnitIsPlayer(frame, unit) == false then return tint.r, tint.g, tint.b, override.a or 1 end
     return override.r or 1, override.g or 1, override.b or 1, override.a or 1
   end
-  return NameTextColorFor(frame, unit, text.nameClassColor == true, text.nameNpcColor == true or npcTypeColor, nil, text.nameNpcClassColor == true)
+  return NameTextColorFor(frame, unit, text.nameClassColor == true, text.nameNpcColor == true or npcTypeColor,
+    nil, text.nameNpcClassColor == true, text.nameNpcTint)
 end
 
 local function SetInlineTextColor(frame, r, g, b, a)
@@ -564,13 +570,18 @@ local function InlineTextColor(frame, unit, inline)
     return fr, fg, fb, fa
   elseif mode == "TARGET_NAME" then
     local r, g, b = inline.targetNameColorR, inline.targetNameColorG, inline.targetNameColorB
-    if r ~= nil then return r, g or 1, b or 1, fa end
+    if r ~= nil then
+      local tint = inline.targetNameNpcTint
+      if tint and PlainUnitIsPlayer(frame, frame.MSUFUnitKey) == false then return tint.r, tint.g, tint.b, fa end
+      return r, g or 1, b or 1, fa
+    end
     return NameTextColorFor(frame, frame.MSUFUnitKey, inline.targetNameClassColor == true,
-      inline.targetNameNpcColor == true, nil, inline.targetNameNpcClassColor == true)
+      inline.targetNameNpcColor == true, nil, inline.targetNameNpcClassColor == true, inline.targetNameNpcTint)
   elseif mode == "TOT_NAME" then
     local r, g, b = inline.totNameColorR, inline.totNameColorG, inline.totNameColorB
     if r ~= nil then return r, g or 1, b or 1, fa end
-    return NameTextColorFor(frame, unit, inline.totNameClassColor == true, inline.totNameNpcColor == true, "targettarget", inline.totNameNpcClassColor == true)
+    return NameTextColorFor(frame, unit, inline.totNameClassColor == true, inline.totNameNpcColor == true,
+      "targettarget", inline.totNameNpcClassColor == true, inline.totNameNpcTint)
   end
 
   local isPlayer = PlainUnitIsPlayer(frame, unit)
@@ -593,6 +604,10 @@ local function InlineTextColor(frame, unit, inline)
     local r, g, b = inline and inline.targetNameColorR, inline and inline.targetNameColorG, inline and inline.targetNameColorB
     if r ~= nil then return r, g or 1, b or 1, fa end
   else
+    if inline and inline.targetNameNpcTint then
+      local tint = inline.targetNameNpcTint
+      return tint.r, tint.g, tint.b, fa
+    end
     if inline and inline.targetNameNpcClassColor == true then
       local _, class = ReadUnitClassCached(frame, unit)
       if issecretvalue(class) ~= true and class then

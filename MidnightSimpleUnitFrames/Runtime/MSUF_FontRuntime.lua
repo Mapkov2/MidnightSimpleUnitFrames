@@ -266,6 +266,8 @@ local function ApplyFonts(loginPass, onlyKey, skipUnitFrames, skipCastbars, skip
     --- Castbars/MSUF_FocusKickIcon.lua, which loads after this file.
     if not onlyKey then
         if MSUF and MSUF.MSUF_ApplyGameplayFontFromGlobal then MSUF.MSUF_ApplyGameplayFontFromGlobal() end
+        local gcd = MSUF.Castbars and MSUF.Castbars.GCD
+        if gcd and gcd.ApplyDetachedFonts then gcd.ApplyDetachedFonts() end
         if type(MSCB_ApplyFontsFromMSUF) == "function" then MSCB_ApplyFontsFromMSUF() end
         -- The optional Suite follows full font applies and cold-start recovery.
         MSUF.SuiteLink.ApplyFonts(true)

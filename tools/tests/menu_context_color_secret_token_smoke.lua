@@ -162,11 +162,71 @@ if flavor == "Mainline" then
     assert(combined()[1] == 0.4, "unowned color did not follow All frames")
     local function Custom(scope) return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(gp.FontScopeHasCustom, scope) end
     assert(not Custom("shared") and not Custom("gf_raid") and not gp.FontScopeHasCustom("gf_raid"), "false mask counted")
+    local function HealthDefault(scope)
+        return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(gp.FontTextColorValuesFor, scope, "hp")[1].swatchColor
+    end
+    local raidHealth, mythicHealth = HealthDefault("gf_raid"), HealthDefault("gf_mythicraid")
+    raid.fontStyle.useGlobalFontColor, raid.useGlobalFontColor, raid.fontR = true, false, .17
+    mythic.fontStyle.useGlobalFontColor, mythic.useGlobalFontColor, mythic.fontR = true, false, .81
+    assert(raidHealth()[1] == .17 and mythicHealth()[1] == .81, "the default health swatch mixed the two raid scopes")
+    raid.fontStyle.useGlobalFontColor, mythic.fontStyle.useGlobalFontColor = nil, nil
     mythic.fontStyle.textBackdrop, mythic.textBackdrop = true, false
     assert(Custom("gf_mythicraid") and not Custom("gf_raid") and gp.FontScopeHasCustom("gf_raid"), "saved false lost")
     db.target.fontOverride, db.target.fontStyle, db.target.fontTextAlpha = false, { fontTextAlpha = true }, 0.7
     assert(Custom("target") and not gp.FontOverrideGetFor("target"), "a single alpha must not enable the master switch")
     db.target.fontOverride, db.target.fontStyle = true, nil
     assert(Custom("target"), "whole-style ownership lost")
+
+    -- A group look pins just the mode, even when its RGB differs from All frames.
+    local function Pinned(field, prefix, alias)
+        local mode = alias or field
+        local r, g, b = prefix .. "R", prefix .. "G", prefix .. "B"
+        raid.fontStyle, raid[mode], db.general[field] = { [mode] = true }, "CUSTOM", "CUSTOM"
+        raid[r], raid[g], raid[b] = .25, nil, .5
+        db.general[r], db.general[g], db.general[b] = .25, .75, .5
+        local value = M.UnitEditorOverrides.FrameValue
+        assert(value("gf_raid", "font", field) == "own", field .. " lost the look's sparse tint")
+        db.general[g] = 1
+        assert(value("gf_raid", "font", field) == "same", field .. " missing green must render white")
+    end
+    Pinned("nameColorMode", "nameColor")
+    Pinned("nameNpcClassColor", "npcNameColor")
+    Pinned("colorHealthTextByHealth", "healthTextColor")
+    Pinned("colorPowerTextByType", "powerTextColor")
+    Pinned("colorPowerTextByType", "powerTextColor", "powerTextColorByType")
+end
+
+-- Reapply the same imported layout after a colour change, including the inline NPC text.
+do
+    live.player, live.reaction, live.class, live.dead, live.power = false, 2, "WARRIOR", false, 1
+    local target = { directTextLayout = true, showName = true, hpTextReverse = true, textRight = "CURRENT", powerTextRight = "CURRENT",
+        directHealthRightColor = { .11, .12, .13, .14 }, directPowerRightColor = { .21, .22, .23 },
+        fontOverride = true, nameNpcClassColor = "CUSTOM", npcNameColorR = .31,
+        colorHealthTextByHealth = "CUSTOM", healthTextColorR = .41, colorPowerTextByType = "CUSTOM", powerTextColorR = .51 }
+    local tot = { showToTInTargetName = true, totInlineColorMode = "TARGET_NAME", fontOverride = true,
+        nameNpcClassColor = "CUSTOM", npcNameColorR = .61 }
+    local profile = { target = target, targettarget = tot, general = {}, bars = {} }
+    local frame, text = mw.env.CreateFrame("Frame", nil, mw.env.UIParent), mw.core.UFText
+    frame.MSUFUnitKey = "target"
+    local function Paint()
+        frame.MSUFSpec = mw.core.UF.Config.CompileSpec("target", {}, false, profile)
+        text.Apply(frame, frame.MSUFSpec)
+        text.ApplyInlineTextColor(frame, "targettarget", frame._msufTextRuntime.inlineToT)
+        return frame.totInlineText:GetTextColor()
+    end
+    assert(Paint() == .31, "inline Target lost its NPC tint")
+    assert(frame.hpTextLeft:GetTextColor() == .41 and frame.powerTextRight:GetTextColor() == .51, "imported slot beat Custom")
+    target.npcNameColorR, target.colorHealthTextByHealth, target.colorPowerTextByType = .32, false, ""
+    assert(Paint() == .32, "inline Target reused a stale NPC tint")
+    assert(Same({ frame.hpTextLeft:GetTextColor() }, { .11, .12, .13, .14 }) and frame.powerTextRight:GetTextColor() == .21,
+        "clearing Custom lost the reversed health or power slot colour")
+    tot.totInlineColorMode = "TOT_NAME"
+    assert(Paint() == .61, "inline Target of Target lost its own NPC tint")
+    target.nameNpcClassColor, tot.nameNpcClassColor = false, nil
+    target.directHealthRightColor, target.directPowerRightColor = {}, { .21 }
+    local inline = Paint()
+    local base = frame.MSUFSpec.textColor.r
+    assert(inline == base and frame.hpTextLeft:GetTextColor() == base and frame.powerTextRight:GetTextColor() == base,
+        "cleared or incomplete colours kept a stale tint")
 end
 print("PASS context colours take the no-unit fallback for restricted unit answers: " .. flavor)

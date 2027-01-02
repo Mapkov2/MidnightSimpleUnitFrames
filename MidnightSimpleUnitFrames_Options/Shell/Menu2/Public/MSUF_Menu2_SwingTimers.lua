@@ -55,8 +55,13 @@ local SPECS = {
     { key = "time", kind = "toggle", labelKey = "Show remaining time" },
     { key = "font", kind = "dropdown", labelKey = "Timer font", values = function() return M.GlobalPage.FontValues(true) end },
     { key = "fontSize", kind = "slider", labelKey = "Font size", range = { 6, 72, 1 } },
-    { key = "outline", kind = "dropdown", labelKey = "Font outline",
-        values = function() return M.ValueTextList("", "None", "OUTLINE", "Outline", "THICKOUTLINE", "Thick outline") end },
+    { key = "outline", kind = "dropdown", labelKey = "Font outline" },
+    { key = "rendering", kind = "dropdown", labelKey = "Rendering", values = function() return M.GlobalFontsParts.Rows.rendering.values end },
+    { key = "shadow", kind = "toggle", labelKey = "Text shadow" },
+    { key = "shadowOpacity", kind = "dropdown", labelKey = "Shadow opacity (%)",
+        values = function() return M.EditorSpecs.CastbarTextChoices("ShadowOpacity", false) end },
+    { key = "shadowDistance", kind = "dropdown", labelKey = "Shadow distance",
+        values = function() return M.GlobalFontsParts.Rows.shadowDistance.values end },
     { key = "textAlign", kind = "dropdown", labelKey = "Timer text alignment", values = function() return M.ValueTextList(
             "AUTO", "Automatic", "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") end },
     { key = "textX", kind = "slider", labelKey = "Timer text X", range = { -300, 300, 1 } },
@@ -70,7 +75,8 @@ local COPY_CATEGORIES = {
         "opacity", "texture", "backgroundTexture", "backgroundOpacity", "borderSize", "fill", "direction",
         "color", "backgroundColor", "borderColor" } },
     { key = "text", label = "Text", fields = {
-        "title", "time", "font", "fontSize", "outline", "textAlign", "textX", "textY", "textColor" } },
+        "title", "time", "font", "fontSize", "outline", "rendering", "shadow", "shadowOpacity", "shadowDistance",
+        "textAlign", "textX", "textY", "textColor" } },
     { key = "behavior", label = "Behavior", fields = { "visibility", "display", "reachCheck", "reachOpacity", "reachColor" } },
 }
 
@@ -247,8 +253,17 @@ local function Resolve(env)
             if kind == "textinput" then row.commitOnBlur, row.write.fallback = true, "" end
         end
     end
-    return { row = row, kind = kind, outsideFrame = true, dependents = kind ~= "slider" or key == "backgroundOpacity"
+    local enabled
+    if key == "outline" then
+        row.get, args[2] = Specs.CastbarOutlineField(row.get, function() return Swing.Get(hand, "rendering") == "SLUG" end, false)
+    elseif key == "shadowOpacity" or key == "shadowDistance" then
+        enabled = function() return Swing.Get(hand, "rendering") ~= "SLUG" and Swing.Get(hand, "shadow") end
+    end
+    local decl = { row = row, kind = kind, outsideFrame = true, enabled = enabled, dependents = kind ~= "slider" or key == "backgroundOpacity"
         or key == "borderSize" or key == "opacity", switch = kind == "toggle", tip = spec.tip }
+    if key ~= "shadow" and key ~= "outline" then return decl end
+    return Specs.BindTextChoice(decl, key == "shadow" and "Shadow" or "Outline",
+        function() return Swing.ResolveTextStyle(hand) end, function(mode) return Swing.Store(hand, "rendering", mode) end, true)
 end
 
 local module
@@ -315,7 +330,9 @@ local function BuildParts(hand)
     part.presence = Add("title", "Name")
     Home("Time", "Font, size, place", { "+Font", "+Position" })
     part.presence = Add("time", "Font")
-    for _, key in ipairs({ "font", "fontSize", "outline", "textColor" }) do Add(key, "Font") end
+    for _, key in ipairs({ "font", "fontSize", "outline", "rendering", "textColor", "shadow", "shadowOpacity", "shadowDistance" }) do
+        Add(key, "Font")
+    end
     for _, key in ipairs({ "textAlign", "textX", "textY" }) do Add(key, "Position") end
     if hand == "main" then
         Home("Next swing", "Heroic Strike, Cleave …", { "+Next-swing attacks", "+Text", "+Colors" })

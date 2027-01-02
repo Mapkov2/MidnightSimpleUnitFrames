@@ -64,7 +64,8 @@ look ^bar ^bg[RGBA]$ ^frameBarShape$ ^slanted ^reverseFill ^verticalFill ^smooth
 look ^enableGradient$ ^enablePowerGradient$ ^gradient ^alphaExclude ^hl ^highlight ^aggro ^purge
 look ^oocFade ^rangeFade ^fadeInOnShow$ ^show ^status ^combatState ^eliteIcon ^incomingRes ^leader ^level ^petHappiness
 look ^pvp ^raidGroupName ^raidMarker ^threat ^trinket ^tot ^shortenName ^colorHealthText ^colorPowerText ^useGlobalFontColor$ ^petXP
-look ^assistIcon ^npcNameRed$ ^classTextIndicator ^raceIndicator ^stanceIndicator ^rest%a+Indicator ^bossNumberIndicator ^bossTargetIndicator
+look ^assistIcon ^npcNameRed$ ^npcNameColor[RGB]$ ^classTextIndicator ^raceIndicator ^stanceIndicator ^rest%a+Indicator
+look ^bossNumberIndicator ^bossTargetIndicator
 ]],
     group = DISPLAY_RULES .. [[
 walk ^barStyle$
@@ -106,7 +107,7 @@ look ^opacityEnabled$ ^ci ^buffCoverage ^targets ^portrait ^health ^hp ^power ^d
 look ^overAbsorb ^tempMaxHealth ^bar ^bg[RGBA]$ ^border ^groupBorder ^frameBarShape$ ^slanted ^reverseFill$ ^verticalFillBars$ ^smoothFill$
 look ^chunkedFill$ ^gfBarMode$ ^gfDark ^gfUnified[RGB]$ ^alphaExclude ^aggro ^debuffStripe ^deadBg ^hlFocus ^target[RGB]$
 look ^oocFade ^rangeFade ^offline ^fadeInOnShow$ ^show ^hideNameOnDeadOffline$ ^iconStyle$ ^useMidnightIcons$
-look ^useGlobalFontColor$ ^npcNameRed$ ^colorHealthText ^healerMana ^status ^threatText ^layerStatusText ^levelText ^groupNumber
+look ^useGlobalFontColor$ ^npcNameRed$ ^npcNameColor[RGB]$ ^colorHealthText ^healerMana ^status ^threatText ^layerStatusText ^levelText ^groupNumber
 look ^assistIcon ^leaderIcon ^phase ^pvpIcon ^raidMarker ^readyCheck ^resurrect ^roleIcon ^summon ^nameBar
 look ^targetIndicator ^highlight ^hlAggroSize$ ^hlPrio ^enableGradient$ ^enablePowerGradient$ ^gradient ^colorPowerText
 ]],

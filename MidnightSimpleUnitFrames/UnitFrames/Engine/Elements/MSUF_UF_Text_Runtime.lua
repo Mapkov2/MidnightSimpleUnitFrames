@@ -824,7 +824,10 @@ function Text.PaintSampleName(frame, previewName, profile, class, npcUnit)
     local spec = frame.MSUFSpec
     local text = spec.text
     local r, g, b
-    if class and ((npcUnit and text.nameNpcClassColor) or (not npcUnit and text.nameClassColor)) then
+    if npcUnit and text.nameNpcTint then
+      local tint = text.nameNpcTint
+      r, g, b = tint.r, tint.g, tint.b
+    elseif class and ((npcUnit and text.nameNpcClassColor) or (not npcUnit and text.nameClassColor)) then
       r, g, b = UF.Config.ResolveClassColor(profile, class)
     elseif npcUnit and (text.nameNpcColor or text.nameNpcClassColor or NPCTypeTextColorEnabled(text)) then
       local kind = Text.UnitNPCKind(frame, npcUnit, spec, true)

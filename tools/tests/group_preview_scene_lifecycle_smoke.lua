@@ -1095,6 +1095,26 @@ do
     h:RunDeferred()
     Check(frame._msufTextRuntime.healthAbsorb == nil and seen.absorbSlots == nil, "a sample without an absorb kept the previous one")
     text.UpdateTextSlots = plain
+    -- Reusing the same scene must paint the two static tints separately, including a pure color change.
+    local general = env.MSUF_DB.general
+    local oldPower, oldRight, oldMode = party.showPowerText, party.powerTextRight, general.colorPowerTextByType
+    party.showPowerText, party.powerTextRight = true, "CURRENT"
+    general.colorHealthTextByHealth, general.colorPowerTextByType = "CUSTOM", "CUSTOM"
+    for _, red in ipairs({ 0.25, 0.75 }) do
+        general.healthTextColorR, general.healthTextColorG, general.healthTextColorB = red, 0.5, 0.1
+        general.powerTextColorR, general.powerTextColorG, general.powerTextColorB = 1 - red, 0.1, 0.5
+        GF.InvalidateCompiledSpecs("party")
+        cell:Refresh({ immediate = true })
+        h:RunDeferred()
+        local painted = cell:Frames()[1]
+        local hp, power = painted.hpTextRight.textColor, painted.powerTextRight.textColor
+        Check(hp and hp[1] == red and hp[2] == 0.5 and hp[3] == 0.1, "static health text tint was lost")
+        Check(power and power[1] == 1 - red and power[2] == 0.1 and power[3] == 0.5, "static power text tint was lost")
+    end
+    party.showPowerText, party.powerTextRight, general.colorPowerTextByType = oldPower, oldRight, oldMode
+    general.colorHealthTextByHealth = true
+    general.healthTextColorR, general.healthTextColorG, general.healthTextColorB = nil, nil, nil
+    general.powerTextColorR, general.powerTextColorG, general.powerTextColorB = nil, nil, nil
     party.textLeft, party.textCenter, party.textRight = savedText[1], savedText[2], savedText[3]
     GF.InvalidateCompiledSpecs("party")
     absorbRoot:Release()

@@ -591,8 +591,8 @@ function Painter.PaintAuraBarSample(owner, lane, kind, showText, texture, index)
     bar:SetStatusBarColor(Painter.AuraBarFillColor(lane, dispelType))
     local ApplyFont = A3.ApplyAuraBarFont
     ApplyFont(bar.name, min(12, lane.buttonHeight - 2), lane)
-    ApplyFont(bar.time, lane.cooldownSize, lane)
-    ApplyFont(bar.stacks, lane.stackSize, lane)
+    ApplyFont(bar.time, lane.cooldownSize, lane, "countdownText")
+    ApplyFont(bar.stacks, lane.stackSize, lane, "stackText")
     Painter.LayoutAuraBarName(bar.name, owner, lane)
     bar.name:SetText(Painter.AuraBarSampleName(kind))
     bar.time:ClearAllPoints()
@@ -749,6 +749,10 @@ function Workbench:Paint(cfg, count, kind, style, textures)
     self.config, self.frame = lane, self.canvas
     local native = A3.Runtime and A3.Runtime.ButtonVisuals
     local classic = not native and A3._ClassicBackend.Buttons
+    if classic then
+        A3._ClassicCompile.LaneSchema.GlobalTextColors(lane)
+        if lane.visual == "number" and lane.color then lane.stackR, lane.stackG, lane.stackB = lane.color[1], lane.color[2], lane.color[3] end
+    end
     self.canvas:SetScale(1)
     self.count = count
     for i = 1, count do

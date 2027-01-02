@@ -7,7 +7,7 @@ local BUTTON_TOP = (FIELD - SINGLE) / 2
 
 -- The editor row of a setting (MSUF_Menu2_EditorSpecs.lua): one control, created once with the editor's widget factory
 -- and bound with Schema.Bind from the spec's own Schema row. The spec resolves to
---   { kind, row, group, enabled, dependents, follows, alwaysOn, frame, switch, values, compact, wrap, searchable, beforeBind,
+--   { kind, row, group, enabled, dependents, follows, alwaysOn, frame, switch, values, compact, wrap, searchable, beforeBind, afterBind,
 --     invoke, onOptionSelected, action, painter, open, build, reason, tip, history }
 -- kind is a value control (toggle, slider, segment, dropdown, textinput, color), a button (action, or painter for a
 -- context-color shortcut), a tool (open) or a custom composite (build); row is the Schema row the 7.0 page passes to Schema.Build (without its
@@ -95,6 +95,7 @@ local function ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
         end
         if decl.readLabel then BindLabel(ctx, control, spec, decl) end
         Schema.Bind(ctx, control, spec)
+        if decl.afterBind then decl.afterBind(control, Enabled, after) end
         -- The picker's cancel puts a swatch with companion state (a mode, an enable switch) back through its provider.
         if decl.state then
             -- The picker captures its owners' state as it opens.

@@ -388,22 +388,79 @@ local function FollowColumns(env, section, stacked, g, parts)
         end
     end)
 end
-local function AttachTextShortcut(section, title, historyLabel, historySource, kind, references, colorTitle, subtitle)
-    if not W.AttachContextColorShortcut then return end
-    W.AttachContextColorShortcut(section, {
-        title = title,
-        historyLabel = historyLabel,
-        historySource = historySource,
-        offsetY = -8,
-        textSettings = {
-            scope = "shared",
-            kind = kind,
-            colorReferences = references,
-            colorTitle = colorTitle,
-            subtitle = subtitle,
-            capabilities = { baseline = false },
-        },
+local Specs, Text, Layers = M.EditorSpecs, MSUF.GameplayText, MSUF.FontLayers
+local function OwnText(base)
+    return Text.Own(M.EnsureDB().gameplay, base)
+end
+-- Choosing Custom again revives the saved style. Editing a linked field starts
+-- from the current parent instead, so no unrelated value changes on screen.
+local function SetTextOwner(custom, base, apply, key, value)
+    if M.BlockCombatAction() or custom == OwnText(base) then return false end
+    local g = Gameplay()
+    return M.RunWithHistory(M.Tr(Specs.HUDTexts[base].label), "menu:font:gameplay." .. base, function()
+        if custom then
+            local source, prefix = Text.Source(g, base)
+            Layers.Begin(g, base, source, prefix, key == nil)
+        else g[base .. "Own"] = false end
+        if key then g[key] = value end
+        apply()
+        return true
+    end)
+end
+function Specs.GameplayTextOwner(row)
+    return Specs.LinkedTextOwner(row, row.parentLabel, function() return OwnText(row.base) end,
+        function(custom) SetTextOwner(custom, row.base, ApplyGameplay) end)
+end
+function Specs.WriteGameplayText(base, key, value, apply)
+    if key == base .. "Font" and (value == nil or value == "") then return SetTextOwner(false, base, apply) end
+    if key ~= Specs.HUDTexts[base].size and not OwnText(base) then
+        return SetTextOwner(true, base, apply, key, value)
+    end
+    return AP.SetValue(Gameplay(), key, value, apply)
+end
+local function AddTextControls(env, section, stacked, geo, base, top, title, historySource)
+    local role = Specs.HUDTexts[base]
+    W.AttachContextColorReferences(section, role.colors, { title = title, historySource = historySource, offsetY = -8 })
+    local gates, placed = {}, {}
+    local function Position(i, geometry)
+        local x1, x2, width = Columns(stacked, geometry)
+        local line = stacked and i or math.ceil(i / 2)
+        return i % 2 == 1 and x1 or x2, top - 10 - line * 62, width
+    end
+    AddCards(section, geo.cardW, { top, (stacked and #role.fields or math.ceil(#role.fields / 2)) * 62 + 74 })
+    local ownKey = base .. "Own"
+    local writes = { "gameplay." .. ownKey }
+    for _, suffix in ipairs(Layers.fields) do writes[#writes + 1] = "gameplay." .. base .. suffix end
+    local labels = VT(false, base == "combatState" and "Combat Timer" or "Global Font", true, "Custom")
+    local owner = AP.Row(env.ctx, section, {
+        "segment", ownKey, false, { "Text Style", labels, min(420, geo.width - 60) }, { 30, top - 10 },
+        scope = "gameplay", domain = "gameplay", meta = Meta("setting." .. ownKey), companionWrites = writes,
+        get = function() return OwnText(base) end,
+        write = { call = SetTextOwner, valueOnly = true, args = { base, env.applyText } },
     })
+    gates[1] = { controls = owner, on = function(g) return g[role.gate] == true end }
+    for i, def in ipairs(role.fields) do
+        local x, y, width = Position(i, geo)
+        local decl = Specs.HUDTextDeclaration(role, def, width, env.applyText)
+        local row = decl.row
+        row[5], row.meta, row.scope, row.domain = { x, y }, Meta("setting." .. row[2]), "gameplay", "gameplay"
+        if def.key == "Font" then row.meta.reapplySelection = true end
+        row.companionWrites = writes
+        if decl.switch then row[1], row[4] = "switch", { def.label, x, y, width - 46 } end
+        local widget = AP.Row(env.ctx, section, row)
+        if decl.afterBind then decl.afterBind(widget, decl.enabled) end
+        placed[i] = widget
+        gates[i + 1] = { controls = widget, on = decl.enabled }
+    end
+    BindSectionGates(env, gates)
+    env.ctx:AddResizeCallback(function()
+        local geometry = SectionGeometry(env.ctx, section, geo.requested)
+        W.MoveWidget(owner, section, 30, top - 10, min(420, geometry.width - 60))
+        for i, widget in ipairs(placed) do
+            local x, y, width = Position(i, geometry)
+            W.MoveWidget(widget, section, x, y, width)
+        end
+    end)
 end
 local function AddLockTooltip(toggle, text)
     if type(M.AddTooltip) == "function" and toggle then
@@ -454,8 +511,6 @@ local TIMER_OFFSET_ROWS = {
 }
 local function BuildGameplayTimer(env, timer, stacked)
     local controls = {}
-    AttachTextShortcut(timer, "Combat Timer Text Settings", "Combat timer color", "menu:gameplay-timer-color",
-        "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows All frames.")
     local geo = SectionGeometry(env.ctx, timer, 300)
     local x1, _, w = Columns(stacked, geo)
     AddCards(timer, geo.cardW, stacked and { -38, 306, -360, 238 } or { -38, 180, -232, 150 })
@@ -464,6 +519,7 @@ local function BuildGameplayTimer(env, timer, stacked)
     LabelAt(timer, "Timer position (offset)", 30, stacked and -370 or -242, 260, "GameFontHighlightSmall", T.colors.muted)
     PlaceRows(env, controls, timer, stacked, geo, TIMER_OFFSET_ROWS)
     CombatColorsLink(timer, 30, stacked and -572 or -356, "timer.open_colors", "gameplay.combatTimerColor", "Combat timer text color")
+    AddTextControls(env, timer, stacked, geo, "combatTimer", stacked and -614 or -398, "Combat Timer Color", "menu:gameplay-timer-color")
     -- controls[3] is the timer's "Lock position" toggle in both layouts above.
     AddLockTooltip(controls[3], "While unlocked, the Combat Timer stays visible out of combat as a movable 0:00 placeholder. Drag it with the mouse or nudge "
         .. "it with the arrow keys - with click-through enabled, hold ALT to drag. Lock it to freeze the position.")
@@ -480,9 +536,6 @@ local STATE_ROWS = {
 }
 local function BuildGameplayState(env, state, stacked)
     local controls = {}
-    AttachTextShortcut(state, "Combat State Text Settings", "Combat state colors", "menu:gameplay-state-colors",
-        "gameplay_state", { "gameplay.enter", "gameplay.leave" }, "Combat State Colors",
-        "Combat Enter/Leave text follows All frames.")
     local geo = SectionGeometry(env.ctx, state, 260)
     local x1, x2, w = Columns(stacked, geo)
     AddCards(state, geo.cardW, stacked and { -38, 196, -250, 352 } or { -38, 136, -144, 228 })
@@ -497,6 +550,7 @@ local function BuildGameplayState(env, state, stacked)
         .. "with the arrow keys. Lock it so the text only appears when entering or leaving combat.")
     AddGameplayTextInput(env, controls, enterInput, "combatStateEnterText")
     AddGameplayTextInput(env, controls, leaveInput, "combatStateLeaveText")
+    AddTextControls(env, state, stacked, geo, "combatState", stacked and -618 or -388, "Combat State Colors", "menu:gameplay-state-colors")
     BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatStateText == true end,
         reason = W.TurnOnReason("Combat Enter/Leave", function() return Gameplay().enableCombatStateText == true end) } })
 end
@@ -695,19 +749,23 @@ local function BuildGameplay(ctx)
         ApplyGameplay()
         for i = 1, #gates do gates[i]() end
     end
+    local function ApplyTextStyle()
+        ApplyGameplayUI()
+        M.RequestRefresh(ctx, "gameplay-text-style")
+    end
     local function anchorValues(setting, id)
         local exclude = id and "external:msuf_gameplay:" .. id
         return function() return M.FrameAnchorValues(Gameplay()[setting], exclude, setting == "combatTimerAnchor") end
     end
-    local env = { ctx = ctx, b = b, apply = ApplyGameplayUI, gates = gates,
+    local env = { ctx = ctx, b = b, apply = ApplyGameplayUI, applyText = ApplyTextStyle, gates = gates,
         declarations = GameplayDeclarations(anchorValues, M.UnitSectionsShared.PointValues()) }
     -- The click frame builds every header and the Combat Timer body only: each later open body builds in a visible
     -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first open.
     local function Shell(body) Schema.Section(body, "gameplay") end
     local first, later = { shell = Shell }, { shell = Shell, deferOpen = true }
     --- Old order: Combat Timer, Combat Enter/Leave, Class-specific toggles, Combat Crosshair.
-    OpenSection(env, first, "gameplay_timer", "Combat Timer", 656, 484, true, BuildGameplayTimer)
-    OpenSection(env, later, "gameplay_state", "Combat Enter/Leave", 650, 414, false, BuildGameplayState)
+    OpenSection(env, first, "gameplay_timer", "Combat Timer", 1088, 684, true, BuildGameplayTimer)
+    OpenSection(env, later, "gameplay_state", "Combat Enter/Leave", 1092, 674, false, BuildGameplayState)
     OpenSection(env, later, "gameplay_class_specific", "Class-specific toggles", 684, 448, false, BuildGameplayTotems)
     OpenSection(env, later, "gameplay_crosshair", "Combat Crosshair", 800, 588, false, BuildGameplayCrosshair)
     ctx:SetContentHeight(math.abs(b.y) + 42)

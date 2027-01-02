@@ -406,7 +406,8 @@ local blocks = {
 }
 -- A Player timer bar (Castbar home): its switches first, the warning with its threshold, then look and text, its own size last.
 local timerBlocks = { { rows = "hideBlizzard showUnderNumbers" }, { head = "lowWarning", rows = "warningPercent" },
-    { rows = "texture backgroundTexture labelPosition labelSize labelX labelY timeFormat timePosition timeSize timeFont timeX timeY" },
+    { rows = "texture backgroundTexture labelPosition labelSize labelX labelY timeFormat timePosition timeSize timeFont timeX timeY "
+        .. "timeOutline timeRendering timeShadow timeShadowOpacity timeShadowDistance timeColor" },
     { head = "ownSize", rows = "width height" } }
 for _, id in ipairs(MSUF.TimerBars.Order) do blocks["timer:" .. id] = timerBlocks end
 local function BlockFields(spec)
@@ -943,6 +944,9 @@ function Sections.Arrange(parts, scope)
     end
     AddFrameAnchor(byKey["Focus kick"], "focus.kick.focus.kick.icon.anchor", "focusKickIconAnchor")
     AddFrameAnchor(byKey["GCD bar"], "gcd.gcd.bar.anchor", "gcdBarAnchor")
+    M.EditorSpecs.AddHUDTextRows(byKey["Focus kick"], "focusKickText")
+    M.EditorSpecs.AddHUDTextRows(byKey["GCD bar"], "gcdBarSpell")
+    M.EditorSpecs.AddHUDTextRows(byKey["GCD bar"], "gcdBarTime")
     -- Like the other Player timers, the GCD can be placed separately even with the unit frame off.
     local gcd = byKey["GCD bar"]
     if gcd then

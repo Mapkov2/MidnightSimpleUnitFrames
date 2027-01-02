@@ -777,7 +777,7 @@ function PrepareStage.PrepareCooldownText(button, lane, textOverlay, fresh)
             reused = false
         end
         if reused then duration:Hide() end
-        ApplyFont(duration, lane.cooldownSize, lane)
+        ApplyFont(duration, lane.cooldownSize, lane, "countdownText")
         if duration.SetDrawLayer then
             duration:SetDrawLayer("OVERLAY", FrameLayers.AURA_COOLDOWN_TEXT_DRAW_SUBLEVEL or 7)
         end
@@ -843,7 +843,7 @@ function PrepareStage.PrepareStackText(button, lane, textOverlay, fresh)
         end
         button.Count = count
         if reused then count:Hide() end
-        ApplyFont(count, lane.stackSize, lane)
+        ApplyFont(count, lane.stackSize, lane, "stackText")
         if count.SetDrawLayer then
             count:SetDrawLayer("OVERLAY", FrameLayers.AURA_STACK_DRAW_SUBLEVEL or 6)
         end

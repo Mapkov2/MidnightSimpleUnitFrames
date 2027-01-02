@@ -25,27 +25,108 @@ function shared.TextPlacement(bars)
     return point, tonumber(bars.classPowerTextOffsetX) or 0, tonumber(bars.classPowerTextOffsetY) or 0
 end
 
--- The main count, rune timers and native aura count share one resolved text style.
-function shared.TextStyle(db)
-    local path, flags, fr, fg, fb, baseSize, useShadow = GetGlobalFontSettings()
-    path = path or "Fonts\\FRIZQT__.TTF"
-    flags = flags or "OUTLINE"
-    fr, fg, fb = fr or 1, fg or 1, fb or 1
-    baseSize = baseSize or 14
-    local textAlpha, shadowAlpha, shadowX, shadowY = 1, 1, 1, -1
-    local general = db and db.general
-    if type(general) == "table" then
-        textAlpha = tonumber(general.fontTextAlpha) or 1
-        if textAlpha < 0.7 then textAlpha = 0.7 elseif textAlpha > 1 then textAlpha = 1 end
-        shadowAlpha, shadowX, shadowY = ResolveFontShadowMetrics(
-            general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
+local ComposeFontFlags = MSUF.Require("MSUF_ComposeFontFlags", FILE)
+local FontPathForKey = MSUF.Require("MSUF_GetFontPathForKey", FILE)
+local ResolveSafeFontPath = MSUF.Require("MSUF_ResolveSafeFontPath", FILE)
+
+-- Sparse presentation overrides belong to bars. The three existing size fields and
+-- RESOURCE_TEXT remain authoritative for old profiles and the Colors page.
+function shared.ResourceTextOptions(bars, kind)
+    local styles = bars and bars.classPowerTextStyles
+    if type(styles) == "table" and type(styles[kind]) == "table" then return styles[kind] end
+end
+
+function shared.ResourceTextSource(bars, kind)
+    local own = shared.ResourceTextOptions(bars, kind)
+    local parent = kind ~= "shared" and shared.ResourceTextOptions(bars, "shared")
+    if not parent and (not own or own.Own ~= false) then return own end
+    return MSUF.FontLayers.Source(own, "", parent, "")
+end
+
+-- Class count, rune timers and native aura count share the resource style.
+-- Resolve only on setup/refresh. No value event inspects the profile or builds a style.
+function shared.TextStyle(db, kind)
+    kind = kind or "resource"
+    local bars, general = db and db.bars, db and db.general
+    local mirror = kind == "health" and bars and bars.playerHPBarUsePlayerText ~= false
+    local config = mirror and MSUF.UF and MSUF.UF.Config
+    local player = config and config.specs and config.specs.player
+    if player and player.text and player.textColor and player.font then
+        local color = player.text.healthTextColor or player.textColor
+        return player.font, player.fontFlags, player.healthFontSize, color.r, color.g, color.b, color.a,
+            player.fontShadow, player.fontShadowAlpha, player.fontShadowX, player.fontShadowY
     end
-    local tr, tg, tb = fr, fg, fb
+    local style = not mirror and shared.ResourceTextSource(bars, kind)
+    local path, flags, r, g, b, size, shadow = GetGlobalFontSettings()
+    path, flags, size = path or "Fonts\\FRIZQT__.TTF", flags or "OUTLINE", size or 14
+    local alpha, opacity, x, y = 1, 1, 1, -1
     if general then
-        local cr, cg, cb = OverrideRGB(db.colorOverrides, "RESOURCE_TEXT")
-        if cr then tr, tg, tb = cr, cg, cb end
+        alpha = math.max(0.7, math.min(1, tonumber(general.fontTextAlpha) or 1))
+        opacity, x, y = ResolveFontShadowMetrics(general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
     end
-    return path, flags, baseSize, tr, tg, tb, textAlpha, useShadow == true, shadowAlpha, shadowX, shadowY
+    if kind == "pain" or kind == "arcane" then size = tonumber(bars and bars.classPowerFontSize) or 14 end
+    if kind == "resource" then
+        local cr, cg, cb = OverrideRGB(db and db.colorOverrides or general and general.classPowerColorOverrides, "RESOURCE_TEXT")
+        if cr then r, g, b = cr, cg, cb end
+    else
+        -- The independent mana, HP and duration captions were white before they had color controls.
+        r, g, b = 1, 1, 1
+    end
+    local key = general and general.fontKey
+    if style then
+        local face, render, outline = style.Font, style.Rendering, style.Outline
+        if type(face) == "string" and face ~= "" and face ~= "GLOBAL" then
+            key, path = face, FontPathForKey(face) or path
+        end
+        if render or outline then
+            if outline ~= "OUTLINE" and outline ~= "THICKOUTLINE" and outline ~= "NONE" then
+                outline = flags:find("THICKOUTLINE", 1, true) and "THICKOUTLINE"
+                    or flags:find("OUTLINE", 1, true) and "OUTLINE" or "NONE"
+            end
+            local inherit = render ~= "SMOOTH" and render ~= "SHARP" and render ~= "SLUG"
+            local sharp = render == "SHARP" or inherit and flags:find("MONOCHROME", 1, true) ~= nil
+            local slug = render == "SLUG" or inherit and flags:find("SLUG", 1, true) ~= nil
+            flags = ComposeFontFlags(outline, sharp, slug)
+            shadow = not general or general.textBackdrop ~= false
+        end
+        if type(style.Shadow) == "boolean" then shadow = style.Shadow end
+        if style.ShadowOpacity or style.ShadowDistance then
+            opacity, x, y = ResolveFontShadowMetrics(style.ShadowOpacity, style.ShadowDistance, nil, opacity, x)
+        end
+        shadow = shadow and not flags:find("SLUG", 1, true)
+        local localStyle = shared.ResourceTextOptions(bars, kind)
+        local tint = localStyle and localStyle.Color
+        if kind ~= "resource" and type(tint) == "table" then
+            r, g, b = tonumber(tint[1]), tonumber(tint[2]), tonumber(tint[3])
+        end
+        if kind == "pain" or kind == "arcane" then size = math.max(6, math.min(48, tonumber(localStyle and localStyle.Size) or size)) end
+    end
+    return path, flags, size, r or 1, g or 1, b or 1, alpha, shadow == true, opacity, x, y, key
+end
+
+-- Setup only. Keep the bounded font attempt and include the actual shadow and tint
+-- in the stamp so a color-only change invalidates already visible labels.
+function shared.ApplyResourceCaption(db, kind, size, owner, first, center, last)
+    local path, flags, _, r, g, b, a, shadow, opacity, x, y, key = shared.TextStyle(db, kind)
+    if not shadow then opacity, x, y = 0, 0, 0 end
+    path = ResolveSafeFontPath(path, size, flags, key)
+    local stamp = table.concat({ path, size, flags, tonumber(MSUF_FontApplyEpoch) or 0, r, g, b, a, opacity, x, y,
+        kind == "health" and db.bars.playerHPBarUsePlayerText ~= false and 1 or 0 }, ":")
+    if owner._textFontStamp == stamp then return end
+    local function Paint(fs)
+        ApplyResolvedFont(fs, path, size, flags, key)
+        fs:SetTextColor(r, g, b, a)
+        fs:SetShadowColor(0, 0, 0, opacity)
+        fs:SetShadowOffset(x, y)
+        if kind == "health" then
+            fs._phpTextR, fs._phpTextG, fs._phpTextB, fs._phpTextA = nil, nil, nil, nil
+        end
+    end
+    Paint(first)
+    if center then Paint(center) end
+    if last then Paint(last) end
+    owner._textFontStamp = stamp
+    owner._captionR, owner._captionG, owner._captionB, owner._captionA = r, g, b, a
 end
 
 local function ApplyTextPlacement(region, anchor, point, ox, oy)
@@ -94,7 +175,7 @@ builders.PRESENTATION = function(E)
         local targetShadowAlpha = useShadow and shadowAlpha or 0
         local targetShadowX = useShadow and shadowX or 0
         local targetShadowY = useShadow and shadowY or 0
-        if useShadow and region._msufCPShadowAlpha ~= targetShadowAlpha then
+        if region._msufCPShadowAlpha ~= targetShadowAlpha then
             region:SetShadowColor(0, 0, 0, targetShadowAlpha)
         end
         if region._msufCPShadowX ~= targetShadowX or region._msufCPShadowY ~= targetShadowY then
@@ -122,12 +203,13 @@ builders.PRESENTATION = function(E)
 
         local rev = (PublicGlobals.MSUF_FontPathSerial or 0) + fontSize * 1000003
         local fontEpoch = tonumber(MSUF_FontApplyEpoch) or 0
-        if fs and (_cpFontRev ~= rev or fs._msufCPFontEpoch ~= fontEpoch) then
+        local changed = fs and (fs._msufCPFontPath ~= path or fs._msufCPFontFlags ~= flags)
+        if fs and (changed or _cpFontRev ~= rev or fs._msufCPFontEpoch ~= fontEpoch) then
             ApplyClassPowerFont(fs, path, fontSize, flags)
             -- Stamp the bounded attempt, including fallback. Epoch transition
             -- owns the next retry and prevents class-resource hotpath retries.
             _cpFontRev = rev
-            fs._msufCPFontEpoch = fontEpoch
+            fs._msufCPFontEpoch, fs._msufCPFontPath, fs._msufCPFontFlags = fontEpoch, path, flags
         end
 
         local runeSize = fontSize - 2
@@ -135,10 +217,11 @@ builders.PRESENTATION = function(E)
         for i = 1, (CP.maxBars or 0) do
             local bar = CP.bars[i]
             local rfs = bar and bar._runeText
-            if rfs and (rfs._msufCPFontRev ~= rev or rfs._msufCPFontEpoch ~= fontEpoch) then
+            if rfs and (rfs._msufCPFontRev ~= rev or rfs._msufCPFontEpoch ~= fontEpoch
+                or rfs._msufCPFontPath ~= path or rfs._msufCPFontFlags ~= flags) then
                 ApplyClassPowerFont(rfs, path, runeSize, flags)
                 rfs._msufCPFontRev = rev
-                rfs._msufCPFontEpoch = fontEpoch
+                rfs._msufCPFontEpoch, rfs._msufCPFontPath, rfs._msufCPFontFlags = fontEpoch, path, flags
             end
         end
 

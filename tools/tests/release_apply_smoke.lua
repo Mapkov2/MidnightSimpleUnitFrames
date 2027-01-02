@@ -448,8 +448,18 @@ Case("font-style-requests", function()
     Change(rows.baseline, 1, "MSUF2_FONT_BASELINE")
     Change(rows.opacity, 0.85, "MSUF2_FONT_TEXT_ALPHA")
     Change(rows.shadowDistance, 2, "MSUF2_FONT_SHADOW_DISTANCE")
-    Change(rows.shadow, "OFF", "MSUF2_FONT_SHADOW")
-    assert(not rows.shadowDistance.enabled())
+    assert(rows.shadow.kind == "toggle" and rows.shadow.get() == true)
+    Change(rows.shadow, false, "MSUF2_FONT_SHADOW")
+    assert(not rows.shadowDistance.enabled() and not rows.shadowOpacity.enabled())
+    Change(rows.shadow, true, "MSUF2_FONT_SHADOW")
+    assert(rows.shadowDistance.enabled() and rows.shadowOpacity.enabled())
+    Change(rows.rendering, "SLUG", "MSUF2_FONT_RENDERING")
+    rows.shadow.set(false)
+    assert(rows.shadow.enabled() and not rows.shadow.get() and rows.rendering.get() == "SLUG"
+        and not rows.shadowDistance.enabled() and not rows.shadowOpacity.enabled(), "Slug shadow guard failed")
+    Change(rows.rendering, "SMOOTH", "MSUF2_FONT_RENDERING")
+    assert(rows.shadow.get() and rows.shadowDistance.enabled() and rows.shadowOpacity.enabled()
+        and rows.shadowDistance.get() == 2, "Slug lost saved shadow or active metrics")
     Change(rows.outline, "NONE", "MSUF2_FONT_OUTLINE")
     M.CommitHistoryTransaction()
     Settle()
@@ -706,6 +716,75 @@ Case("colors", function()
     Settle()
     local restored = { Health(player):GetStatusBarColor() }
     assert(restored[1] == before[1] and restored[2] == before[2] and restored[3] == before[3], "undo lost health color")
+end)
+Case("aura-fonts", function()
+    local auras, rows = ns.MSUF_Auras3, {}
+    M.EditorSpecs.CollectAuraFonts(rows)
+    local countdown, stacks = assert(rows[1]), assert(rows[2])
+    local prefix = "menu2.auras3_styling.auras.style.appearance.countdown-text."
+    local function Fields(row)
+        row:read("GLOBAL")
+        local fields = {}
+        for _, field in ipairs(row:fields()) do fields[field.id] = field end
+        return fields
+    end
+    -- The All frames setter and Undo change the very same value read by Global Font.
+    Edit("auras3_styling", prefix .. "rendering", "SHARP", function()
+        return Fields(countdown).Rendering.get()
+    end, "SHARP")
+    local initial = not ns.Client.IsClassic and auras.GetNativeVisualInputs()
+    local other = Fields(stacks).Rendering.get()
+    local values = { Outline = "THICKOUTLINE", Rendering = "SHARP", Shadow = true, ShadowOpacity = .65, ShadowDistance = 2 }
+    local old = {}
+    for _, key in ipairs({ "Rendering", "Outline", "Shadow", "ShadowOpacity", "ShadowDistance" }) do
+        local field = Fields(countdown)[key]
+        old[key] = field.linked and "" or field.get()
+        field.set(values[key])
+    end
+    local color = countdown:colors()[1]
+    local saved = color.captureState()
+    color.set(.25, .75, .5)
+    Settle()
+    assert(Fields(stacks).Rendering.get() == other, "changing countdown changed the stack font")
+    assert(Fields(countdown).ShadowDistance.get() == 2 and countdown.ownColors)
+    local _, read = Widget("auras3_styling", prefix .. "outline")
+    assert(read.get() == "THICKOUTLINE", "native aura outline is stale after a Global Font edit")
+    local fs = player:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    if initial then
+        local current = auras.GetNativeVisualInputs()
+        assert(current.token ~= initial.token, "new countdown style reused a stale native visual signature")
+        auras.ApplyAuraBarFont(fs, 13, { _msufA3NativeVisualInputs = current }, "countdownText")
+    else
+        auras.ApplyAuraTextFont(fs, 13, auras.GetAuraFontInputs().countdownText)
+    end
+    local _, size, flags = fs:GetFont()
+    local r, g, b = fs:GetTextColor()
+    assert(size == 13 and flags == "THICKOUTLINE,MONOCHROME" and r == .25 and g == .75 and b == .5)
+    assert(fs:GetShadowOffset() == 2 and select(4, fs:GetShadowColor()) == .65)
+    Fields(countdown).Rendering.set("SLUG")
+    local slug = Fields(countdown)
+    assert(slug.Shadow.enabled() and not slug.Shadow.get() and not slug.ShadowDistance and not slug.ShadowOpacity
+        and slug.Outline.get() == "OUTLINE")
+    local toggle = Widget("auras3_styling", prefix .. "shadow")
+    assert(toggle._msuf2SwitchKnob and not toggle:GetChecked() and slug.Shadow.kind == "toggle")
+    MenuWorld.FireScript(toggle, "OnClick", "LeftButton")
+    assert(M.Widgets.IsDropdownOpen(toggle) and slug.Rendering.get() == "SLUG", "aura shadow silently changed the renderer")
+    toggle._msuf2DropdownListSelect("SMOOTH")
+    M.Widgets.CloseDropdown()
+    Settle()
+    assert(slug.Shadow.get() and slug.Rendering.get() == "SMOOTH" and Fields(countdown).ShadowDistance.get() == 2,
+        "aura shadow and rendering were not restored together")
+    if initial then
+        -- A parked native lane keeps its original immutable paint instructions.
+        auras.ApplyAuraBarFont(fs, 13, { _msufA3NativeVisualInputs = initial }, "countdownText")
+        assert(select(3, fs:GetFont()) == initial.countdownText.flags and fs:GetTextColor() == initial.countdownText.r)
+    end
+    color.restoreState(saved)
+    for _, key in ipairs({ "Outline", "ShadowOpacity", "ShadowDistance", "Shadow", "Rendering" }) do Fields(countdown)[key].set(old[key]) end
+    fs:Hide()
+    Settle()
+    if initial then assert(auras.GetNativeVisualSignature() == initial.token, "aura font reset changed the effective baseline") end
+    M.ClearHistory()
 end)
 Case("purge-color", function()
     -- On Retail the Purge border is an aura sensor with its colour painted in. A colour written without the picker, as Reset

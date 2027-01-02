@@ -9,7 +9,7 @@ Data.homes = {
     {
         key = "Whole group", sub = "Layout, size, position, fading", switch = "Whole group",
         sections = { "+Rows and growth", "On and off", "Size", "Position", "~When it shows", "Show and hide", "Fade", "Out of range", "~Look",
-            "Background", "Font", "~Scale by raid size", "Scale and overrides", "1–10 players", "11–20 players", "21–25 players", "26+ players" },
+            "Background", "~Scale by raid size", "Scale and overrides", "1–10 players", "11–20 players", "21–25 players", "26+ players" },
     },
     {
         key = "Sorting", sub = "Roles, classes",
@@ -36,6 +36,10 @@ Data.homes = {
     {
         key = "Portrait", switch = "Portrait",
         sections = { "+Picture", "Place and size", "Zoom and rotation", "Background and opacity", "Border" },
+    },
+    {
+        key = "Text style", sub = "Fonts and shadow",
+        sections = { "+Font", "+Shadow" },
     },
     {
         key = "Name", switch = "Name",
@@ -351,8 +355,8 @@ rules["Portrait"] = {
     ["Portrait/Zoom and rotation"] = "gf_layout.group.portrait.@portraitmodelinstancecombat portraitmodelrotation portraitpanx portraitpany portraitzoom",
 }
 rules["Text settings"] = {
-    ["Whole group/Font"] = "opt.fonts.global.@font.family text.style.baseline text.style.opacity text.style.outline text.style.rendering "
-        .. "text.style.shadow.distance text.style.shadow.enabled text.style.shadow.opacity",
+    ["Text style/Font"] = "opt.fonts.global.@font.family text.style.baseline text.style.opacity text.style.outline text.style.rendering",
+    ["Text style/Shadow"] = "opt.fonts.global.text.style.shadow.@enabled opacity distance",
 }
 rules["Member frame"] = {
     ["Whole group/Size"] = "gf_layout.group.field.height gf_layout.group.field.width gf_priority.group.placement.height "

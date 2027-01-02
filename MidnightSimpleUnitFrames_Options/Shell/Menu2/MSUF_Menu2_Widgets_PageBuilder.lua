@@ -1258,9 +1258,19 @@ end
 local function BuildCardControl(ctx, card, row, set, x, y, width)
     local kind = row.kind or row.type
     local widget
+    -- An anonymous row can share its setter with another view. Anchor the
+    -- follow-up menu to the actual widget that initiated this change.
+    if row.chooseRendering then
+        local apply = set
+        set = function(value) return apply(value, widget) end
+    end
     if kind == "toggle" then
         -- ToggleAt measures its label separately from the 28 px box and 8 px gap.
-        widget = W.ToggleAt(card, CardResolve(row.label), x, y, max(20, width - 36))
+        if row.textSwitch then
+            widget = W.SwitchAt(card, CardResolve(row.label), x, y, max(20, width - 48))
+        else
+            widget = W.ToggleAt(card, CardResolve(row.label), x, y, max(20, width - 36))
+        end
         M.BindBoolWidget(ctx, widget, row.get, set, row)
         if widget._msuf2OutlineGear then PlaceToggleCaption(widget, width) end
         return widget

@@ -39,7 +39,7 @@ Data.homes = {
     },
     {
         key = "Aura icons", step = 7,
-        sections = { "+Icon look", "Border and shadow", "Size and stacks", "Cooldown text", "Cooldown colors" },
+        sections = { "+Icon look", "Border and shadow", "Size and stacks", "Aura stacks", "Cooldown text", "Aura countdown", "Cooldown colors" },
     },
     {
         key = "Castbar", step = 8,
@@ -75,6 +75,9 @@ rules["Auras"] = {
     ["Aura icons/Border and shadow"] = "auras3_styling.auras.style.appearance.icon-style.@border-style stylebordercolor-alpha styleborderthickness "
         .. "styleshadowcolor-alpha styleshadowsize",
     ["Aura icons/Size and stacks"] = "frame.defaults.shared.@group.icon.size show.stack.count stack.text.size",
+    ["Aura icons/Aura stacks"] = "auras3_styling.auras.style.appearance.stack-text.@font outline rendering shadow shadowopacity shadowdistance color",
+    ["Aura icons/Aura countdown"] = "auras3_styling.auras.style.appearance.countdown-text.@"
+        .. "font outline rendering shadow shadowopacity shadowdistance color",
 }
 rules["Castbar"] = {
     ["Texture/Castbar"] = "opt.castbar.global.textures.castbar.@background.texture texture",

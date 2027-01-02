@@ -1232,7 +1232,12 @@ do
     -- No default profile stores the flat style keys: the sender sets all of them,
     -- the receiver some. showWeaponEnchants selects auras and stays.
     local STYLE = { animateNewIcons = true, iconShape = "CIRCLE", styleBorderEnabled = true, styleBorderStyle = "GLOW", styleBorderThickness = 3,
-        styleBorderColor = { 1, 0, 0, 1 }, styleShadowEnabled = true, styleShadowSize = 6, styleShadowColor = { 0, 0, 1, 0.5 } }
+        styleBorderColor = { 1, 0, 0, 1 }, styleShadowEnabled = true, styleShadowSize = 6, styleShadowColor = { 0, 0, 1, 0.5 },
+        countdownTextFont = "FRIZQT", countdownTextOutline = "THICKOUTLINE", countdownTextRendering = "SHARP",
+        countdownTextShadow = true, countdownTextShadowOpacity = .65, countdownTextShadowDistance = 2,
+        countdownTextColor = { .25, .75, .5 }, stackTextFont = "MORPHEUS", stackTextOutline = "NONE",
+        stackTextRendering = "SMOOTH", stackTextShadow = false, stackTextShadowOpacity = .75, stackTextShadowDistance = 1,
+        stackTextColor = { .5, .25, .75 } }
     local function ReceiverStyle(w)
         local shared = DB(w).auras3.shared
         shared.iconShape, shared.styleBorderThickness, shared.styleShadowColor = "RECTANGLE", 2, { 0.2, 0.2, 0.2, 0.9 }

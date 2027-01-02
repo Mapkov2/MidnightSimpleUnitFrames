@@ -25,28 +25,65 @@ local function ReadName(row)
         row.mode, row.limit, row.dots, row.side = Parts.UnitName.Snapshot()
     end
 end
-function UI.ReadCore(row)
+local styleFields = {
+    { Rows.outline, "fontOutline" }, { Rows.rendering, "fontSlug" }, { Rows.opacity, "fontTextAlpha" },
+    { Rows.shadow, "textBackdrop" }, { Rows.shadowOpacity, "fontShadowOpacity" },
+    { Rows.shadowDistance, "fontShadowDistance" }, { Rows.baseline, "fontBaselineOffset" },
+    { Rows.colors[1], "nameColorMode" }, { Rows.colors[2], "nameNpcClassColor" },
+    { Rows.colors[3], "colorHealthTextByHealth" }, { Rows.colors[4], "colorPowerTextByType" },
+}
+function UI.ReadSources(row)
+    row.sourcesRead = true
+    local key = row.scope
+    row.ownFace = key == "nameplates" and row.master or GP.IsFrameScope(key) and row.value ~= ""
+    row.ownStyle, row.ownColors = row.master, false
+    if row.custom and GP.IsFrameScope(key) then
+        for i, pair in ipairs(styleFields) do
+            if M.UnitEditorOverrides.FrameValue(key, "font", pair[2]) ~= nil then
+                if i <= #styleFields - #Rows.colors then row.ownStyle = true else row.ownColors = true end
+                if row.ownColors and row.ownStyle then break end
+            end
+        end
+    end
+end
+function UI.ReadCore(row, ui)
     local key = row.scope
     row.value = GP.FontKeyGet()
-    row.face = row.value
+    row.face = row.value ~= "" and row.value or row.parent and row.parent.face or ui and ui.global.face or GP.SharedFontValue()
     row.custom = GP.FontScopeHasCustom(key)
     if row.nameStatus then row.nameLock = row.nameStatus() end
-    row.master = GP.FontOverrideGetFor(key)
-    row.enabled = key == "shared" or key == "nameplates" and row.master
+    row.master = GP.OwnTextStyle(key)
+    row.enabled = Rows.family.enabled()
+    row.linked = key ~= "shared" and not row.master
     row.source = key == "shared" and Tr("All frames") or row.master and Tr("Own text style")
-        or row.custom and Tr("Individual overrides") or Tr("Global Font")
+        or row.custom and Tr("Individual overrides") or row.parent and row.parent.group or Tr("Global Font")
     row.tint = GP.FontTextColorModeGetFor(key, "name")
-    row.hasColors = key ~= "nameplates" or row.master
-    ReadName(row)
+    row.exampleTint = row.tint
+    if row.tint ~= "CUSTOM" and (key == "target" or key == "boss" or key == "nameplates") then
+        row.exampleTint = GP.FontTextColorModeGetFor(key, "npc")
+    end
+    row.hasColors = key ~= "nameplates" or row.enabled
+    if row.category then
+        row.exampleTint, row.mode, row.shortened, row.ownNames = "DEFAULT", "FULL", false, false
+    else ReadName(row) end
+    row.widthLimit = key == "nameplates"
+    row.shortened = not row.nameLock and (Limited(row.mode) or row.mode == "ABBREV")
+    row.ownNames = row.widthLimit and row.master or row.custom and GP.HasFontNamesFor(key)
+    row.sourcesRead = nil
 end
 function UI.WriteFamily(row, value)
-    if row.value == value or not Rows.family.enabled() then return end
-    M.RunWithHistory(Tr("Font"), "menu:font-family", function() Rows.family.set(value) end)
+    local parent = row.category or row.scope == "nameplates"
+    if not Rows.family.enabled() or (row.value == value and not (parent and row.linked)) then return end
+    M.RunWithHistory(Tr("Font"), "menu:font-family", function()
+        if parent and value == "" then Parts.SetFontOverride(row.scope, false)
+        else Rows.family.set(value) end
+    end)
 end
 
 local GRADIENT = { "health.gradient.low", "health.gradient.mid", "health.gradient.high" }
 function UI.CoreColors(item)
     local key = item.scope
+    if item.category then return { W.CategoryFontColorTarget(key) } end
     local mode, refs = GP.FontTextColorModeGetFor, {}
     local groupColor = GP.IsGFScope(key) and GP.GroupFontRGB(key)
     local name = mode(key, "name")
@@ -68,6 +105,9 @@ function UI.CoreColors(item)
     end
     if groupColor then targets[#targets + 1] = W.EditorGroupFontColorTarget(key, item.invoke) end
     if name == "CUSTOM" then targets[#targets + 1] = W.EditorNameColorTarget(key, item.invoke) end
+    if npc == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(key, item.invoke, "npc") end
+    if hp == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(key, item.invoke, "hp") end
+    if power == "CUSTOM" then targets[#targets + 1] = W.EditorTextColorTarget(key, item.invoke, "power") end
     return targets
 end
 
@@ -96,9 +136,10 @@ local function PaintCore(fs, row)
         fs:SetShadowColor(0, 0, 0, a)
         fs:SetShadowOffset(x, y)
     else fs:SetShadowOffset(0, 0) end
-    local color = Parts.ConfiguredFontColorPreview()
+    local color = row.exampleTint == "CLASS" and Parts.PlayerClassColorPreview()
+        or row.exampleTint == "NPC" and Parts.NPCReactionColorPreview() or Parts.ConfiguredFontColorPreview(row.scope)
     local r, g, b = color[1], color[2], color[3]
-    if row.tint == "CUSTOM" then r, g, b = Parts.CustomNameColorRGB(row.scope) end
+    if row.exampleTint == "CUSTOM" then r, g, b = Parts.CustomTextColorRGB(row.scope, row.tint == "CUSTOM" and "name" or "npc") end
     fs:SetTextColor(r, g, b, Parts.NormalizeTextAlpha(GP.FontScopeGet("fontTextAlpha", 1)))
 end
 
@@ -126,13 +167,14 @@ function UI.PaintExample(fs, row)
         else fs:SetShadowOffset(0, 0) end
         fs:SetTextColor(row.r or 1, row.g or 1, row.b or 1, row.alpha or 1)
         MSUF.Apply.Text(fs, row.example or "AaBbCc 12345")
-        if row.limit then fs:SetWidth(min(fs:GetWidth(), row.limit * 8)) end
+        if row.widthLimit and row.limit then fs:SetWidth(min(fs:GetWidth(), row.limit * 8)) end
     end
 end
 
 local function Section(ui, id, label, parent)
     local ctx = ui.ctx
-    local frame = Pixel(CreateFrame("Frame", nil, parent))
+    local frame = id == "fonts_name_power_colors" and M.CreateMenuPopupPanel(parent, { solid = true })
+        or Pixel(CreateFrame("Frame", nil, parent))
     frame._msuf2SectionId, frame._msuf2PageKey, frame._msuf2PageEntry = id, ctx.key, ctx.entry
     local entry = { body = frame, header = frame, sectionId = id, pageKey = ctx.key, open = true }
     frame._msuf2CollapsibleEntry = entry
@@ -153,13 +195,14 @@ local function Section(ui, id, label, parent)
         end
         local row = ui.byId[scope] or ui.global
         UI.Clear(ui)
+        if frame == ui.colors then UI.OpenColors(ui, row) return frame end
         UI.Select(ui, row, true)
-        local y = (row == ui.global and 0 or row.top + 46) + (frame.offset or 0)
+        local y = (row == ui.global and 0 or row.top + UI.rowHeight) + (frame.offset or 0)
         ui.scroll:SetVerticalScroll(max(0, min(y, ui.child:GetHeight() - ui.height)))
         return frame
     end
     entry.SetOpenImmediate = function(open)
-        if open then Reveal() elseif ui.selected then UI.Select(ui, ui.selected) end
+        if open then Reveal() elseif frame == ui.colors then frame:Hide() elseif ui.selected then UI.Select(ui, ui.selected) end
     end
     M.SetSectionEnsureVisible(entry, Reveal)
     M.SetSearchTargetPrepare(frame, Reveal)
@@ -170,27 +213,48 @@ end
 
 -- Keep the existing binding's metadata, search target, transaction and active scope on every invocation.
 -- Bind the popup before the native history callback reads the active profile.
+local function Owner(ui, parent)
+    return parent == ui.colors and ui.colorRow or ui.scope
+end
 local function GuardScopeDropdown(ui, field)
     local changed = field._msuf2OnValueChanged
     field:HookScript("OnClick", function(self)
-        if W.IsDropdownOpen(self) then UI.BeginEdit(self, ui.scope) else UI.EndEdit(self) end
+        if W.IsDropdownOpen(self) then UI.BeginEdit(self, Owner(ui, self:GetParent())) else UI.EndEdit(self) end
     end)
     field:HookScript("OnHide", UI.EndEdit)
     field:SetOnValueChanged(function(value)
-        local valid = UI.CurrentEdit(field, ui.scope)
+        local row = Owner(ui, field:GetParent())
+        local valid = row and UI.CurrentEdit(field, row)
         UI.EndEdit(field)
-        if valid then changed(value) end
+        if not valid then return end
+        local def = field.def
+        if def == Rows.outline and value == "THICKOUTLINE" and row.invoke(Parts.FontRenderingMode) == "SLUG" then
+            field:SetValue(field.read())
+            Parts.ChooseCompatible(field, field, row.invoke, function()
+                return ui.scope == row and row.invoke(def.enabled)
+            end, false)
+        elseif value == "CUSTOM" and def and def.colorKind then
+            if not UI.CurrentEdit(ui.colors, row) or not row.invoke(def.enabled) then return end
+            W.PickEditorTextColor(field, row.scope, row.invoke, def.colorKind,
+                { title = row.label, historySource = "menu:fonts:" .. row.id }, function()
+                    M.RequestRefresh(ui.ctx, "font-colors")
+                end)
+        else
+            changed(value)
+        end
     end)
 end
 local function AddField(ui, parent, def, kind, getter, setter, values)
     local meta = Parts.Meta(def.path, def.metaClass, def.metaExact)
     local field
     if kind == "dropdown" or kind == "segment" then meta.reapplySelection = true end
-    local function Read() return ui.scope.invoke(getter or def.get) end
-    local function Write(v)
-        if def.enabled and not ui.scope.invoke(def.enabled) then return end
-        if meta.reapplySelection and v == Read() and (field.localValue or not GP.IsFrameScope(ui.scope.scope)) then return end
-        ui.scope.invoke(setter or def.set, v)
+    local function Read() return Owner(ui, parent).invoke(getter or def.get) end
+    local function Write(v, renderingChanged)
+        local owner = Owner(ui, parent)
+        if parent == ui.colors and not UI.CurrentEdit(parent, owner) then return end
+        if def.enabled and not owner.invoke(def.enabled) then return end
+        if not renderingChanged and meta.reapplySelection and v == Read() and (field.localValue or not GP.IsFrameScope(owner.scope)) then return end
+        owner.invoke(setter or def.set, v)
         if def == Rows.shadowOpacity and field._msuf2SliderActive then
             ui.scope.invoke(PaintCore, ui.sample, ui.scope)
         elseif not ui.pendingLength then M.RequestRefresh(ui.ctx, "font-list-edit") end
@@ -204,8 +268,12 @@ local function AddField(ui, parent, def, kind, getter, setter, values)
         if def == Rows.shadowOpacity then M.UsePercentInput(field) end
         M.BindSlider(ui.ctx, field, Read, Write, meta)
     elseif kind == "toggle" then
-        field = W.ToggleAt(parent, title, 0, 0, 240)
+        field = def == Rows.shadow and W.SwitchAt(parent, title, 0, 0, 240) or W.ToggleAt(parent, title, 0, 0, 240)
         M.BindToggle(ui.ctx, field, Read, Write, meta)
+        if def == Rows.shadow then
+            Parts.BindShadowSwitch(field, function(fn, ...) return ui.scope.invoke(fn, ...) end,
+                function() return ui.scope and ui.scope.invoke(def.enabled) end)
+        end
     elseif kind == "segment" then
         field = W.Segment(parent, title, entries, 360)
         M.BindSegment(ui.ctx, field, Read, Write, meta)
@@ -229,7 +297,7 @@ local function PlaceField(ui, field, x, y, width, enabled)
     local def = field.def
     W.MoveWidget(field, field:GetParent(), x, -y, width)
     W.SetControlShown(field, true)
-    if enabled == nil then enabled = not def.enabled or ui.scope.invoke(def.enabled) end
+    if enabled == nil then enabled = not def.enabled or Owner(ui, field:GetParent()).invoke(def.enabled) end
     W.SetControlEnabled(field, enabled)
     field._msuf2Refreshing = true
     if field.SetChecked and field._msuf2ControlKind == "toggle" then field:SetChecked(field.read())
@@ -237,13 +305,6 @@ local function PlaceField(ui, field, x, y, width, enabled)
     field._msuf2Refreshing = nil
 end
 
-local styleFields = {
-    { Rows.outline, "fontOutline" }, { Rows.rendering, "fontSlug" }, { Rows.opacity, "fontTextAlpha" },
-    { Rows.shadow, "textBackdrop" }, { Rows.shadowOpacity, "fontShadowOpacity" },
-    { Rows.shadowDistance, "fontShadowDistance" }, { Rows.baseline, "fontBaselineOffset" },
-    { Rows.colors[1], "nameColorMode" }, { Rows.colors[2], "nameNpcClassColor" },
-    { Rows.colors[3], "colorHealthTextByHealth" }, { Rows.colors[4], "colorPowerTextByType" },
-}
 local function StyleSources(ui, row)
     local overrides, key = M.UnitEditorOverrides, row.scope
     local editable = row.custom and GP.IsFrameScope(key)
@@ -254,13 +315,13 @@ local function StyleSources(ui, row)
         local control = ui.fields[def.path]
         if control.localValue ~= own then
             control.localValue = own
-            T.SetTranslatedText(control._msuf2Title, Tr(def.label) .. (own and "  |cffffb252*|r" or ""))
+            T.SetTranslatedText(control._msuf2Title or control._msuf2Label, Tr(def.label) .. (own and "  |cffffb252*|r" or ""))
         end
         if own then choices[#choices + 1] = { value = field, text = Tr(def.label) } end
     end
     ui.inherit.values = choices
     ui.inherit:SetShown(#choices > 0)
-    ui.inherit:SetText(Tr("Use global") .. "...", true)
+    ui.inherit:SetText((row.parent and row.parent.group or Tr("Use global")) .. "...", true)
 end
 local function ChangeInheritance(ui, key)
     local row = ui.selected
@@ -276,40 +337,53 @@ local function ChangeInheritance(ui, key)
     end
 end
 
+local function SetStyleOwner(custom)
+    Parts.SetFontOverride(GP.CurrentFontScope(), custom)
+end
 local function StyleFields(ui)
     -- These lists read the active frame when opened, even after the editor has moved.
-    local function ScopedChoices(choices)
-        return function() return ui.scope.invoke(choices, ui.scope.scope) end
+    local function ScopedChoices(choices, parent)
+        return function()
+            local owner = Owner(ui, parent)
+            return owner.invoke(choices, owner.scope)
+        end
     end
     local host = ui.core
     local style = Section(ui, "fonts_text_style", "Text Style", host)
-    local colors = Section(ui, "fonts_name_power_colors", "Text Colors", host)
+    local colors = Section(ui, "fonts_name_power_colors", "Text Colors", ui.panel)
     ui.style, ui.colors = style, colors
-    ui.own = AddField(ui, style, { path = "scope.override.enabled", label = "Use saved text style" }, "toggle",
-        Parts.ScopeOverrideOn, function(v) Parts.SetFontOverride(GP.CurrentFontScope(), v) end)
-    ui.status = Label(style, "", 230, -7, 300, T.colors.muted)
+    ui.styleTitle = UI.Heading(style, "Text Style")
+    ui.colorsTitle = UI.Heading(colors, "Text Colors")
+    ui.editColors = Button(colors, "Edit colors", 163, 24, function(self)
+        if ui.colorRow and UI.CurrentEdit(colors, ui.colorRow) then UI.EditColors(ui, ui.colorRow, self) end
+    end)
+    ui.colorClose = M.CreateWindowControlButton(colors, "close")
+    ui.colorClose:SetPoint("TOPRIGHT", colors, "TOPRIGHT", -10, -8)
+    ui.colorClose:SetScript("OnClick", function() colors:Hide() end)
+    colors:SetPoint("TOP", ui.panel, "TOP", 0, -8)
+    colors:SetClampedToScreen(true)
+    colors:EnableKeyboard(true)
+    colors:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then self:Hide() end
+        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(key ~= "ESCAPE") end
+    end)
+    colors:SetScript("OnHide", function(self)
+        ui.colorRow = nil
+        UI.EndEdit(self)
+        W.CloseDropdown()
+    end)
+    colors:Hide()
+    ui.own = AddField(ui, style, { path = "scope.override.enabled", label = "Use saved text style" }, "segment",
+        Parts.ScopeOverrideOn, SetStyleOwner, { { text = "Global Font", value = false }, { text = "Custom", value = true } })
     ui.inherit = W.Dropdown(style, "", {}, 158)
     ui.inherit._msuf2Title:Hide()
     ui.inherit:SetOnValueChanged(function(key) ChangeInheritance(ui, key) end)
     GuardScopeDropdown(ui, ui.inherit)
-    local function OutlineChoices()
-        if Parts.FontRenderingMode() == "SLUG" then return { Rows.outline.values[1], Rows.outline.values[3] } end
-        return Rows.outline.values
-    end
-    local function Outline()
-        local choice = Rows.outline.get()
-        if choice == "THICKOUTLINE" and Parts.FontRenderingMode() == "SLUG" then return "OUTLINE" end
-        return choice
-    end
-    local function WriteOutline(choice)
-        if choice == "THICKOUTLINE" and Parts.FontRenderingMode() == "SLUG" then return end
-        Rows.outline.set(choice)
-    end
-    ui.outline = AddField(ui, style, Rows.outline, "dropdown", Outline, WriteOutline, ScopedChoices(OutlineChoices))
+    ui.outline = AddField(ui, style, Rows.outline, "dropdown")
     ui.rendering = AddField(ui, style, Rows.rendering, "dropdown")
     ui.opacity = AddField(ui, style, Rows.opacity, "dropdown")
     ui.baseline = AddField(ui, style, Rows.baseline, "slider")
-    ui.shadow = AddField(ui, style, Rows.shadow, "dropdown")
+    ui.shadow = AddField(ui, style, Rows.shadow, "toggle")
     ui.distance = AddField(ui, style, Rows.shadowDistance, "dropdown")
     local pending = Parts.ShadowOpacityApply()
     ui.shadowAlpha = AddField(ui, style, Rows.shadowOpacity, "slider", nil, function(v)
@@ -323,7 +397,7 @@ local function StyleFields(ui)
     end)
     ui.shadowAlpha:HookScript("OnHide", pending.Flush)
     for _, def in ipairs(Rows.colors) do
-        AddField(ui, colors, def, "dropdown", nil, nil, ScopedChoices(def.values))
+        AddField(ui, colors, def, "dropdown", nil, nil, ScopedChoices(def.values, colors))
     end
     -- Old exact links now focus the same health dropdown that owns the gradient.
     local gradient = Button(colors, "Health gradient stops", 1, 1, M.Noop)
@@ -335,49 +409,84 @@ local function StyleFields(ui)
     ui.sample = UI.Sample(style, 0, 0, 300)
     ui.sample:SetHeight(32)
 end
-local function LayoutStyle(ui, row, y)
-    local w = ui.width - 30
-    local half = floor((w - 16) / 2)
-    local third = floor((w - 32) / 3)
-    local p = ui.style
-    Position(p, ui.core, 14, y, w)
-    p.offset = y
-    local show = row.scope ~= "shared"
-    if show then PlaceField(ui, ui.own, 0, 1, 200, true) else W.SetControlShown(ui.own, false) end
-    ui.status:SetShown(show)
-    T.SetTranslatedText(ui.status, row.source)
+local function LayoutStyle(ui, row, w)
+    local p, half = ui.style, floor((w - 16) / 2)
+    Position(p, ui.core, 14, 8, w)
+    p.offset = 8
+    local show, wide = row.scope ~= "shared", w >= 720
+    if show then
+        local label = row.parent and row.parent.group or Tr("Global Font")
+        ui.own.buttons[1]:SetText(UI.LinkIcon .. label, true)
+        PlaceField(ui, ui.own, 0, 8, min(430, wide and half or w), true)
+        ui.own._msuf2Title:Hide()
+    else W.SetControlShown(ui.own, false) end
     row.invoke(StyleSources, ui, row)
+    Position(ui.styleTitle, p, 0, 0, w - (ui.inherit:IsShown() and 175 or 0))
     Position(ui.inherit, p, w - 158, 0)
-    ui.status:SetWidth(max(40, w - (ui.inherit:IsShown() and 400 or 236)))
-    local h = show and 36 or 6
-    PlaceField(ui, ui.outline, 0, h, third)
-    PlaceField(ui, ui.rendering, third + 16, h, third)
-    PlaceField(ui, ui.opacity, (third + 16) * 2, h, third)
-    h = h + 62
-    PlaceField(ui, ui.shadow, 0, h, third)
-    PlaceField(ui, ui.shadowAlpha, third + 16, h, third)
-    PlaceField(ui, ui.distance, (third + 16) * 2, h, third)
-    h = h + 62
-    PlaceField(ui, ui.baseline, 0, h, half)
-    Position(ui.sample, p, half + 16, h + 15 - row.invoke(Rows.baseline.get), half)
+    -- A 32px sample can move four pixels in either direction. Keep it below
+    -- the section title and reset action, including on the shared row.
+    local h = wide and 76 or show and 68 or 34
+    local col = wide and floor((w - 32) / 3) or half
+    PlaceField(ui, ui.rendering, 0, h, col)
+    PlaceField(ui, ui.outline, col + 16, h, col)
+    if not wide then h = h + 62 end
+    PlaceField(ui, ui.shadow, wide and (col + 16) * 2 or 0, h + 20, col - 44)
+    local sampleTop = wide and 34 or h + 14
+    Position(ui.sample, p, half + 16, sampleTop - row.invoke(Rows.baseline.get), half)
     UI.PaintExample(ui.sample, row)
-    h = h + 64
+    h = h + (wide and 62 or 56)
+    if row.invoke(Parts.ShadowEditable) then
+        PlaceField(ui, ui.shadowAlpha, 0, h, half)
+        PlaceField(ui, ui.distance, half + 16, h, half)
+        h = h + 62
+    else
+        W.SetControlShown(ui.shadowAlpha, false)
+        W.SetControlShown(ui.distance, false)
+    end
+    PlaceField(ui, ui.opacity, 0, h, half)
+    PlaceField(ui, ui.baseline, half + 16, h, half)
+    h = h + 62
     p:SetHeight(h)
-    y = y + h
-    local c = ui.colors
-    c.offset = y
-    Position(c, ui.core, 14, y, w)
+    return h + 8
+end
+-- The RGB shortcut owns its own scope. Opening another row's colors leaves the accordion and its scroll offset intact.
+function UI.RefreshColors(ui)
+    local c, row = ui.colors, ui.colorRow
+    if not row or ui.byId[row.id] ~= row or not UI.CurrentEdit(c, row) then c:Hide() return end
+    local w = min(616, ui.width - 36)
     local limit = row.scope == "nameplates" and 2 or 4
-    local columns = w >= 960 and limit or 2
-    local width = floor((w + 16) / columns) - 16
+    local width = floor((w - 16) / 2)
+    c:SetSize(w + 32, 90 + 60 * limit / 2)
+    Position(ui.colorsTitle, c, 16, 8, w - 24)
+    T.SetTranslatedText(ui.colorsTitle.name, row.label .. "  ·  " .. Tr("Text Colors"))
+    Position(ui.editColors, c, w - 147, c:GetHeight() - 38)
+    W.SetControlEnabled(ui.editColors, row.hasColors)
     for i, def in ipairs(Rows.colors) do
         local field = ui.fields[def.path]
         if i <= limit then
-            PlaceField(ui, field, ((i - 1) % columns) * (width + 16), floor((i - 1) / columns) * 60, width)
+            local fieldKey = styleFields[#styleFields - #Rows.colors + i][2]
+            local own = row.custom and GP.IsFrameScope(row.scope) and M.UnitEditorOverrides.FrameValue(row.scope, "font", fieldKey) ~= nil
+            field.localValue = own
+            T.SetTranslatedText(field._msuf2Title, Tr(def.label) .. (own and "  |cffffb252*|r" or ""))
+            PlaceField(ui, field, 16 + ((i - 1) % 2) * (width + 16), 44 + floor((i - 1) / 2) * 60, width)
         else W.SetControlShown(field, false) end
     end
-    c:SetHeight(60 * limit / columns)
-    return y + c:GetHeight() + 6
+end
+function UI.OpenColors(ui, row)
+    if M.BlockCombatAction() then return end
+    local c = ui.colors
+    if c:IsShown() then
+        local current = ui.colorRow
+        c:Hide()
+        if current == row then return end
+    end
+    W.CloseDropdown()
+    ui.colorRow = row
+    UI.BeginEdit(c, row)
+    UI.RefreshColors(ui)
+    if c.SetPropagateKeyboardInput then c:SetPropagateKeyboardInput(true) end
+    M.ApplyPopupFramePriority(c)
+    c:Show()
 end
 
 local function CurrentEditor()
@@ -476,7 +585,7 @@ local function NameSample(ui, row, limit)
     end
     if plate then
         MSUF.Apply.Text(ui.result, text)
-        ui.result:SetWidth(min(ui.width * 0.4, Limited(row.mode) and limit * 8 or 800))
+        ui.result:SetWidth(min(ui.exampleWidth, Limited(row.mode) and limit * 8 or 800))
     else
         M.UnitNameSample.PaintFormat(ui.result, text, row.mode, Limited(row.mode) and limit or 0, row.dots, row.side)
     end
@@ -486,7 +595,7 @@ end
 local function Names(ui)
     local p = Section(ui, "fonts_name_shortening", "Name Shortening", ui.core)
     ui.namesPanel = p
-    ui.namesTitle = Label(p, "Name Shortening", 0, -6, 250)
+    ui.namesTitle = UI.Heading(p, "Name Shortening", true)
     ui.nameLock = Label(p, "", 0, -32, 400, T.colors.muted)
     ui.nameLock:SetWordWrap(true)
     ui.nameLock:SetHeight(44)
@@ -509,13 +618,12 @@ local function Names(ui)
         ui.pendingLength = nil
         return Length()
     end
-    ui.length = AddField(ui, p, Rows.maxLength, "slider", DraftLength, function(v)
-        if ui.length._msuf2SliderActive then
-            if not ui.pendingLength then UI.BeginEdit(ui.length, ui.scope) end
-            ui.pendingLength = v
-            NameSample(ui, ui.scope, v)
-        else SetLength(v) end
-    end)
+    ui.length = AddField(ui, p, Rows.maxLength, "slider", DraftLength, SetLength)
+    ui.length._msuf2PreviewDrag = function(v)
+        if not ui.pendingLength then UI.BeginEdit(ui.length, ui.scope) end
+        ui.pendingLength = v
+        NameSample(ui, ui.scope, v)
+    end
     local function CommitLength()
         local v = UI.CurrentEdit(ui.length, ui.scope) and ui.pendingLength
         UI.EndEdit(ui.length)
@@ -527,13 +635,16 @@ local function Names(ui)
     end
     ui.length:HookScript("OnMouseUp", CommitLength)
     ui.length:HookScript("OnHide", function(self) UI.EndEdit(self) ui.pendingLength = nil end)
-    -- Old search and command links still point at the format picker.
-    local legacy = AddField(ui, p, { path = "name_shortening.enabled", label = "Shorten names" },
+    -- Keep old search aliases while writing the same fields as the format cards.
+    local legacy = AddField(ui, p, { path = "name_shortening.enabled", label = "Shorten names",
+        metaExact = { writeTargets = ui.cards._msuf2ControlSchema.writes } },
         "toggle", function() return Limited(Mode()) end, function(v) ChangeMode(v and "CUT" or "FULL") end)
     W.SetControlShown(legacy, false)
     legacy._msuf2ContextColorSearchAnchor = ui.cards
     local protected = AddField(ui, p, { path = "name_shortening.protected_format", label = "Shorten protected names",
-        metaClass = "setting", metaExact = { settingKey = "nameplates.nameFormat" } },
+        metaClass = "setting", metaExact = { settingKey = "nameplates.nameFormat",
+            companionWrites = { "nameplates.shortenNameMaxChars", "nameplates.fontOverride",
+                "nameplates.fontStyle.nameFormat", "nameplates.fontStyle.shortenNameMaxChars" } } },
         "toggle", function() return Limited(Mode()) end, function(v)
             if ui.scope == ui.plate then ChangeMode(v and "CUT" or "FULL") end
         end)
@@ -558,12 +669,14 @@ local function Names(ui)
         0, 0, 360, T.colors.muted)
 end
 
-local function LayoutNames(ui, row)
-    local p, width = ui.namesPanel, ui.width - 30
+local function LayoutNames(ui, row, x, top, width)
+    local p = ui.namesPanel
     local plate, limit = row.scope == "nameplates", Limited(row.mode)
-    local enabled = not plate or row.master and not row.nameLock
-    Position(p, ui.core, 14, 8, width)
-    local owned = row.custom and not plate and row.invoke(GP.HasFontNamesFor, row.scope)
+    local enabled = not plate or row.enabled and not row.nameLock
+    Position(p, ui.core, x, top, width)
+    p.offset = top
+    local owned = not plate and row.ownNames
+    Position(ui.namesTitle, p, 0, 0, width - (owned and 140 or 0))
     ui.restore:SetShown(owned ~= nil and owned ~= false)
     ui.nameLock:SetShown(plate and row.nameLock ~= nil)
     ui.cards:SetShown(not row.nameLock)
@@ -575,18 +688,19 @@ local function LayoutNames(ui, row)
         for _, widget in ipairs({ ui.length, ui.side, ui.noDots, ui.parts }) do W.SetControlShown(widget, false) end
         ui.note:Hide()
         p:SetHeight(80)
-        return 92
+        return top + 80
     end
     Position(ui.restore, p, width - 126, 0)
     Position(ui.cards, p, 0, 32, width)
-    ui.cards:SetHeight(56)
     ui.cards:SetValue(row.mode)
     local n = plate and 2 or 4
-    local bw = floor((width + 8) / n) - 8
+    local columns = width >= 640 and n or 2
+    ui.cards:SetHeight(62 * n / columns)
+    local bw = floor((width + 8) / columns) - 8
     for i, b in ipairs(ui.cards.buttons) do
         b:SetShown(i <= n)
         if i <= n then
-            Position(b, ui.cards, (i - 1) * (bw + 8), 0, bw)
+            Position(b, ui.cards, ((i - 1) % columns) * (bw + 8), floor((i - 1) / columns) * 62, bw)
             b.title:SetWidth(bw - 18)
             b.example:SetWidth(bw - 18)
             if i == 1 then b.title:SetText(Tr(plate and "Full width" or "Full name")) end
@@ -594,7 +708,7 @@ local function LayoutNames(ui, row)
             W.SetControlEnabled(b, enabled)
         end
     end
-    local y = 96
+    local y = 36 + ui.cards:GetHeight()
     W.SetControlShown(ui.length, limit)
     W.SetControlShown(ui.side, limit and not plate)
     W.SetControlShown(ui.noDots, limit and not plate)
@@ -603,24 +717,26 @@ local function LayoutNames(ui, row)
         ui.length._msuf2Refreshing = true
         ui.length:SetMinMaxValues(GP.IsGFScope(row.scope) and 1 or 4, plate and 40 or max(30, row.limit))
         ui.length._msuf2Refreshing = nil
-        ui.length._msuf2Title:SetText(Tr(plate and "Approx. name length" or "Max name length"))
-        local lw = plate and floor(width * 0.44) or max(210, floor(width * 0.42))
-        PlaceField(ui, ui.length, 0, y, lw, enabled)
+        T.SetTranslatedText(ui.length._msuf2Title, Tr(plate and "Approx. name length" or "Max characters"))
+        PlaceField(ui, ui.length, 0, y, width, enabled)
+        y = y + 60
         if plate then
-            Position(ui.note, p, lw + 18, y + 15, width - lw - 20)
-            ui.note:SetHeight(36)
+            Position(ui.note, p, 0, y, width)
+            ui.note:SetHeight(44)
             ui.note:SetWordWrap(true)
+            y = y + 50
         else
-            PlaceField(ui, ui.side, lw + 16, y, width - lw - 132, true)
-            PlaceField(ui, ui.noDots, width - 98, y + 24, 76, true)
+            PlaceField(ui, ui.side, 0, y, width - 122, true)
+            PlaceField(ui, ui.noDots, width - 108, y + 24, 84, true)
+            y = y + 62
         end
-        y = y + 62
     end
     local ew = floor(width * 0.47)
     Position(ui.input, p, 0, y, ew)
     ui.exampleHint:SetWidth(ew - 24)
     ui.exampleHint:SetText(Example(row))
-    Position(ui.result, p, ew + 20, y, width - ew - 24)
+    ui.exampleWidth = width - ew - 24
+    Position(ui.result, p, ew + 20, y, ui.exampleWidth)
     NameSample(ui, row, row.limit)
     y = y + 37
     if ui.parts then
@@ -631,19 +747,20 @@ local function LayoutNames(ui, row)
         end
     end
     p:SetHeight(y)
-    return y + 12
+    return top + y
 end
 
 -- Rebind a small pool of native controls when a module text is expanded.
 -- The module supplies its regular getters, gates, setters and history behavior.
 local function Commit(widget, v)
     local f = widget.field
-    if not f or M.BlockCombatAction() or not f.enabled() or f.get() == v then return end
+    if not f or M.BlockCombatAction() or not f.enabled() or f.kind ~= "segment" and f.get() == v then return end
     if widget.editTarget and not UI.CurrentEdit(widget, widget.row) then return end
-    f.set(v)
+    if f.chooseRendering or f.kind == "segment" then f.set(v, widget) else f.set(v) end
     if not widget.row.mod then M.RequestRefresh(widget.ctx, "font-module") end
 end
-local function Slot(ui, kind, i)
+local function Slot(ui, data, i)
+    local kind = data.kind
     local pool, host = ui.slots[kind], ui.other
     local field = pool[i]
     if field then return field end
@@ -673,11 +790,16 @@ local function Slot(ui, kind, i)
         end)
         field:HookScript("OnHide", UI.EndEdit)
     elseif kind == "toggle" then
-        field = W.ToggleAt(host, "", 0, 0, 180)
+        field = W.SwitchAt(host, "", 0, 0, 180)
         field:SetScript("OnClick", function(self)
             local f = self.field
             if f then Commit(self, not f.get()) self:SetChecked(f.get()) end
         end)
+    elseif kind == "segment" then
+        field = W.Segment(host, "", data.values, 260)
+        for _, b in ipairs(field.buttons) do
+            b:SetScript("OnClick", function(self) Commit(field, self._msuf2Value) end)
+        end
     else
         field = W.Dropdown(host, "", {}, 220)
         field:HookScript("OnClick", function(self)
@@ -695,7 +817,7 @@ local function Slot(ui, kind, i)
     return field
 end
 local function BindSlot(ui, f, n, x, y, w)
-    local field = Slot(ui, f.kind, n)
+    local field = Slot(ui, f, n)
     if field.row ~= ui.selected or field.field and field.field.id ~= f.id
         or field.editTarget and not UI.CurrentEdit(field, ui.selected) then
         field:Hide()
@@ -704,7 +826,7 @@ local function BindSlot(ui, f, n, x, y, w)
     field.row, field.field, field.painting = ui.selected, f, true
     local caption = f.kind == "toggle" and field._msuf2Label or field._msuf2Title
     if caption then T.SetTranslatedText(caption, f.label) end
-    W.MoveWidget(field, ui.other, x, -y - (f.kind == "toggle" and 18 or 0), w - (f.kind == "toggle" and 32 or 0))
+    W.MoveWidget(field, ui.other, x, -y - (f.kind == "toggle" and 18 or 0), w - (f.kind == "toggle" and 48 or 0))
     W.SetControlShown(field, true)
     if f.kind == "toggle" then
         field:SetChecked(f.get())
@@ -714,6 +836,8 @@ local function BindSlot(ui, f, n, x, y, w)
         field._msuf2Step = f.step or 1
         field:SetValueFormatter(f.format)
         field:SetValue(field.pending or f.get())
+    elseif f.kind == "segment" then
+        field:SetValue(f.get())
     else
         field.values = f.values
         field:SetValue(f.get())
@@ -721,29 +845,74 @@ local function BindSlot(ui, f, n, x, y, w)
     W.SetControlEnabled(field, f.enabled())
     field.painting = nil
 end
+local function StyleOwner(ui, data, width)
+    local tabs = ui.styleOwner
+    if data and not tabs then
+        tabs = W.Segment(ui.other, "", { { text = data.label, value = false }, { text = Tr("Custom"), value = true } }, 320)
+        tabs._msuf2Title:Hide()
+        for _, button in ipairs(tabs.buttons) do
+            button:SetScript("OnClick", function(self)
+                local owner = tabs.owner
+                if not owner or M.BlockCombatAction() or not owner.enabled() then return end
+                if self._msuf2Value ~= owner.get() then
+                    owner.set(self._msuf2Value)
+                    if not ui.selected.mod then M.RequestRefresh(ui.ctx, "font-module") end
+                end
+            end)
+        end
+        ui.styleOwner = tabs
+    end
+    if not tabs then return end
+    tabs.owner = data
+    tabs:SetShown(data ~= nil)
+    if data then
+        tabs.buttons[1]:SetText(UI.LinkIcon .. data.label)
+        Position(tabs, ui.other, 14, 8, min(430, width - 162))
+        tabs:SetValue(data.get())
+        W.SetControlEnabled(tabs, data.enabled())
+    end
+end
 local function LayoutOther(ui, item)
     local w, panel = ui.width - 30, ui.other
     local fields = item.fields and item:fields() or {}
-    local counts = { toggle = 0, slider = 0, dropdown = 0 }
-    local columns = w >= 960 and 3 or 2
-    local width = floor((w + 16) / columns) - 16
-    T.SetTranslatedText(ui.otherTitle, item.group .. "  /  " .. item.label)
-    Position(ui.otherTitle, panel, 14, 14, w - 175)
+    local counts = { toggle = 0, slider = 0, dropdown = 0, segment = 0 }
+    local names = fields.nameCount or 0
+    local split = w >= 816 and names > 0 and names < #fields
+    local size = split and floor((w - 28) / 2) or w
+    local columns = size >= 960 and 3 or size >= 490 and 2 or 1
+    local width = floor((size + 16) / columns) - 16
     Position(ui.openPage, panel, w - 132, 8)
     ui.openPage:SetShown(item.open ~= nil)
-    Position(ui.info, panel, 14, 42, w)
-    T.SetTranslatedText(ui.info, item.reason or item.source)
-    for i, f in ipairs(fields) do
-        counts[f.kind] = counts[f.kind] + 1
-        BindSlot(ui, f, counts[f.kind], 14 + (i - 1) % columns * (width + 16), 70 + floor((i - 1) / columns) * 62, width)
+    Position(ui.info, panel, 14, 13, w - (item.open and 170 or 0))
+    ui.info:SetShown(not fields.owner)
+    if not fields.owner then T.SetTranslatedText(ui.info, item.reason or item.source) end
+    StyleOwner(ui, fields.owner, w)
+    local function Block(title, first, last, x, y)
+        title:SetShown(last >= first)
+        if last < first then return y end
+        Position(title, panel, x, y, size)
+        local cell = 0
+        for i = first, last do
+            local f = fields[i]
+            counts[f.kind] = counts[f.kind] + 1
+            if i == fields.localStart or f.newLine then cell = math.ceil(cell / columns) * columns end
+            if f.kind == "segment" then counts.segment = #f.values end
+            BindSlot(ui, f, counts[f.kind], x + (cell % columns) * (width + 16), y + 32 + floor(cell / columns) * 62, width)
+            cell = cell + 1
+        end
+        return y + 32 + math.ceil(cell / columns) * 62
     end
+    local left = Block(ui.otherStyle, names + 1, #fields, 14, 40)
+    local right = Block(ui.otherNames, 1, names, split and size + 42 or 14, split and 40 or left)
     for kind, pool in pairs(ui.slots) do
-        for i = counts[kind] + 1, #pool do
-            pool[i].field = nil
-            W.SetControlShown(pool[i], false)
+        for i, widget in pairs(pool) do
+            if i > counts[kind] or kind == "segment" and i ~= counts[kind] then
+                widget.field = nil
+                W.SetControlShown(widget, false)
+            end
         end
     end
-    return 78 + math.ceil(#fields / columns) * 62
+    return max(left, right) + 10
 end
 function UI.LayoutDetails(ui, row)
     local details = ui.details
@@ -753,7 +922,12 @@ function UI.LayoutDetails(ui, row)
     ui.other:SetShown(not core)
     local h
     if core then
-        h = LayoutStyle(ui, row, LayoutNames(ui, row))
+        local split = not row.category and ui.width >= 846
+        local width = split and floor((ui.width - 58) / 2) or ui.width - 30
+        local left = LayoutStyle(ui, row, width)
+        ui.namesPanel:SetShown(not row.category)
+        local right = row.category and 0 or LayoutNames(ui, row, split and width + 42 or 14, split and 8 or left + 6, width)
+        h = max(left, right) + 10
     else
         h = LayoutOther(ui, row)
     end
@@ -764,7 +938,7 @@ end
 
 function UI.BuildDetails(ui)
     local host = ui.details
-    ui.fields, ui.slots = {}, { toggle = {}, dropdown = {}, slider = {} }
+    ui.fields, ui.slots = {}, { toggle = {}, dropdown = {}, slider = {}, segment = {} }
     local core = Pixel(CreateFrame("Frame", nil, host))
     core:SetAllPoints(host)
     ui.core = core
@@ -776,7 +950,8 @@ function UI.BuildDetails(ui)
     local other = Pixel(CreateFrame("Frame", nil, host))
     other:SetAllPoints(host)
     ui.other = other
-    ui.otherTitle = Label(other, "", 0, 0, 300)
+    ui.otherStyle = UI.Heading(other, "Text Style")
+    ui.otherNames = UI.Heading(other, "Name Shortening", true)
     ui.info = Label(other, "", 0, 0, 300, T.colors.muted)
     ui.openPage = Button(other, "Open settings", 142, 25, function()
         if M.BlockCombatAction() then return end
@@ -785,5 +960,5 @@ function UI.BuildDetails(ui)
     end)
 end
 
-M.RegisterPage("opt_fonts", { title = "Global Font", build = UI.Build, version = 7,
+M.RegisterPage("opt_fonts", { title = "Global Font", build = UI.Build, version = 8,
     viewStateKeys = { ["general._fontScopeKey"] = true } })

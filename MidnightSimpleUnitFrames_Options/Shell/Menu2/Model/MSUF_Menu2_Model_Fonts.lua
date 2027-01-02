@@ -70,6 +70,7 @@ local FONT_STORAGE_FIELDS = {
     ["text_style.outline"] = { { "boldText", "noOutline" }, "general", "fontOverride", { "fontOutline" } },
     ["text_style.rendering"] = { { "fontMonochrome", "fontSlug", "boldText", "noOutline" }, "general", "fontOverride",
         { "fontMonochrome", "fontSlug", "fontOutline" } },
+    ["text_style.shadow.enabled"] = { { "textBackdrop", "fontMonochrome", "fontSlug" }, "general", "fontOverride" },
     ["text_style.shadow.opacity"] = { { "fontShadowOpacity", "fontShadowStrength" }, "general", "fontOverride" },
     ["text_style.shadow.distance"] = { { "fontShadowDistance", "fontShadowStrength" }, "general", "fontOverride" },
     ["colors.player_name"] = { { "nameColorMode", "nameClassColor" }, "general", "fontOverride", { "nameColorMode" } },
@@ -91,7 +92,9 @@ local function Meta(path, classification, exact)
         for key, value in pairs(exact) do resolved[key] = value end
     end
     if path == "font.family" then
-        resolved.settingKey = resolved.settingKey or (CurrentFontScope() == "nameplates" and "nameplates.fontKey" or "general.fontKey")
+        local frame = GP.FrameFontScope()
+        resolved.settingKey = resolved.settingKey or (frame and frame .. ".fontFamily"
+            or CurrentFontScope() == "nameplates" and "nameplates.fontKey" or "general.fontKey")
     elseif path == "name_shortening.character_name_parts" then
         resolved.settingKey = resolved.settingKey or "general.characterNameParts"
     elseif path == "scope.overrides.reset" then
@@ -106,9 +109,33 @@ local function Meta(path, classification, exact)
             end
         end
     end
+    if path == "scope.override.enabled" then
+        -- Restoring a saved style projects color ownership and may keep old
+        -- group cut aliases inactive. These are writes, not search targets.
+        local colors = { "fontStyle.nameColorMode", "fontStyle.nameClassColor", "fontStyle.npcNameRed", "fontStyle.nameNpcClassColor" }
+        local groups = { "fontStyle.shortenNames", "fontStyle.shortenNameMaxChars", "fontStyle.shortenNameClipSide", "fontStyle.shortenNameShowDots" }
+        for _, name in ipairs(colors) do groups[#groups + 1] = name end
+        resolved.companionWrites = Schema.ScopedFields(colors, false, nil, groups, FONT_EXTRA_SCOPES).keys
+        local style = { "savedFontStyle", "fontFamily", "fontMonochrome", "fontSlug", "textBackdrop",
+            "fontShadowOpacity", "fontShadowDistance", "fontTextAlpha", "fontBaselineOffset" }
+        local groupStyle = { "fontOutline" }
+        for _, name in ipairs(style) do groupStyle[#groupStyle + 1] = name end
+        style[#style + 1], style[#style + 2] = "boldText", "noOutline"
+        for _, name in ipairs(Schema.ScopedFields(style, false, "fontOverride", groupStyle).keys) do
+            resolved.companionWrites[#resolved.companionWrites + 1] = name
+        end
+    end
+    if path == "scope.override.enabled" or path == "font.family" or path:match("^text_style%.") then
+        -- The first direct edit materializes the parent snapshot as one record.
+        local writes = resolved.companionWrites or {}
+        writes[#writes + 1], writes[#writes + 2] = "general.unitFrameText", "general.groupFrameText"
+        resolved.companionWrites = writes
+    end
     if (classification or "setting") == "setting" then
         local storage = FONT_STORAGE_FIELDS[path]
         if storage then resolved.setting = Schema.ScopedFields(storage[1], storage[2], storage[3], storage[4], FONT_EXTRA_SCOPES)
+        elseif path == "font.family" and GP.FrameFontScope() then
+            resolved.setting = Schema.ScopedFields({ "fontFamily" }, false, "fontOverride")
         elseif path == "font.family" then
             local flag = CurrentFontScope() == "nameplates" and "fontOverride" or nil
             resolved.setting = Schema.ScopedFields({ "fontKey" }, "general", flag, nil, FONT_EXTRA_SCOPES)
@@ -196,10 +223,11 @@ local function ResolvePreviewFns()
 end
 -- The group's own fixed font color, nil while it follows the global one. As in GF.ResolveFontColor, the group that owns the
 -- choice gives all three channels: a look marks only the choice as its own.
-function GP.GroupFontRGB(scope)
-    if not IsGFScope(scope) then return end
+function GP.GroupFontRGB(scope, keys)
+    keys = keys or GP.GroupScopeKeys(scope)
+    if not keys then return end
     local db = DB()
-    for _, key in ipairs(ScopeDBKeys(scope)) do
+    for _, key in ipairs(keys) do
         local entry = db[key]
         if entry and entry.useGlobalFontColor ~= nil and MSUF.UF.FontKeyOwned(entry, "useGlobalFontColor") then
             if entry.useGlobalFontColor ~= false then return end
@@ -208,14 +236,19 @@ function GP.GroupFontRGB(scope)
     end
 end
 local nameplateFontScratch = {}
-local function ConfiguredFontColorPreview(scope)
-    scope = NormalizeScopeKey(scope or CurrentFontScope())
+local function ConfiguredFontColorPreview(scope, keys)
+    scope = scope or CurrentFontScope()
     if scope == "nameplates" then
         local color = MSUF.UF.Config.ResolveNameplateFont(nameplateFontScratch).textColor
         return RGB(color.r, color.g, color.b)
     end
-    local groupR, groupG, groupB = GP.GroupFontRGB(scope)
+    local groupR, groupG, groupB = GP.GroupFontRGB(scope, keys)
     if groupR then return RGB(groupR, groupG, groupB) end
+    local base = GP.TextBase(scope)
+    if base.useCustomFontColor and type(base.fontColorCustomR) == "number"
+        and type(base.fontColorCustomG) == "number" and type(base.fontColorCustomB) == "number" then
+        return RGB(base.fontColorCustomR, base.fontColorCustomG, base.fontColorCustomB)
+    end
     local fns = previewFns or ResolvePreviewFns()
     local fn = fns.configuredColor
     if type(fn) == "function" then
@@ -223,11 +256,6 @@ local function ConfiguredFontColorPreview(scope)
         if type(r) == "number" and type(g) == "number" and type(b) == "number" then return RGB(r, g, b) end
     end
     local general = G()
-    if general.useCustomFontColor and type(general.fontColorCustomR) == "number"
-        and type(general.fontColorCustomG) == "number"
-        and type(general.fontColorCustomB) == "number" then
-        return RGB(general.fontColorCustomR, general.fontColorCustomG, general.fontColorCustomB)
-    end
     local colors = fns.fontColors
     local key = tostring(general.fontColor or "white"):lower()
     local color = colors and (colors[key] or colors.white)
@@ -235,6 +263,7 @@ local function ConfiguredFontColorPreview(scope)
 end
 local function PlayerClassColorPreview()
     local classToken = type(UnitClass) == "function" and select(2, UnitClass("player"))
+    if MSUF.Util.IsSecret(classToken) then classToken = nil end
     classToken = classToken or "WARRIOR"
     do
         local r, g, b = Core.MSUF_GetClassBarColor(classToken)
@@ -296,36 +325,66 @@ end
 -- editor returns, but resolve the live profile on every swatch paint.
 local raidKeys = GP.GroupScopeKeys("gf_raid")
 local function CombinedRaidColor() return RGB(CustomNameColorRGB("gf_raid", raidKeys)) end
+-- Resolve the entire RGB triple from the record that owns the mode, including sparse overrides.
+local customColors = {
+    name = { "nameColorMode", "nameColorR", "nameColorG", "nameColorB", "Custom name color" },
+    npc = { "nameNpcClassColor", "npcNameColorR", "npcNameColorG", "npcNameColorB", "NPC / boss name color" },
+    hp = { "colorHealthTextByHealth", "healthTextColorR", "healthTextColorG", "healthTextColorB", "Health text color" },
+    power = { "colorPowerTextByType", "powerTextColorR", "powerTextColorG", "powerTextColorB", "Power text color" },
+}
+local function CustomTextColorRGB(scope, kind, keys)
+    if kind == "name" then return CustomNameColorRGB(scope, keys) end
+    local fields = customColors[kind]
+    local entry = GP.FontColorOwner(scope, keys or GP.GroupScopeKeys(scope), fields[1]) or G()
+    return tonumber(entry[fields[2]]) or 1, tonumber(entry[fields[3]]) or 1, tonumber(entry[fields[4]]) or 1
+end
+local function CustomColorChoice(scope, kind)
+    local keys = GP.GroupScopeKeys(scope)
+    return { value = "CUSTOM", text = "Custom color", swatchColor = function()
+        return RGB(CustomTextColorRGB(scope, kind, keys))
+    end }
+end
+-- Dropdown swatches can be repainted after the Raid / Mythic editor invoker returns.
+local function DefaultColorChoice(scope)
+    local keys = GP.GroupScopeKeys(scope)
+    return { value = "DEFAULT", text = "Default font color", swatchColor = function()
+        return ConfiguredFontColorPreview(scope, keys)
+    end }
+end
 local function NameColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     local combined = scope == "gf_raid" and GP.GroupScopeKeys(scope) == raidKeys
     return {
-        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        DefaultColorChoice(scope),
         { value = "CLASS", text = "Class color", swatchColor = PlayerClassColorPreview },
         { value = "CUSTOM", text = "Custom color", swatchColor = combined and CombinedRaidColor or function() return RGB(CustomNameColorRGB(scope)) end },
     }
 end
 local function NPCColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
-    return {
-        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+    local choices = {
+        DefaultColorChoice(scope),
         { value = "NPC", text = "NPC / Reaction Color", swatchColor = NPCReactionColorPreview },
         { value = "CLASS", text = "Class Color (Reaction fallback)", swatchColor = PlayerClassColorPreview },
     }
+    if scope ~= "nameplates" then choices[#choices + 1] = CustomColorChoice(scope, "npc") end
+    return choices
 end
 local function HealthColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        DefaultColorChoice(scope),
         { value = "CLASS", text = "Class color", swatchColor = PlayerClassColorPreview },
         { value = "HEALTH", text = "Health Gradient", swatchColor = CurrentHealthGradientPreview },
+        CustomColorChoice(scope, "hp"),
     }
 end
 local function PowerColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        DefaultColorChoice(scope),
         { value = "RESOURCE", text = "By Power Type", swatchColor = CurrentPowerColorPreview },
+        CustomColorChoice(scope, "power"),
     }
 end
 local function FontTextColorValuesFor(scope, kind)
@@ -357,6 +416,8 @@ local function ApplyNameShortening(reason)
 end
 local function CurrentFontScopeCanEdit()
     local scope = CurrentFontScope()
+    if GP.FontCategories[scope] then return true end
+    if scope == "nameplates" then return MSUF.SuiteLink.HasNameplateFonts() end
     if M.editorFontScope and GP.IsFrameScope(scope) then return true end
     return scope == "shared" or ScopeHasOverride(scope, "fontOverride")
 end
@@ -433,21 +494,92 @@ local function FontRenderingMode()
     if FontScopeGet("fontMonochrome", false) == true then return "SHARP" end
     return "SMOOTH"
 end
-local function SetFontRenderingMode(value)
-    value = tostring(value or "SMOOTH"):upper()
+-- Slug suppresses the shadow and reduces thick outlines at paint time.
+-- Keep both saved choices intact when the rendering changes.
+local function WriteRendering(value)
     local scope = CurrentFontScope()
-    local slug = value == "SLUG"
     ScopeWrite(scope, "fontOverride", G(), "fontMonochrome", value == "SHARP")
-    ScopeWrite(scope, "fontOverride", G(), "fontSlug", slug)
-    if slug and FontOutlineGetFor(scope) == "THICKOUTLINE" then
-        if IsGFScope(scope) then
-            ScopeWrite(scope, "fontOverride", G(), "fontOutline", "OUTLINE")
-        else
-            ScopeWrite(scope, "fontOverride", G(), "boldText", false)
-            ScopeWrite(scope, "fontOverride", G(), "noOutline", false)
+    ScopeWrite(scope, "fontOverride", G(), "fontSlug", value == "SLUG")
+end
+local function SetFontRenderingMode(value)
+    WriteRendering(value)
+    ApplyFonts("MSUF2_FONT_RENDERING")
+end
+local function OutlineChoice()
+    local choice = FontOutlineGetFor(CurrentFontScope())
+    return choice == "THICKOUTLINE" and FontRenderingMode() == "SLUG" and "OUTLINE" or choice
+end
+
+-- Shared with the Suite adapters. A selection menu closes after dispatching
+-- its callback, so let it finish before opening the compatibility choices.
+local W = M.Widgets
+function W.ChooseShadowRendering(anchor, onChoose)
+    if M.BlockCombatAction() then return false end
+    local page, profile = M.activeKey, MSUF.ProfileRuntime.Identity()
+    local field = anchor.field
+    local id, row = field and field.id, anchor.row
+    local function Active()
+        if field and (not anchor.field or anchor.field.id ~= id or anchor.row ~= row) then return false end
+        return anchor:IsVisible() and M.activeKey == page and MSUF.ProfileRuntime.IsCurrentIdentity(profile)
+            and not M.IsConfigCombatLocked() and anchor._msuf2AppliedEnabled ~= false
+    end
+    local function Open()
+        if not Active() then return false end
+        local from = M.Tr("Slug") .. " > "
+        return W.OpenDropdown(anchor, {
+            { value = "SMOOTH", text = from .. M.Tr("Smooth") },
+            { value = "SHARP", text = from .. M.Tr("Sharp / Pixel") },
+        }, nil, function(value)
+            if (value == "SMOOTH" or value == "SHARP") and Active() then
+                onChoose(value)
+                -- The pooled slot committed before the menu opened. Re-read its
+                -- source, preview and conditional rows after the actual choice.
+                if field and anchor.ctx and row and not row.mod then M.RequestRefresh(anchor.ctx, "font-module") end
+            end
+        end)
+    end
+    if anchor._msuf2DropdownField and W.IsDropdownOpen(anchor) and not anchor._msuf2DropdownListSelect then
+        M.MenuTimer.After(0, Open)
+        return true
+    end
+    return Open()
+end
+-- Write the mode and the requested value through the same scoped binding,
+-- with one undo snapshot and a single font refresh.
+local function ChooseCompatible(control, anchor, invoke, enabled, shadow)
+    local scope, command = invoke(CurrentFontScope), control._msuf2CommandAction
+    W.ChooseShadowRendering(anchor, function(mode)
+        if not enabled() or command ~= control._msuf2CommandAction or invoke(CurrentFontScope) ~= scope
+            or invoke(FontRenderingMode) ~= "SLUG" then return end
+        M.RunWithHistory(M.Tr(shadow and "Text shadow" or "Thick Outline"), "menu:font-rendering:" .. scope, function()
+            invoke(WriteRendering, mode)
+            -- The mode change can reveal an already stored shadow or thick outline.
+            -- It still needs the binding's one apply and preview refresh.
+            command.set(shadow and true or "THICKOUTLINE", true)
+        end)
+        if shadow then control:SetChecked(command.get()) else control:SetValue(command.get()) end
+    end)
+end
+local function BindShadowSwitch(control, invoke, enabled)
+    local click = control:GetScript("OnClick")
+    control:SetScript("OnClick", function(self, ...)
+        if invoke(FontRenderingMode) ~= "SLUG" then return click(self, ...) end
+        self:SetChecked(false)
+        if enabled() then ChooseCompatible(control, self, invoke, enabled, true) end
+    end)
+end
+local function BindThickOutline(control, invoke, enabled)
+    for _, button in ipairs(control.buttons or {}) do
+        if button._msuf2Value == "THICKOUTLINE" then
+            -- GetScript on a themed button returns the proxy that dispatches to our new handler.
+            local click = button._msuf2OnClickHandler or button:GetScript("OnClick")
+            button:SetScript("OnClick", function(self, ...)
+                if invoke(FontRenderingMode) ~= "SLUG" then return click(self, ...) end
+                local anchor = self:IsVisible() and self or control._msuf2DropdownFace
+                if anchor and enabled() then ChooseCompatible(control, anchor, invoke, enabled, false) end
+            end)
         end
     end
-    ApplyFonts("MSUF2_FONT_RENDERING")
 end
 -- What a group scope shows for its names: its own fields while it has custom font settings, else Shared's. The Fonts page
 -- and the editor rows (Specs/MSUF_Menu2_Specs_Text.lua) read them here; the length starts at MIN.
@@ -506,6 +638,7 @@ end
 -- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) both run it; `ctx` is the one to repaint, `scopeValues` the scopes to reset.
 local function ResetFontOverrides(ctx, scopeValues)
     local db = DB()
+    for _, key in pairs(GP.FontCategories) do G()[key] = nil end
     for i = 1, #scopeValues do
         local key = scopeValues[i].value
         if key ~= "shared" then
@@ -513,7 +646,10 @@ local function ResetFontOverrides(ctx, scopeValues)
             local keys = ScopeDBKeys(key)
             for j = 1, #(keys or {}) do
                 local entry = db[keys[j]]
-                if entry then entry.fontStyle = nil end
+                if entry then
+                    entry.fontStyle, entry.savedFontStyle = nil, nil
+                    if GP.IsFrameScope(key) then entry.fontFamily = nil end
+                end
             end
         end
     end
@@ -542,7 +678,7 @@ function GP.ResetFontNamesFor(scope)
 end
 
 local function NameplateFontEditable()
-    return CurrentFontScope() == "nameplates" and ScopeHasOverride("nameplates", "fontOverride")
+    return CurrentFontScope() == "nameplates" and CurrentFontScopeCanEdit()
 end
 
 -- Four methods share one length/side/ellipsis editor; old presets remain readable.
@@ -633,10 +769,9 @@ local function NameLimitEditable(names)
     return CurrentFontScopeCanEdit() and NameFormatHasLimit(names.Enabled())
 end
 local function ScopeOverrideOn()
-    local key = CurrentFontScope()
-    return key ~= "shared" and ScopeHasOverride(key, "fontOverride")
+    return GP.OwnTextStyle(CurrentFontScope())
 end
--- The shadow rows also wait for Text shadow; under Slug rendering the hover explains Slug instead.
+-- Only the active renderer can display shadow metrics.
 local function ShadowEditable()
     return CurrentFontScopeCanEdit() and FontRenderingMode() ~= "SLUG" and FontScopeGet("textBackdrop", true) == true
 end
@@ -659,7 +794,7 @@ local function ShadowOpacityApply()
         pending = nil
         Cancel()
         M.RequestGeneralDomains("MSUF2_FONT_SHADOW_OPACITY", { history = false, preview = true, applyAll = false, fonts = true,
-            fontScope = scope or CurrentFontScope() })
+            fontScope = GP.FontCategories[scope or CurrentFontScope()] and "shared" or scope or CurrentFontScope() })
         scope = nil
     end
     function apply.Queue()
@@ -680,18 +815,18 @@ local FONT_COMPOSITE = "Executes the existing composite command, conversion or s
 local FONT_NAMES = "Updates per-scope font overrides and their matching legacy alias fields."
 local Rows = {
     family = { kind = "dropdown", path = "font.family", label = "Font", width = 340,
-        values = function() return GP.FontValues(false) end, get = function() return GP.FontKeyGet() end, reason = FONT_PREVIEW,
+        values = function() return GP.FontValues(GP.FrameFontScope() ~= nil) end, get = function() return GP.FontKeyGet() end, reason = FONT_PREVIEW,
         set = function(v)
             GP.FontKeySet(v)
-            Core.MSUF_NormalizeStoredFontKeys()
+            if CurrentFontScope() == "shared" then Core.MSUF_NormalizeStoredFontKeys() end
             ApplyFonts("MSUF2_FONT_KEY")
         end,
-        enabled = function() return CurrentFontScope() == "shared" or NameplateFontEditable() end,
+        enabled = CurrentFontScopeCanEdit,
         help = "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py "
             .. "from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW." },
     outline = { kind = "segment", path = "text_style.outline", label = "Outline", width = 420,
         values = VT("OUTLINE", "Outline", "THICKOUTLINE", "Thick Outline", "NONE", "None"),
-        get = function() return FontOutlineGetFor(CurrentFontScope()) end, set = function(v) GP.FontOutlineSetFor(CurrentFontScope(), v) end,
+        get = OutlineChoice, set = function(v) GP.FontOutlineSetFor(CurrentFontScope(), v) end,
         reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit,
         help = "Draws a dark edge around each letter for readability. Thick Outline helps on bright or busy bars; "
             .. "Slug rendering allows only None or Outline." },
@@ -700,10 +835,11 @@ local Rows = {
         reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit, helpTitle = "Font rendering",
         help = "Slug uses WoW's crisp vector font renderer. Slug supports None or normal "
             .. "Outline; Thick Outline and text shadow are unavailable while it is active." },
-    shadow = { kind = "segment", path = "text_style.shadow.enabled", label = "Text shadow", width = 260, values = VT("ON", "On", "OFF", "Off"),
-        get = function() return FontScopeGet("textBackdrop", true) and "ON" or "OFF" end,
-        set = function(v) FontScopeSet("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end, reason = FONT_PREVIEW,
-        enabled = function() return CurrentFontScopeCanEdit() and FontRenderingMode() ~= "SLUG" end,
+    shadow = { kind = "toggle", path = "text_style.shadow.enabled", label = "Text shadow", width = 260, default = true,
+        get = function() return FontRenderingMode() ~= "SLUG" and FontScopeGet("textBackdrop", true) == true end,
+        set = function(v)
+            if FontRenderingMode() ~= "SLUG" then FontScopeSet("textBackdrop", v == true or v == "ON", "MSUF2_FONT_SHADOW") end
+        end, reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit,
         help = "Adds a black drop shadow below and to the right of the text so it stands out from the bar. "
             .. "Unavailable while Slug rendering is active." },
     -- The write only stores the value; ShadowOpacityApply commits it.
@@ -764,7 +900,7 @@ for i, info in ipairs({
     { "colors.colorPowerTextByType", "Power text color", PowerColorValues, "power" },
 }) do
     local kind = info[4]
-    Rows.colors[i] = { kind = "dropdown", path = info[1], label = info[2], values = info[3], width = 280, help = info[5],
+    Rows.colors[i] = { kind = "dropdown", colorKind = kind, path = info[1], label = info[2], values = info[3], width = 280, help = info[5],
         get = function() return GP.FontTextColorModeGetFor(CurrentFontScope(), kind) end,
         set = function(v) GP.FontTextColorModeSetFor(CurrentFontScope(), kind, v) end, reason = FONT_COMPOSITE,
         enabled = function()
@@ -801,8 +937,11 @@ M.GlobalFontsParts = {
     NameplateFontEditable = NameplateFontEditable, NormalizeTextAlpha = NormalizeTextAlpha, ShadowMetrics = ShadowMetrics,
     FontRenderingMode = FontRenderingMode, ShadowEditable = ShadowEditable, ShadowWaitReason = ShadowWaitReason,
     ShadowOpacityApply = ShadowOpacityApply, ScopeOverrideOn = ScopeOverrideOn,
+    BindShadowSwitch = BindShadowSwitch, BindThickOutline = BindThickOutline, ChooseCompatible = ChooseCompatible,
     NameFormatEditor = NameFormatEditor, NameLimitReason = NameLimitReason,
     NameLimitEditable = NameLimitEditable, UnitName = UnitName, GroupName = GroupName,
     ApplyNameShortening = ApplyNameShortening, ConfiguredFontColorPreview = ConfiguredFontColorPreview, CustomNameColorRGB = CustomNameColorRGB,
-    FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = GP.FontOverrideSetFor,
+    CustomTextColors = customColors, CustomTextColorRGB = CustomTextColorRGB,
+    PlayerClassColorPreview = PlayerClassColorPreview, NPCReactionColorPreview = NPCReactionColorPreview,
+    FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = GP.SetTextStyleOwner,
 }

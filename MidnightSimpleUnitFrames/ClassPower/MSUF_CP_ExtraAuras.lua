@@ -7,8 +7,7 @@
 local _, MSUF = ...
 local FILE = "ClassPower/MSUF_CP_ExtraAuras.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
-local GetFontPath = MSUF.Require("MSUF_GetFontPath", FILE)
-local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
+local ResourceStyle = MSUF.CPFactoryShared.Core.TextStyle
 MSUF.CPBuilders = MSUF.CPBuilders or {}
 
 local IGNORE_PAIN, ARCANE_SURGE, ARCANE_SOUL = 190456, 365362, 451038
@@ -94,10 +93,11 @@ local function GlobalCooldown()
     if E.NotSecret(haste) and type(haste) == "number" and haste == haste and haste > -100 then publicHaste = haste end
     return math.floor(math.max(0.75, 1.5 / (1 + publicHaste / 100)) * 100 + 0.5) / 100
 end
-local function Font()
-    local b = E.db.bars
-    return GetFontPath() or STANDARD_TEXT_FONT,
-        tonumber(b.classPowerFontSize) or 14, GetFontFlags() or "OUTLINE"
+local function ApplyCaption(text, font, flags, size, r, g, b, a, shadow, opacity, x, y)
+    text:SetFont(font, size, flags)
+    text:SetTextColor(r, g, b, a)
+    text:SetShadowColor(0, 0, 0, shadow and opacity or 0)
+    text:SetShadowOffset(shadow and x or 0, shadow and y or 0)
 end
 -- Arcane window text rules: seconds (one decimal below ten seconds), the
 -- global cooldowns that can still start ("x3": the count rounds up, a
@@ -147,6 +147,7 @@ local function WarnCurve(state, warn, wr, wg, wb)
     state.warnColor = state.warnColor or CreateColor(wr, wg, wb, 1)
     state.warnColor:SetRGBA(wr, wg, wb, 1)
     state.plainColor = state.plainColor or CreateColor(1, 1, 1, 1)
+    state.plainColor:SetRGBA(state.baseR, state.baseG, state.baseB, state.baseAlpha)
     -- 0 seconds turns the warning off: one plain point, never two at 0.
     if warn > 0 then curve:AddPoint(0, state.warnColor) end
     curve:AddPoint(warn, state.plainColor)
@@ -161,14 +162,15 @@ end
 local function Initialize(state, button)
     local b = E.db.bars
     local texture = E.Texture(b.classPowerTexture)
-    local font, size, flags = Font()
     local pain = state.key == "PAIN"
+    local font, flags, size, tr, tg, tb, ta, shadow, opacity, x, y = ResourceStyle(E.db, pain and "pain" or "arcane")
     local r, g, blue = BarColor(state.key)
     local wr, wg, wb = RGB("arcaneWindowWarnColor", ARCANE_WARN_COLOR)
     local mode, from, seconds = ArcaneText(), TextFrom(), WarnSeconds()
     local gcd = not pain and UsesGCD(mode) and GlobalCooldown() or 1.5
     -- A settings-only signature; no aura data enters it.
-    local signature = table.concat({ texture, font, size, flags, r, g, blue, wr, wg, wb, seconds,
+    local signature = table.concat({ texture, font, size, flags, tr, tg, tb, ta, tostring(shadow), opacity, x, y,
+        r, g, blue, wr, wg, wb, seconds,
         tostring(b.ignorePainTimeMarker ~= false), mode, from,
         tostring(b.arcaneWindowWarnLastGCD == true), gcd }, ":")
     if state.button == button and state.signature == signature then return end
@@ -187,11 +189,15 @@ local function Initialize(state, button)
     button:SetDurationBar(bar, { direction = Enum.StatusBarTimerDirection.RemainingTime,
         interpolation = Enum.StatusBarInterpolation.Immediate })
     local text = state.text or PixelLayoutRegion(button:CreateFontString(nil, "OVERLAY"))
-    text:SetFont(font, size, flags)
+    ApplyCaption(text, font, flags, size, tr, tg, tb, ta, shadow, opacity, x, y)
     text:SetPoint("CENTER", button, "CENTER")
     state.formatter = Formatter(state, gcd, mode, from)
     local options = { textFormatter = state.formatter }
     if not pain then
+        if state.baseR ~= tr or state.baseG ~= tg or state.baseB ~= tb or state.baseAlpha ~= ta then
+            state.baseR, state.baseG, state.baseB, state.baseAlpha = tr, tg, tb, ta
+            state.warnAt = nil
+        end
         state.curve = WarnCurve(state, b.arcaneWindowWarnLastGCD == true and gcd or seconds, wr, wg, wb)
         options.textColor = { curve = state.curve, property = Enum.DurationTextBindingProperty.RemainingDuration }
     end
@@ -302,7 +308,7 @@ local function Preview(pain, arcane)
     bar:SetStatusBarColor(RGB(pain and "ignorePainColor" or "arcaneWindowColor", pain and PAIN_COLOR or ARCANE_COLOR))
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(pain and .65 or .6)
-    bar.text:SetFont(Font())
+    ApplyCaption(bar.text, ResourceStyle(E.db, pain and "pain" or "arcane"))
     local spellAPI = C_Spell
     local name = spellAPI and spellAPI.GetSpellName and spellAPI.GetSpellName(pain and IGNORE_PAIN or ARCANE_SURGE)
     if type(name) ~= "string" then

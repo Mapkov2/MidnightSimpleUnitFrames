@@ -100,7 +100,8 @@ local GetEbonTextLevel
 local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
     return function()
     local playerFrame = CP._pf or CoreUnitFrame("player")
-    local powerSpec = playerFrame and playerFrame.MSUFSpec and playerFrame.MSUFSpec.power or nil
+    local playerSpec = playerFrame and playerFrame.MSUFSpec
+    local powerSpec = playerSpec and playerSpec.power
     local host = playerFrame and playerFrame.targetPowerBar
     local orientation = powerSpec and powerSpec.vertical and "VERTICAL" or "HORIZONTAL"
     if host and host._msufPowerShapeActive and not (powerSpec and powerSpec.fillOverride) then
@@ -115,8 +116,8 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
         r, g, blue = ResolveClassPowerColor("EBON_MIGHT")
     end
 
-    local fontPath = GetFontPath()
-    local fontFlags = GetFontFlags() or "OUTLINE"
+    local fontPath = playerSpec and playerSpec.font or GetFontPath()
+    local fontFlags = playerSpec and playerSpec.fontFlags or GetFontFlags() or "OUTLINE"
     if not fontPath or fontPath == "" then fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" end
     local fontSize = tonumber(p and p.powerFontSize) or tonumber(general and general.powerFontSize) or 14
     if fontSize < 6 then fontSize = 6 elseif fontSize > 48 then fontSize = 48 end
@@ -127,7 +128,10 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
     --- decides. Colour-by-type on this bar means the Ebon Might colour.
     local colorByType = MSUF.UF.Shared.ResolvePowerTextColorByType(general, p)
     local textR, textG, textB, textA = 1, 1, 1, 1
-    if colorByType then
+    local tint = playerSpec and playerSpec.text and playerSpec.text.powerTextColor
+    if tint then
+        textR, textG, textB, textA = tint.r, tint.g, tint.b, tint.a
+    elseif colorByType then
         textR, textG, textB = r, g, blue
     else
         if type(GetConfiguredFontColor) == "function" then
@@ -139,7 +143,14 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
         end
     end
 
+    local shadow = playerSpec and playerSpec.fontShadow
+    if shadow == nil then shadow = not general or general.textBackdrop ~= false end
+    shadow = shadow and not fontFlags:find("SLUG", 1, true)
+    if playerSpec and playerSpec.textColor then textA = playerSpec.textColor.a or textA end
     return {
+            shadowA = shadow and (playerSpec and playerSpec.fontShadowAlpha or 1) or 0,
+            shadowX = shadow and (playerSpec and playerSpec.fontShadowX or 1) or 0,
+            shadowY = shadow and (playerSpec and playerSpec.fontShadowY or -1) or 0,
             texture = CP_ResolveTexture(powerSpec and powerSpec.texture
                 or b.powerBarTexture or b.classPowerTexture),
             barR = r, barG = g, barB = blue,

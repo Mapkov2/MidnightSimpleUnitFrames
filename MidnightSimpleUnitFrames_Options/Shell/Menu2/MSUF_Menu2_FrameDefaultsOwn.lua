@@ -56,6 +56,7 @@ GLOBALS["general.barTexture"] = { "bar", "healthBarTexture", "barTexture" }
 GLOBALS["general.barBackgroundTexture"] = { "bar", "healthBarBackgroundTexture", "barBackgroundTexture" }
 GLOBALS["general.aggroMode"] = { "bar", false, "aggroMode" }
 GLOBALS["general.purgeOutlineMode"] = { "bar", "purgeOutlineMode", false }
+GLOBALS["general.fontKey"] = { "font", "fontFamily", "fontFamily" }
 GLOBALS["general.boldText"] = { "font", "boldText", "fontOutline" }
 GLOBALS["general.nameFormat"] = { "font", "nameFormat", "nameClipSide" }
 GLOBALS["general.nameClassColor"] = { "font", "nameClassColor", "nameColorMode" }
@@ -378,15 +379,21 @@ end
 Own.Key = KeyOf
 
 -- Before a write of a real global: the frames that hold its old value without owning it follow the new one.
-function Own.Follow(key)
+function Own.Follow(key, beforeRelease)
     local map = GLOBALS[key]
     local own = Kept(key, function() return ComputeGlobal(map).own end)
     for _, unit in ipairs(map[2] and Units() or EMPTY) do
-        if not own[unit] and FrameValue(map, unit, map[2]) then UseAllFrames(map, unit, map[2]) end
+        if not own[unit] and FrameValue(map, unit, map[2]) then
+            if beforeRelease then beforeRelease(unit) end
+            UseAllFrames(map, unit, map[2])
+        end
     end
     for _, entry in ipairs(map[3] and M.GroupSpecs.SCOPE_VALUES or EMPTY) do
         local scope = "gf_" .. entry.value
-        if not own[entry.value] and FrameValue(map, scope, map[3]) then UseAllFrames(map, scope, map[3]) end
+        if not own[entry.value] and FrameValue(map, scope, map[3]) then
+            if beforeRelease then beforeRelease(scope) end
+            UseAllFrames(map, scope, map[3])
+        end
     end
     Own.Wrote({ savedKey = key })
 end

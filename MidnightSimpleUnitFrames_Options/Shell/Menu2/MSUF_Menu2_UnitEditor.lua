@@ -269,6 +269,8 @@ local function AddSources(parts, scope, sources)
                 end
             end
         end
+        if scope ~= "all frames" then M.EditorSpecs.AddCastbarTextRows(part, scope) end
+        if scope == "player" then M.EditorSpecs.AddClassPowerTextRows(part) end
         -- The two live-preview switches of the Dispel cards have no saved key, so the catalog lists none (and none on a client without the core hook).
         if source.id == "Dispel" and scope ~= "all frames" then
             for _, setting in ipairs(M.EditorSpecs.DispelPreviewSettings(scope)) do part.settings[#part.settings + 1] = setting end
@@ -280,6 +282,7 @@ end
 local function TimerRows()
     local rows = {}
     AddSources(rows, "player", M.EditorCatalog.Scope("Unit frames", "all frames", nil, "Timer bars"))
+    M.EditorSpecs.AddTimerTextRows(rows[1])
     M.UnitEditorOverrides.Decorate(rows, "player")
     return rows[1].settings
 end

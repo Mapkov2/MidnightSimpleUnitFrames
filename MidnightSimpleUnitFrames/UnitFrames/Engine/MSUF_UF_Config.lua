@@ -698,16 +698,6 @@ end
 
 Config.ResolveNameColorFlags = ResolveNameColorFlags
 
-local function ResolveHealthTextColorMode(general, conf)
-  local value = general and general.colorHealthTextByHealth
-  if conf and FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then
-    value = conf.colorHealthTextByHealth
-  end
-  if value == "CLASS" then return "CLASS" end
-  if value == true or value == "HEALTH" then return "HEALTH" end
-  return "DEFAULT"
-end
-
 local function Utf8Prefix(value, maxChars)
   value = tostring(value or "")
   maxChars = tonumber(maxChars) or 0
@@ -786,9 +776,11 @@ local function ResolveToTInline(db, general, unit, targetText)
   inline.targetNameClassColor = targetText.nameClassColor == true
   inline.targetNameNpcColor = targetText.nameNpcColor == true or targetNpcTypeColor
   inline.targetNameNpcClassColor = targetText.nameNpcClassColor == true
+  inline.targetNameNpcTint = targetText.nameNpcTint
   local totClassColor, totNpcColor, totNpcClassColor, customR, customG, customB = ResolveNameColorFlags(general, tot)
   inline.totNameClassColor, inline.totNameNpcColor, inline.totNameNpcClassColor = totClassColor, totNpcColor, totNpcClassColor
   inline.totNameNpcColor = inline.totNameNpcColor == true or targetNpcTypeColor
+  inline.totNameNpcTint = not customR and Shared.ResolveNPCNameTint(general, tot) or nil
   if customR ~= nil then
     inline.totNameColorR, inline.totNameColorG, inline.totNameColorB = customR, customG, customB
   else
@@ -1392,17 +1384,22 @@ local function CompileUnitBase(out, unit, key, def, conf, general, bars, bossInd
   else
     out.showPowerText = true
   end
-  out.font = FontFromGlobal(general)
-  out.fontFlags = ResolveFontFlags(general, conf)
+  -- Resolve the shared unit style at config compile time. Never use a legacy frame fontKey.
+  local base = general.unitFrameText
+  if type(base) ~= "table" or base.enabled ~= true then base = general end
+  local family = conf.fontFamily
+  out.font = type(family) == "string" and family ~= "" and FontKeyOwned(conf, "fontFamily")
+    and MSUF.MSUF_GetFontPathForKey(family) or FontFromGlobal(base)
+  out.fontFlags = ResolveFontFlags(base, conf)
   out.fontSize = Number(conf.fontSize or general.fontSize, 12)
   out.nameFontSize = Number(conf.nameFontSize or general.nameFontSize, out.fontSize)
   out.healthFontSize = Number(conf.hpFontSize or general.hpFontSize, out.fontSize)
   out.powerFontSize = Number(conf.powerFontSize or general.powerFontSize, out.fontSize)
   out.textColor = out.textColor or {}
-  ResolveTextColor(general, out.textColor)
-  out.textColor.a = ResolveFontTextAlpha(general, conf)
+  ResolveTextColor(base.useCustomFontColor and base or general, out.textColor)
+  out.textColor.a = ResolveFontTextAlpha(base, conf)
   do
-    local shadowEnabled, shadowAlpha, shadowX, shadowY = ResolveFontShadow(general, conf, out.fontFlags)
+    local shadowEnabled, shadowAlpha, shadowX, shadowY = ResolveFontShadow(base, conf, out.fontFlags)
     out.fontShadow = shadowEnabled
     out.fontShadowAlpha = shadowAlpha
     out.fontShadowX = shadowX
@@ -1452,7 +1449,8 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
   end
   text.nameAnchor = NormalizeUnitNameAnchor(conf.nameTextAnchor or conf.nameAnchor or general.nameTextAnchor or general.nameAnchor)
   text.nameX = Number(conf.nameOffsetX or conf.nameTextOffsetX or general.nameOffsetX or general.nameTextOffsetX, 4)
-  local fontBaselineOffset = ResolveFontBaselineOffset(general, conf)
+  local base = general.unitFrameText
+  local fontBaselineOffset = ResolveFontBaselineOffset(type(base) == "table" and base.enabled == true and base or general, conf)
   text.nameY = Number(conf.nameOffsetY or conf.nameTextOffsetY or general.nameOffsetY or general.nameTextOffsetY, -4) + fontBaselineOffset
   text.healthX = Number(conf.hpOffsetX or conf.hpTextOffsetX or general.hpOffsetX or general.hpTextOffsetX, -4)
   text.healthY = Number(conf.hpOffsetY or conf.hpTextOffsetY or general.hpOffsetY or general.hpTextOffsetY, -4) + fontBaselineOffset
@@ -1506,11 +1504,9 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
     -- frame's text flag is cleared; the global setting stays untouched.
     text.npcTypeColorText = false
   end
+  text.nameNpcTint = not nameCustomColor and Shared.ResolveNPCNameTint(general, conf) or nil
   ResolveToTInline(db, general, unit, text)
-  local healthTextColorMode = ResolveHealthTextColorMode(general, conf)
-  text.healthColorByHealth = healthTextColorMode == "HEALTH"
-  text.healthColorByClass = healthTextColorMode == "CLASS"
-  text.powerColorByType = Shared.ResolvePowerTextColorByType(general, conf)
+  Shared.ResolveValueTextColors(text, general, conf, out.textColor.a)
   text.directLayout = conf.directTextLayout == true
   if text.directLayout == true then
     CopyDirectTextLayout(text, conf)

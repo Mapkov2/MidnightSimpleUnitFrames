@@ -16,6 +16,7 @@ local DEFAULTS = {
     -- Text settings. An empty position and a size of 0 follow the Player castbar.
     labelPosition = "", labelSize = 0, labelX = 0, labelY = 0,
     timeFormat = "CURRENT", timePosition = "", timeSize = 0, timeX = 0, timeY = 0,
+    timeOutline = "", timeRendering = "", timeShadow = "", timeShadowOpacity = 0, timeShadowDistance = 0, timeColor = "",
 }
 local LIMITS = {
     layer = { -1, 30 },
@@ -27,6 +28,8 @@ local LIMITS = {
 -- Text settings that take one of a fixed set of values; anything else reads as the default.
 local POSITIONS = { [""] = true, LEFT = true, CENTER = true, RIGHT = true, ABOVE = true, BELOW = true }
 local CHOICES = { labelPosition = POSITIONS, timePosition = POSITIONS,
+    timeOutline = { NONE = true, OUTLINE = true, THICKOUTLINE = true },
+    timeRendering = { SMOOTH = true, SHARP = true, SLUG = true },
     timeFormat = { CURRENT = true, ELAPSED = true, ELAPSED_MAX = true, CURRENT_MAX = true } }
 Bars.Order = { "breath", "fatigue", "feign", "battle", "countdown" }
 Bars.Labels = { breath = "Breath", fatigue = "Fatigue", feign = "Feign Death",
@@ -95,11 +98,61 @@ function Bars.Default(id, key)
     if key == "b" and id ~= "breath" then return 0.2 end
     return DEFAULTS[key]
 end
+-- These options can inherit independently. In particular a saved false turns
+-- off the player castbar's shadow, whereas an absent setting follows it.
+local TIME_VALUES = {
+    timeShadow = function(v) return type(v) == "boolean" end,
+    timeShadowOpacity = function(v) return Number(v) and v >= 0.20 and v <= 1 end,
+    timeShadowDistance = function(v) return v == 1 or v == 2 end,
+    timeColor = function(v)
+        if type(v) ~= "table" then return false end
+        for i = 1, 3 do
+            local channel = v[i]
+            if not Number(channel) or channel < 0 or channel > 1 then return false end
+        end
+        return true
+    end,
+}
+-- A profile predating the timer family follows the player clock until the
+-- first family choice. An explicit return to Global Font bypasses that clock.
+local textFields = {}
+for _, field in ipairs(MSUF.FontLayers.fields) do textFields["time" .. field] = field end
+function Bars.TextParent(g)
+    if g.castbarTimerTextOwn == nil then return MSUF.Castbars.Visuals.TextStyleSource(g, "castbarPlayerTime") end
+    return MSUF.FontLayers.Source(g, "castbarTimerText")
+end
+function Bars.TextOwn(id) return MSUF.FontLayers.Own(Saved(id), "time") end
+local function BeginText(cfg, revive)
+    local source, prefix = Bars.TextParent(MSUF.Castbars.Config.Source(false).general)
+    MSUF.FontLayers.Begin(cfg, "time", source, prefix, revive)
+end
+function Bars.SetTextOwn(id, own)
+    if MSUF.Util.InCombat() or not Bars.IsAvailable(id) then return end
+    local cfg = Saved(id, true)
+    if not cfg then return end
+    if own then BeginText(cfg, true) else cfg.timeOwn = false end
+    Apply()
+end
 function Bars.Get(id, key)
     if not Bars.States[id] or DEFAULTS[key] == nil then return end
     local cfg = Saved(id)
     local value = cfg and cfg[key]
+    local field = textFields[key]
+    if field and not Public(value) then return Bars.Default(id, key) end
+    if field and (not cfg or cfg.timeOwn == false or value == nil or value == "") then
+        local db = MSUF.Castbars.Config.Source(false)
+        local g = db and db.general
+        if g and (g.castbarTimerTextOwn == nil or not MSUF.FontLayers.Own(cfg, "time")) then
+            local parent, prefix = Bars.TextParent(g)
+            value = parent[prefix .. field]
+            if value == "GLOBAL" then value = nil end
+        end
+    end
     local fallback = Bars.Default(id, key)
+    if TIME_VALUES[key] then
+        if Public(value) and TIME_VALUES[key](value) then return value end
+        return fallback
+    end
     if type(fallback) == "boolean" then return value == true or (value == nil and fallback) end
     if type(fallback) == "string" then
         local choices = CHOICES[key]
@@ -478,10 +531,15 @@ Apply = function()
     if started then QueueNative() end
 end
 Bars.Apply = Apply
-function Bars.Set(id, key, value)
+local function SetValue(id, key, value, apply)
     if not Bars.States[id] or DEFAULTS[key] == nil or MSUF.Util.InCombat() then return false end
     local fallback, limit = DEFAULTS[key], LIMITS[key]
-    if type(fallback) == "boolean" then value = value == true
+    if not Public(value) then return false end
+    if TIME_VALUES[key] then
+        if value == fallback then value = nil
+        elseif not TIME_VALUES[key](value) then return false
+        elseif key == "timeColor" then value = { value[1], value[2], value[3] } end
+    elseif type(fallback) == "boolean" then value = value == true
     elseif type(fallback) == "string" then
         local choices = CHOICES[key]
         if type(value) ~= "string" or #value > 260 or (choices and value ~= "" and not choices[value]) then return false end
@@ -492,12 +550,22 @@ function Bars.Set(id, key, value)
         if value == 0 or value ~= math.floor(value) then return false end
         if value == -1 then value = nil end
     end
-    local cfg = Saved(id, value ~= nil)
+    local relink = key == "timeFont" and (value == nil or value == "GLOBAL")
+    if relink and not Bars.TextOwn(id) then return true end
+    local cfg = Saved(id, value ~= nil or textFields[key] ~= nil)
     if not cfg then return value == nil end
-    cfg[key] = value
-    Apply()
+    if relink then
+        cfg.timeOwn = false
+    else
+        if textFields[key] then BeginText(cfg) end
+        cfg[key] = value
+    end
+    if apply then Apply() end
     return true
 end
+-- As for Swing.Store, a combined font edit stages the renderer and applies once on the final setting.
+function Bars.Store(id, key, value) return SetValue(id, key, value, false) end
+function Bars.Set(id, key, value) return SetValue(id, key, value, true) end
 function Bars.SetColor(id, r, g, b)
     if MSUF.Util.InCombat() or not Bars.States[id] then return false end
     if not Number(r) or not Number(g) or not Number(b) then return false end

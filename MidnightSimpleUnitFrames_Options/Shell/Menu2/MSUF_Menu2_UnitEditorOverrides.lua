@@ -33,7 +33,6 @@ local NON_STYLE_CONTROLS = {
     ["menu2.opt.fonts.global.scope.override.enabled"] = true,
     ["menu2.opt.fonts.global.scope.selector"] = true,
     ["menu2.opt.fonts.global.scope.overrides.reset"] = true,
-    ["menu2.opt.fonts.global.font.family"] = true,
     ["menu2.opt.fonts.global.name.shortening.character.name.parts"] = true,
 }
 
@@ -57,6 +56,9 @@ function Overrides.Decorate(parts, scope)
     local prefix = scope .. "."
     for _, part in ipairs(parts) do
         for _, setting in ipairs(part.settings) do
+            if setting.control == "menu2.opt.fonts.global.font.family" then
+                setting.savedKey, setting.fontField = prefix .. "fontFamily", "fontFamily"
+            end
             if setting.ownerFlag then
                 local root, flag = setting.ownerFlag:match("^([^.]+)%.([^.]+)$")
                 if root then setting.ownerFlag = root == scope and flag or nil end
@@ -166,10 +168,11 @@ local FONT_COMPANIONS = {
     fontShadowDistance = { "fontShadowDistance", "fontShadowStrength" },
     nameColorMode = { "nameColorMode", "nameClassColor", "nameColorR", "nameColorG", "nameColorB" },
     nameClassColor = { "nameColorMode", "nameClassColor", "nameColorR", "nameColorG", "nameColorB" },
-    npcNameRed = { "npcNameRed", "nameNpcClassColor" },
-    nameNpcClassColor = { "npcNameRed", "nameNpcClassColor" },
-    colorPowerTextByType = { "colorPowerTextByType", "powerTextColorByType" },
+    nameNpcClassColor = { "npcNameRed", "nameNpcClassColor", "npcNameColorR", "npcNameColorG", "npcNameColorB" },
+    colorHealthTextByHealth = { "colorHealthTextByHealth", "healthTextColorR", "healthTextColorG", "healthTextColorB" },
+    colorPowerTextByType = { "colorPowerTextByType", "powerTextColorByType", "powerTextColorR", "powerTextColorG", "powerTextColorB" },
 }
+FONT_COMPANIONS.npcNameRed = FONT_COMPANIONS.nameNpcClassColor
 
 local function IsGroupScope(scope) return type(scope) == "string" and scope:sub(1, 3) == "gf_" end
 local function ScopeConf(scope)
@@ -379,6 +382,11 @@ local function WriteNameFormatBundle(scope, dest, mode, maxChars, clipSide, noEl
 end
 
 local function ResetFontField(scope, dest, field)
+    if field == "fontFamily" then
+        dest.fontFamily = nil
+        M.GlobalPage.SetFontKeyOwner(dest, field, nil)
+        return
+    end
     for _, key in ipairs(FontKeysForScope(scope, field)) do
         if MSUF.UF.FontKeyOwned(dest, key) or type(dest.fontStyle) == "table" and dest.fontStyle[key] == true then
             M.GlobalPage.SetFontKeyOwner(dest, key, false)
@@ -391,10 +399,39 @@ local function NameColorMode(scope)
     return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(M.GlobalPage.FontTextColorModeGetFor, scope, "name")
 end
 
+-- A custom mode owns the full tint, including unsaved channels (white). Copy
+-- these as a unit so old destination RGB cannot bleed into a sparse profile.
+local TEXT_TINT = {
+    nameColorMode = "name", nameClassColor = "name",
+    nameNpcClassColor = "npc", npcNameRed = "npc",
+    colorHealthTextByHealth = "hp", colorPowerTextByType = "power", powerTextColorByType = "power",
+}
+local function OwnedTint(scope, conf, field)
+    local kind = TEXT_TINT[field]
+    if not kind then return end
+    local keys = M.GlobalFontsParts.CustomTextColors[kind]
+    if kind == "power" and conf.powerTextColorByType ~= nil and OwnsFontKey(scope, conf, "powerTextColorByType") then
+        return keys, conf.powerTextColorByType, kind
+    end
+    if OwnsFontKey(scope, conf, keys[1]) then return keys, conf[keys[1]], kind end
+end
+local function CopyTint(dest, sourceScope, source, field, shared)
+    local keys, mode, kind = OwnedTint(sourceScope, source, field)
+    if not keys then return end
+    if shared then dest[keys[1]] = mode end
+    if mode ~= "CUSTOM" then return end
+    local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", sourceScope)
+    dest[keys[2]], dest[keys[3]], dest[keys[4]] = invoke(M.GlobalFontsParts.CustomTextColorRGB, sourceScope, kind)
+    if not shared then
+        for i = 2, 4 do M.GlobalPage.SetFontKeyOwner(dest, keys[i], true) end
+    end
+end
+
 local function TransferFont(destScope, sourceScope, source, field, into)
     local dest = into or ScopeConf(destScope)
     -- These read the source's raw keys as a whole value; a source that inherits them gives an inheriting destination.
-    local bundle = OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field] or field == "nameColorMode" or field == "nameClassColor"
+    local bundle = field == "fontFamily" or OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field]
+        or field == "nameColorMode" or field == "nameClassColor"
     if not source or bundle and not Customized(sourceScope, source, "font", field) then
         ResetFontField(destScope, dest, field)
     elseif OUTLINE_FONT_FIELDS[field] then
@@ -423,6 +460,7 @@ local function TransferFont(destScope, sourceScope, source, field, into)
                 M.GlobalPage.SetFontKeyOwner(dest, key, false)
             end
         end
+        CopyTint(dest, sourceScope, source, field)
     end
     if not into then RefreshTargetScope(destScope, "font", field) end
 end
@@ -512,6 +550,7 @@ function Overrides.CompareField(scope, kind, field)
     local conf, g = ScopeConf(scope), M.GlobalPage.G()
     if not conf then return end
     if kind == "font" then
+        if field == "fontFamily" then return conf.fontFamily, M.GlobalPage.SharedFontValue() end
         if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf), ReadOutlineValue("shared", g) end
         return conf[field], g[field]
     end
@@ -520,12 +559,27 @@ function Overrides.CompareField(scope, kind, field)
 end
 local function OwnsOther(scope, conf, g, kind, field)
     if kind == "font" then
+        -- The family picker has a dedicated Global Font entry. Any named face
+        -- is an explicit choice, even if it matches the current global face.
+        if field == "fontFamily" then return true end
         if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf) ~= ReadOutlineValue("shared", g) end
         if NAME_FORMAT_FIELDS[field] then
             local mode, chars, side, noDots = ReadNameFormatBundle(scope)
             return mode ~= (MSUF.UFText.ResolveNameFormat(g.nameFormat) or (M.GlobalPage.DB().shortenNames and "CUT" or "FULL"))
                 or chars ~= (tonumber(g.shortenNameMaxChars) or 6) or noDots ~= (g.shortenNameShowDots == false)
                 or side ~= (g.shortenNameClipSide or (IsGroupScope(scope) and "RIGHT" or "LEFT"))
+        end
+        if TEXT_TINT[field] then
+            local keys, mode = OwnedTint(scope, conf, field)
+            if mode == "CUSTOM" then
+                -- Group looks can pin the mode alone. Its RGB still belongs to this exact frame.
+                if g[keys[1]] ~= "CUSTOM" then return true end
+                for i = 2, 4 do
+                    local key = keys[i]
+                    if MSUF.UF.Clamp01(conf[key], 1) ~= MSUF.UF.Clamp01(g[key], 1) then return true end
+                end
+                return false
+            end
         end
         for _, key in ipairs(FontKeysForScope(scope, field)) do
             if OwnsFontKey(scope, conf, key) and not Same(conf[key], g[key]) then return true end
@@ -575,7 +629,11 @@ local function PromoteToDefault(sourceScope, kind, field)
     local GP = M.GlobalPage
     local g, bars = GP.G(), GP.Bars()
     if kind == "font" then
-        if OUTLINE_FONT_FIELDS[field] then
+        local family
+        if field == "fontFamily" then
+            if not OwnsFontKey(sourceScope, source, field) then return end
+            family = source.fontFamily
+        elseif OUTLINE_FONT_FIELDS[field] then
             local val = ReadOutlineValue(sourceScope, source)
             g.boldText = val == "THICKOUTLINE"
             g.noOutline = val == "NONE"
@@ -596,11 +654,16 @@ local function PromoteToDefault(sourceScope, kind, field)
             end
         else
             for _, key in ipairs(FontKeysForScope(sourceScope, field)) do
-                if OwnsFontKey(sourceScope, source, key) then g[key] = M.DeepCopy(source[key]) end
+                if key ~= "powerTextColorByType" and OwnsFontKey(sourceScope, source, key) then g[key] = M.DeepCopy(source[key]) end
             end
+            CopyTint(g, sourceScope, source, field, true)
         end
         ResetFontField(sourceScope, source, field)
-        GP.ApplyFontsFor("shared", "MSUF2_APPLY_DEFAULT_FONT")
+        if family then
+            M.UnitEditorRows.ScopedInvoker("editorFontScope", "shared")(M.GlobalFontsParts.Rows.family.set, family)
+        else
+            GP.ApplyFontsFor("shared", "MSUF2_APPLY_DEFAULT_FONT")
+        end
         if NAME_FORMAT_FIELDS[field] then
             M.UnitEditorRows.ScopedInvoker("editorFontScope", "shared")(M.GlobalFontsParts.ApplyNameShortening, "MSUF2_APPLY_DEFAULT_FONT")
         end
@@ -669,7 +732,6 @@ local function TakesSetting(setting, kind, field, target, declarations, hidden)
     if field == "barBackgroundTexture" then return IsGroupScope(target) end
     if field == "healthBarBackgroundTexture" then return not IsGroupScope(target) end
     if field == "purgeOutlineMode" then return target == "target" or target == "focus" end
-    if field == "npcNameRed" or field == "nameNpcClassColor" then return not IsGroupScope(target) end
     -- Group frames keep their own One color (gfUnified*).
     if field == "healthBarColor" then return not IsGroupScope(target) end
     if kind == "font" and (OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field]

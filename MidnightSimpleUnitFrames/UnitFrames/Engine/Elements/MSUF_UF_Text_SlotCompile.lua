@@ -373,7 +373,8 @@ local function CompileHealthRuntime(frame, rt, spec, text)
   else
     rt.healthDispatchKeyMode = DISPATCH_KEY.NONE
   end
-  local baseTextColor = spec and spec.textColor
+  -- The runtime RGB cache is the fallback used by the power writer. HP uses the same alpha.
+  local baseTextColor = text.powerTextColor or spec and spec.textColor
   rt.textColorR = baseTextColor and baseTextColor.r or 1
   rt.textColorG = baseTextColor and baseTextColor.g or 1
   rt.textColorB = baseTextColor and baseTextColor.b or 1
@@ -448,9 +449,11 @@ local function CompileTextRuntime(frame, spec, text)
     inlineRt.targetNameClassColor = inline.targetNameClassColor == true
     inlineRt.targetNameNpcColor = inline.targetNameNpcColor == true
     inlineRt.targetNameNpcClassColor = inline.targetNameNpcClassColor == true
+    inlineRt.targetNameNpcTint = inline.targetNameNpcTint
     inlineRt.totNameClassColor = inline.totNameClassColor == true
     inlineRt.totNameNpcColor = inline.totNameNpcColor == true
     inlineRt.totNameNpcClassColor = inline.totNameNpcClassColor == true
+    inlineRt.totNameNpcTint = inline.totNameNpcTint
     inlineRt.targetNameColorR = inline.targetNameColorR
     inlineRt.targetNameColorG = inline.targetNameColorG
     inlineRt.targetNameColorB = inline.targetNameColorB

@@ -574,7 +574,6 @@ local CAST_DETAIL_COLORS = {
     CastDetailColor("time", "Cast time color", "Time"),
     CastDetailColor("target_name", "Target text color", "TargetName"),
 }
-CAST_DETAIL_COLORS[3].enabled = function() return Parts.CastDetailUnit() ~= "player" end
 local CAST_DETAIL_RESET = { path = "castbar.text_color.reset", label = "Follow shared color", domain = "castbar",
     action = Parts.ResetCastDetailRGB }
 

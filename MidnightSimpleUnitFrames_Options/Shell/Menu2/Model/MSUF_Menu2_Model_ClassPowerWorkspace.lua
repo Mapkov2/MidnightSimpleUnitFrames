@@ -220,6 +220,15 @@ function Workspace.ResetToDefaults(kind)
         local powerWidthModeChanged = kind == "power"
             and Read(db, WIDTH_MODES.power) ~= Read(defaults, WIDTH_MODES.power)
         for path in pairs(KeysOf(kind)) do Write(db, path, Read(defaults, path)) end
+        -- Each resource owns only its own optional caption fields.
+        local styles = db.bars.classPowerTextStyles
+        if type(styles) == "table" then
+            if kind == "class" then styles.resource = nil
+            elseif kind == "mana" then styles.mana = nil
+            elseif kind == "hp" then styles.health = nil
+            elseif kind == "extras" then styles.pain, styles.arcane = nil, nil end
+            if not next(styles) then db.bars.classPowerTextStyles = nil end
+        end
         if kind == "class" then
             -- The slot override takes precedence over the legacy combo setting.
             local modes = db.bars.classPowerSlotColorModes

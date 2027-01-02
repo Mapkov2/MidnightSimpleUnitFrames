@@ -229,11 +229,9 @@ local TEXT_POSITIONS = M.ValueTextList("", "Use castbar position", "LEFT", "Left
     "ABOVE", "Above", "BELOW", "Below")
 local TIME_FORMATS = M.ValueTextList("CURRENT", "Remaining", "ELAPSED", "Elapsed", "ELAPSED_MAX", "Elapsed / Total",
     "CURRENT_MAX", "Remaining / Total")
--- The Fonts page list behind an entry that keeps following the castbar font.
+-- The overview and local editor read the same inherited timer choices.
 local function TimeFontItems()
-    local items = M.GlobalPage.FontValues(false)
-    table.insert(items, 1, { value = "", text = "Use castbar font" })
-    return items
+    return M.EditorSpecs.LinkedFontValues("Castbar timer text", Bars.TextParent(M.GetGeneralDB()))
 end
 -- The editor spec of these rows (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua) lists the same choices.
 Preview.TEXT_POSITIONS, Preview.TIME_FORMATS, Preview.TimeFontItems = TEXT_POSITIONS, TIME_FORMATS, TimeFontItems

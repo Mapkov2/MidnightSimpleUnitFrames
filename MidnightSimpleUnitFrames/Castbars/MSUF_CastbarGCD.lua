@@ -171,12 +171,64 @@ function GCD.ApplyDetachedLayer(general)
     if detachedFrame then ns.UF.Layers.ApplyHUDLayer(detachedFrame, general.castbarGCDLayer) end
 end
 
+-- The attached bar borrows the player castbar's text. Only a separate bar
+-- owns FontStrings, and an active cooldown must survive a font refresh.
+local ApplyResolvedFont = ns.Require("MSUF_ApplyResolvedFont", "Castbars/MSUF_CastbarGCD.lua")
+local function ApplyDetachedText(fs, g, prefix, font, autoSize)
+    local source, base = ns.Castbars.Visuals.TextStyleSource(g, prefix)
+    local face = source[base .. "Font"]
+    if face and face ~= "" and face ~= "GLOBAL" then font = nil else face = g.fontKey end
+    local flags, shadow, opacity, distance = ns.MSUF_ResolveHUDTextStyle(g, prefix, g, false)
+    local size = tonumber(g[prefix .. "FontSize"]) or 0
+    size = size > 0 and math.max(6, math.min(48, size)) or autoSize
+    ApplyResolvedFont(fs, font, size, flags, face)
+    local r, green, b = ns.MSUF_NormalizeRGB(g[prefix .. "Color"], 1, 1, 1)
+    fs:SetTextColor(r, green, b, 1)
+    if shadow then
+        fs:SetShadowOffset(distance, -distance)
+        fs:SetShadowColor(0, 0, 0, opacity)
+    else
+        fs:SetShadowOffset(0, 0)
+    end
+    return size
+end
+
 local function SetDetachedTextSpace(frame, showTime)
     local room = showTime and frame._msufGCDNameWithTime or frame._msufGCDNameOnly
     frame._msufGCDTimeShown = showTime
     frame.timeText:SetShown(showTime)
     frame.castText:SetWidth(math.max(1, room))
     frame.castText:SetShown(room > 0)
+end
+
+local function ApplyDetachedFonts(frame, g, width)
+    local font = Core.GetFontPath() or STANDARD_TEXT_FONT
+    local autoSize = math.min(12, math.max(8, (tonumber(g.gcdBarHeight) or 12) - 2))
+    local nameSize = ApplyDetachedText(frame.castText, g, "gcdBarSpell", font, autoSize)
+    local timeSize = ApplyDetachedText(frame.timeText, g, "gcdBarTime", font, autoSize)
+    -- A font-only refresh must also update both budgets for the next binding transition.
+    local inner = math.max(1, (width or frame:GetWidth()) - 6)
+    local timer = math.min(inner, math.ceil(timeSize * 2.5))
+    local room = inner - timer - 3
+    frame._msufGCDNameOnly = inner
+    frame._msufGCDNameWithTime = room >= nameSize and room or 0
+    frame.timeText:SetWidth(timer)
+    local showTime = g.showGCDBarTime ~= false
+    local wasRequested = frame._msufGCDTimeRequested
+    frame._msufGCDTimeRequested = showTime
+    if frame == detachedFrame and frame._msufGCDActive then
+        -- Only a change of setting needs to bind or disable a running GCD.
+        if showTime and wasRequested == false then
+            Castbars.Runtime:BindNativeTimeText(frame, frame.statusBar._msufTimerDuration, "CURRENT")
+        elseif not showTime and frame._msufNativeTimeBound then
+            Castbars.Runtime:DisableNativeTimeText(frame)
+        end
+        showTime = frame._msufNativeTimeBound == true
+    end
+    SetDetachedTextSpace(frame, showTime)
+end
+function GCD.ApplyDetachedFonts()
+    if detachedFrame then ApplyDetachedFonts(detachedFrame, GeneralDB()) end
 end
 
 local function LayoutDetached(frame, g, parent)
@@ -200,33 +252,7 @@ local function LayoutDetached(frame, g, parent)
     frame._msufDetachedAlpha = nil
     if frame ~= detachedFrame then frame:SetAlpha(baseAlpha) end
     frame.icon:SetSize(height, height)
-    -- The castbars' configured font; the size follows the bar height.
-    -- Castbars/MSUF_Castbars_Core.lua (loads before this file) owns both.
-    local font = Core.GetFontPath() or STANDARD_TEXT_FONT
-    local flags = Core.GetFontFlags() or "OUTLINE"
-    local size = math.min(12, math.max(8, height - 2))
-    frame.castText:SetFont(font, size, flags)
-    frame.timeText:SetFont(font, size, flags)
-    -- Cache both name widths so a failed or recovered binding only switches the text regions.
-    local inner = width - 6
-    local timer = math.ceil(size * 2.5)
-    local room = inner - timer - 3
-    frame._msufGCDNameOnly = inner
-    frame._msufGCDNameWithTime = room >= size and room or 0
-    frame.timeText:SetWidth(timer)
-    local showTime = g.showGCDBarTime ~= false
-    local wasRequested = frame._msufGCDTimeRequested
-    frame._msufGCDTimeRequested = showTime
-    if frame == detachedFrame and frame._msufGCDActive then
-        -- Only a change of setting needs to bind or disable a running GCD.
-        if showTime and wasRequested == false then
-            Castbars.Runtime:BindNativeTimeText(frame, frame.statusBar._msufTimerDuration, "CURRENT")
-        elseif not showTime and frame._msufNativeTimeBound then
-            Castbars.Runtime:DisableNativeTimeText(frame)
-        end
-        showTime = frame._msufNativeTimeBound == true
-    end
-    SetDetachedTextSpace(frame, showTime)
+    ApplyDetachedFonts(frame, g, width)
     frame._msufIdleState = nil
     frame._msufLaidOut = true
 end

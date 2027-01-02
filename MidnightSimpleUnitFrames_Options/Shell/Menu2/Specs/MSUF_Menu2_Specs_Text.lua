@@ -1109,8 +1109,8 @@ end)
 
 -- Text settings, colors and name shortening of the shared Fonts page. Each row is the model's definition (Rows in
 -- Model/MSUF_Menu2_Model_Fonts.lua), which the page (Public/MSUF_Menu2_Fonts.lua) lays out too; the editor row runs the read,
--- the write and the gate inside the unit's font scope (M.editorFontScope) with no Fonts page built. The family stays shared:
--- its row only reads. `names` is the scope's name fields: P.UnitName, or P.GroupName for a group scope.
+-- the write and the gate inside the unit's font scope (M.editorFontScope) with no Fonts page built.
+-- `names` is the scope's name fields: P.UnitName, or P.GroupName for a group scope.
 local function FontRow(id, build)
     Specs.AddRow("menu2.opt.fonts.global." .. id, function(env)
         local P = M.GlobalFontsParts
@@ -1148,13 +1148,10 @@ FontRow("scope.override.enabled", function(P, Meta, _, _, env)
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
 FontRow("font.family", function(P, Meta)
-    local link = Specs.SetInFrameDefaults("Global Font")
-    local decl = FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
-        if P.Rows.family.enabled() then return nil end
-        if linkOnly then return link() end
-        return M.Tr("Set in All frames. Every frame uses the same font.")
-    end)
-    decl.back = P.Rows.family.values
+    local decl = FontDecl(P, P.Rows.family, Meta)
+    decl.row.tip = nil
+    decl.values = function() return decl.invoke(P.Rows.family.values) end
+    decl.back = decl.values
     return decl
 end)
 local function PreviewTextStyle(which, isGroup)
@@ -1170,24 +1167,12 @@ local function PreviewTextStyle(which, isGroup)
         elseif which == "rendering" then
             conf.fontMonochrome, conf.fontSlug = value == "SHARP", value == "SLUG"
             if owned then owned.fontMonochrome, owned.fontSlug = true, true end
-            if value == "SLUG" then
-                if isGroup then
-                    if conf.fontOutline == "THICKOUTLINE" then conf.fontOutline = "OUTLINE" end
-                    if owned then owned.fontOutline = true end
-                else
-                    conf.boldText = false
-                    if owned then owned.boldText = true end
-                end
-            end
-        elseif which == "shadow" then
-            conf.textBackdrop = value == "ON"
-            if owned then owned.textBackdrop = true end
         end
     end
 end
 -- id, definition, and whether a write changes other rows' gates (the editor lists them again).
 for _, info in ipairs({
-    { "text.style.outline", "outline" }, { "text.style.rendering", "rendering", true }, { "text.style.shadow.enabled", "shadow", true },
+    { "text.style.outline", "outline", true }, { "text.style.rendering", "rendering", true }, { "text.style.shadow.enabled", "shadow", true },
     { "text.style.opacity", "opacity" },
 }) do
     FontRow(info[1], function(P, Meta, scopeReason, _, env)
@@ -1197,7 +1182,15 @@ for _, info in ipairs({
         end
         local decl = FontDecl(P, def, Meta, scopeReason, nil, nil, info[2] == "rendering" and Specs.TipOpts.right or nil)
         decl.dependents = info[3]
-        if info[2] ~= "opacity" then decl.previewChoice = PreviewTextStyle(info[2], M.GlobalPage.IsGFScope(env.unit)) end
+        if def == P.Rows.shadow then
+            decl.switch = true
+            decl.afterBind = function(control, enabled) P.BindShadowSwitch(control, decl.invoke, enabled) end
+        elseif def == P.Rows.outline then
+            decl.previewChoice = PreviewTextStyle("outline", M.GlobalPage.IsGFScope(env.unit))
+            decl.afterBind = function(control, enabled) P.BindThickOutline(control, decl.invoke, enabled) end
+        elseif def == P.Rows.rendering then
+            decl.previewChoice = PreviewTextStyle("rendering")
+        end
         return decl
     end)
 end
@@ -1226,42 +1219,60 @@ FontRow("text.style.baseline", function(P, Meta, scopeReason)
     decl.beforeBind = function(control) control:SetValueFormatter(P.Rows.baseline.format) end
     return decl
 end)
-local function NameColor(ui, scope, decl, anchor, custom, chip)
-    local db, editorScope = MSUF_DB, ui.scope
-    local function Restorable() return MSUF_DB == db and ui.scope == editorScope and not M.IsConfigCombatLocked() end
-    local function Enabled() return Restorable() and anchor:IsVisible() and custom() end
-    if not Enabled() then return end
-    local target = M.Widgets.EditorNameColorTarget(scope, decl.invoke)
-    local set, restore = target.setRGB, target.restoreState
-    target.isEnabled = Enabled
-    function target.setRGB(r, g, b)
-        if not Enabled() then return end
-        set(r, g, b)
-        if chip then chip:SetRGB(r, g, b) end
-        if scope == "shared" and ui.sharedSample then ui.sharedSample:RequestRefresh() end
-    end
-    function target.restoreState(state) if Restorable() then restore(state) end end
-    M.Widgets.OpenContextColors(anchor, { title = decl.row[4][1], historySource = "editor:colors:" .. scope .. ":name" }, { target })
+local function PickTextColor(anchor, scope, decl, kind, done)
+    M.Widgets.PickEditorTextColor(anchor, scope, decl.invoke, kind,
+        { title = decl.row[4][1], historySource = "editor:colors:" .. scope .. ":" .. kind, followKey = decl.followKey }, done)
 end
 function Specs.NamePalette(ui, setting)
     local scope = Specs.ScopeOf(ui, setting)
     local access = Specs.RowAccess(setting, scope)
     local function Custom() return access.enabled() and access.get() == "CUSTOM" end
     return { label = "Custom name color", palette = true, enabled = Custom, click = function(button)
-        NameColor(ui, scope, access.decl, button, Custom)
+        if button:IsVisible() and Custom() and not M.BlockCombatAction() then
+            PickTextColor(button, scope, access.decl, "name", function() M.RequestRefresh(ui.ctx, "editor-colors") end)
+        end
     end }
 end
-local function NameSwatch(env, decl, control)
-    local ui, scope = env.ui, env.unit
-    local function Custom()
-        return Specs.Gate(decl, scope) and Specs.Run(decl, decl.row.get) == "CUSTOM"
-    end
-    local chip = Specs.InlineSwatch(env, control, Custom, function() return M.GlobalFontsParts.CustomNameColorRGB(scope) end)
-    control.nameSwatch = chip
-    chip:SetScript("OnClick", function()
-        if not control:IsEnabled() then return end
-        NameColor(ui, scope, decl, chip, function() return control:IsEnabled() and Custom() end, chip)
+
+-- A dropdown's binding normally writes the selected mode immediately. The native picker
+-- takes over that transaction for custom colors (including a re-selection of CUSTOM).
+function Specs.BindTextModePicker(control, pick)
+    if not control._msuf2DropdownField then return end
+    local W, changed, profile = M.Widgets, control._msuf2OnValueChanged
+    control:HookScript("OnClick", function(self)
+        profile = W.IsDropdownOpen(self) and MSUF.ProfileRuntime.Identity() or nil
     end)
+    control:HookScript("OnHide", function() profile = nil end)
+    control:SetOnValueChanged(function(value)
+        local opened = profile
+        profile = nil
+        if opened and not MSUF.ProfileRuntime.IsCurrentIdentity(opened) then return end
+        if value ~= "CUSTOM" then return changed(value) end
+        if opened then pick(control) end
+    end)
+end
+
+local function BindTextColor(env, decl, control, kind, enabled, after)
+    local scope, ui = env.unit, env.ui
+    local function Refresh()
+        if not enabled() then return end
+        control:SetValue(Specs.Run(decl, decl.row.get))
+        if after then after() end
+        M.RequestRefresh(ui.ctx, "editor-colors")
+    end
+    local function Pick(anchor)
+        if not enabled() or M.BlockCombatAction() then return end
+        PickTextColor(anchor, scope, decl, kind, Refresh)
+    end
+    Specs.BindTextModePicker(control, Pick)
+    -- Group name already has its own three-dot action.
+    if kind == "name" and ui.homes and ui.mod.id == "groupframes" then return end
+    local function Custom() return enabled() and Specs.Run(decl, decl.row.get) == "CUSTOM" end
+    local chip = Specs.InlineSwatch(env, control, Custom, function()
+        return decl.invoke(M.GlobalFontsParts.CustomTextColorRGB, scope, kind)
+    end)
+    if kind == "name" then control.nameSwatch = chip end
+    chip:SetScript("OnClick", function() if Custom() then Pick(chip) end end)
 end
 local function PreviewFontColor(kind, isGroup)
     return function(conf, value, owned)
@@ -1275,16 +1286,14 @@ local function PreviewFontColor(kind, isGroup)
                 if not isGroup then owned.nameClassColor = true end
             end
         elseif kind == "npc" then
-            if value ~= "CLASS" and value ~= "NPC" then value = "DEFAULT" end
-            conf.nameNpcClassColor = value == "CLASS"
+            conf.nameNpcClassColor = value == "CUSTOM" and value or value == "CLASS"
             conf.npcNameRed = value == "NPC"
             if owned then owned.nameNpcClassColor, owned.npcNameRed = true, true end
         elseif kind == "hp" then
-            if value ~= "CLASS" and value ~= "HEALTH" then value = "DEFAULT" end
-            conf.colorHealthTextByHealth = value == "CLASS" and "CLASS" or (value == "HEALTH")
+            conf.colorHealthTextByHealth = (value == "CLASS" or value == "CUSTOM") and value or value == "HEALTH"
             if owned then owned.colorHealthTextByHealth = true end
         elseif kind == "power" then
-            local on = value == "RESOURCE"
+            local on = value == "CUSTOM" and value or value == "RESOURCE"
             conf.colorPowerTextByType = on
             if owned then owned.colorPowerTextByType = true end
             if owned and conf.powerTextColorByType ~= nil and MSUF.UF.FontKeyOwned(conf, "powerTextColorByType") then
@@ -1301,11 +1310,12 @@ for i, info in ipairs({
 }) do
     FontRow(info[1], function(P, Meta, scopeReason, _, env)
         local decl = FontDecl(P, P.Rows.colors[i], Meta, scopeReason)
+        if env.scope == "all frames" and M.FrameDefaultsOwn.Global(env.setting.savedKey) then decl.followKey = env.setting.savedKey end
         decl.previewChoice = PreviewFontColor(info[2], M.GlobalPage.IsGFScope(env.unit))
-        if i == 1 and env.ui then
-            decl.dependents = true
-            if not (env.ui.homes and env.ui.mod.id == "groupframes") then
-                function decl.beforeBind(control) NameSwatch(env, decl, control) end
+        if env.ui then
+            decl.dependents = i == 1
+            function decl.afterBind(control, enabled, after)
+                BindTextColor(env, decl, control, info[2], enabled, after)
             end
         end
         return decl

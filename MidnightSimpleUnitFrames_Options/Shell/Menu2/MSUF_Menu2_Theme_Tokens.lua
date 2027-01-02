@@ -45,6 +45,10 @@ T.media = T.media or {
 }
 -- Keep the history pill round even when the Classic preset bevels ordinary buttons.
 T.media.historyPill = T.media.superellipse
+T.media.linkedText = ADDON_PATH .. "Media\\Menu2\\msuf2_linked.tga"
+T.linkedTextIcon = "|T" .. T.media.linkedText .. ":15:15:0:0:32:32:0:32:0:32:94:197:250|t  "
+T.media.nameShortening = ADDON_PATH .. "Media\\Menu2\\msuf2_scissors.tga"
+T.nameShorteningIcon = "|T" .. T.media.nameShortening .. ":14:14:0:0:32:32:0:32:0:32:94:197:250|t  "
 T.media.checkBoxFill = T.media.checkBoxFill or ADDON_PATH .. "Media\\msuf_checkbox_fill.tga"
 T.media.checkBoxEdge = T.media.checkBoxEdge or ADDON_PATH .. "Media\\msuf_checkbox_edge.tga"
 T.media.checkTickMedium = T.media.checkTickMedium or ADDON_PATH .. "Media\\msuf_check_tick_medium.tga"

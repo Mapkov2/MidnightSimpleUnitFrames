@@ -143,12 +143,10 @@ end
 local PINS = {
     { "barTexture", "barStyle", function(g) return g.barTexture end }, { "barBackgroundTexture", "barStyle", Background },
     { "fontTextAlpha", "fontStyle", function(g) return tonumber(g.fontTextAlpha) or 1 end },
-    { "colorPowerTextByType", "fontStyle", function(g) return g.colorPowerTextByType == true end },
     { "textBackdrop", "fontStyle", function(g) return g.textBackdrop ~= false end },
     { "fontShadowOpacity", "fontStyle", function(g) return Shadow(g, 1) end },
     { "fontShadowDistance", "fontStyle", function(g) return Shadow(g, 2) end },
     { "useGlobalFontColor", "fontStyle", FontColor },
-    { "colorHealthTextByHealth", "fontStyle", function(g) return g.colorHealthTextByHealth or false end },
 }
 local function Owned(conf, key, flags)
     local keys = conf[flags]
@@ -213,10 +211,27 @@ local function PinBackground(conf, general, live)
     end
     return changed
 end
+-- A custom text color is one choice. Its three channels follow the owner of the mode, even
+-- when the look and the active profile both use Custom with different RGB values.
+local function PinTextColor(conf, general, live, key, prefix)
+    if Owned(conf, key, "fontStyle") or key == "colorPowerTextByType" and Owned(conf, "powerTextColorByType", "fontStyle") then return 0 end
+    local mode = general[key] or false
+    local differs = not live or mode ~= (live[key] or false)
+    if mode == "CUSTOM" and prefix then
+        local r, g, b = prefix .. "R", prefix .. "G", prefix .. "B"
+        if not differs and general[r] == live[r] and general[g] == live[g] and general[b] == live[b] then return 0 end
+        conf[r], conf[g], conf[b] = general[r], general[g], general[b]
+    elseif not differs then return 0 end
+    conf.fontStyle = type(conf.fontStyle) == "table" and conf.fontStyle or {}
+    conf.fontStyle[key], conf[key] = true, mode
+    return 1
+end
 -- Pin writes general's values into conf as its own where conf would draw another global one than general's (live: the
 -- general conf draws under; nil: always). Returns the number of changed values.
 local function Pin(conf, general, live)
     local changed = PinHealth(conf, general, live) + PinBackground(conf, general, live)
+        + PinTextColor(conf, general, live, "colorHealthTextByHealth", "healthTextColor")
+        + PinTextColor(conf, general, live, "colorPowerTextByType", "powerTextColor")
     for _, pin in ipairs(PINS) do
         local key, flags, value = pin[1], pin[2], pin[3](general)
         if not Owned(conf, key, flags) and (not live or not Equal(pin[3](live), value)) then
@@ -275,13 +290,8 @@ local function PinGroupArt(conf, general, live, bars, liveBars)
         changed = changed + 1
     end
     if mode ~= "CUSTOM" then
-        for _, key in ipairs({ "npcNameRed", "nameNpcClassColor" }) do
-            local value = general[key] == true
-            if (not own(conf, key) or conf[key] == nil) and (not live or value ~= (live[key] == true)) then
-                conf.fontStyle = type(conf.fontStyle) == "table" and conf.fontStyle or {}
-                conf.fontStyle[key], conf[key], changed = true, value, changed + 1
-            end
-        end
+        changed = changed + PinTextColor(conf, general, live, "npcNameRed")
+            + PinTextColor(conf, general, live, "nameNpcClassColor", "npcNameColor")
     end
     if (not MSUF.UF.BarKeyOwned(conf, "barOutlineThickness") or conf.barOutlineThickness == nil)
         and (not live or Outline(bars) ~= Outline(liveBars)) then

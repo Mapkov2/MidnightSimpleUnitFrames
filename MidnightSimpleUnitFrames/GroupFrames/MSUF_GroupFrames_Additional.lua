@@ -30,6 +30,9 @@ local UnitHealth, UnitHealthMax, UnitPower, UnitPowerMax = UnitHealth, UnitHealt
 -- WoW Forever character names and nickname providers apply here too.
 local ReadDisplayName = MSUF.UFText.ReadDisplayName
 local NameTextColor = MSUF.UFText.NameTextColor
+-- Retain each block's font size and color. The group spec supplies its face,
+-- outline, rendering and shadow, through the same cached writer as member text.
+local SetTextFont = MSUF.UFText.SetFont
 local ResolveTextureKey = MSUF.UF.Shared.ResolveStatusbarTextureKey
 local issecretvalue = issecretvalue or MSUF.Util.NoSecret
 local Public = MSUF.Public
@@ -78,7 +81,7 @@ local EMPTY_TABLE = {}
 
 -- An allied boss sample has no unit to ask, so it reads the options NameTextColor follows for a friendly NPC.
 local function BossSampleNameColor(kind, class, text, common)
-    local custom = text.nameColor
+    local custom = text.nameColor or text.nameNpcTint
     if custom then return custom.r, custom.g, custom.b end
     if class and text.nameNpcClassColor then return common.ClassColorForToken(class) end
     if text.nameNpcColor then return common.NPCColor("friendly") end
@@ -372,7 +375,7 @@ local function StyleHealth(button, kind, conf, prefix)
         button._msufCustomR, button._msufCustomG, button._msufCustomB = nil, nil, nil
     end
     button.Health:SetStatusBarTexture(texture)
-    button.Name:SetFont(GF.ResolveFontPath(kind), Number(conf, prefix .. "TextSize", 11, 7, 32), GF.ResolveFontFlags(kind))
+    SetTextFont(button.Name, GF.GetCompiledSpec(kind), Number(conf, prefix .. "TextSize", 11, 7, 32), nil, true)
     -- A colour change recompiles the spec in place, so PaintColors sees the same table: the curve with the old stops goes here.
     button._msufHealthGradientCurve, button._msufHealthGradientChannels = nil, nil
     PaintColors(button, kind, prefix, nil, .7, button.unit, button.unit and UnitHealth(button.unit), button.unit and UnitHealthMax(button.unit),
@@ -701,7 +704,7 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
             button.Name:SetJustifyH("LEFT")
             button.Name:SetWidth(spec.width * .62)
             button.Name:SetTextColor(r, g, b)
-            button.Value:SetFont(GF.ResolveFontPath(kind), spec.textSize, GF.ResolveFontFlags(kind))
+            SetTextFont(button.Value, button.MSUFSpec, spec.textSize, nil, true)
             button.Value:SetTextColor(r, g, b)
             button.Value:SetText(8000 - i * 1000)
             button.Value:SetShown(conf.healerManaShowValue ~= false)
@@ -1209,11 +1212,11 @@ local function ApplyMana(kind, conf, enabled, refreshIdentity, combat)
                 -- Style before binding: binding writes the name and value, and a
                 -- new row's font strings have no font until this sets one.
                 if row._msufStyleSerial ~= styleSerial or row._msufKind ~= kind then
-                    local font, size, flags = GF.ResolveFontPath(kind), Number(conf, "healerManaTextSize", 11, 7, 32), GF.ResolveFontFlags(kind)
+                    local spec, size = GF.GetCompiledSpec(kind), Number(conf, "healerManaTextSize", 11, 7, 32)
                     local r, g, b = Number(conf, "healerManaTextR", 1, 0, 1), Number(conf, "healerManaTextG", 1, 0, 1), Number(conf, "healerManaTextB", 1, 0, 1)
                     row.bar:SetStatusBarTexture(GF.ResolveBarTexture(kind))
-                    row.name:SetFont(font, size, flags)
-                    row.value:SetFont(font, size, flags)
+                    SetTextFont(row.name, spec, size, nil, true)
+                    SetTextFont(row.value, spec, size, nil, true)
                     row.name:SetTextColor(r, g, b)
                     row.value:SetTextColor(r, g, b)
                     local showValue = conf.healerManaShowValue ~= false

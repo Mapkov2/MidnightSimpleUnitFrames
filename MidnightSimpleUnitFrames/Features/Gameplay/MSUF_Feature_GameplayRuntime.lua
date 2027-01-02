@@ -36,7 +36,6 @@ local ScheduleOnce = Require("MSUF_ScheduleOnce", FILE)
 local BusRegister = Require("MSUF_EventBus_Register", FILE)
 local BusUnregister = Require("MSUF_EventBus_Unregister", FILE)
 local SetFontChecked = Require("MSUF_SetFontChecked", FILE)
-local ResolveFontShadowMetrics = Require("MSUF_ResolveFontShadowMetrics", FILE)
 local FontPathEquals = Require("MSUF_FontPathEquals", FILE)
 local ApplyGameplayNow
 local SyncGameplaySpecEvents
@@ -98,18 +97,11 @@ local function GlobalFontTextAlpha()
     return a
 end
 
-local function GlobalFontShadowMetrics()
-    local g = MSUF_DB and MSUF_DB.general
-    return ResolveFontShadowMetrics(g and g.fontShadowOpacity,
-        g and g.fontShadowDistance, g and g.fontShadowStrength)
-end
-
-local function SetTextShadow(fs, enabled)
+local function SetTextShadow(fs, enabled, opacity, distance)
     if not fs then return end
     if enabled then
-        local a, x, y = GlobalFontShadowMetrics()
-        fs:SetShadowOffset(x, y)
-        fs:SetShadowColor(0, 0, 0, a)
+        fs:SetShadowOffset(distance, -distance)
+        fs:SetShadowColor(0, 0, 0, opacity)
     else
         fs:SetShadowOffset(0, 0)
     end
@@ -470,19 +462,18 @@ end
 local function ApplyFontToCounter()
     if not timerText and not stateText then return end
     if timerText then
-        local path, flags, r, g, b, size, useShadow = GetGameplayFont("timer")
+        local path, flags, r, g, b, size, useShadow, opacity, distance = GetGameplayFont("timer")
         ApplyGameplayFont(timerText, path, size or 20, flags or "OUTLINE")
         local gdb = GetGameplayDB()
         local tr, tg, tb = NormalizeRGB(gdb and gdb.combatTimerColor, r or 1, g or 1, b or 1)
         timerText:SetTextColor(tr, tg, tb, GlobalFontTextAlpha())
-        SetTextShadow(timerText, useShadow)
+        SetTextShadow(timerText, useShadow, opacity, distance)
     end
 
     if stateText then
-        local path, flags, r, g, b, size, useShadow = GetGameplayFont("state")
+        local path, flags, _, _, _, size, useShadow, opacity, distance = GetGameplayFont("state")
         ApplyGameplayFont(stateText, path, (size or 24), flags or "OUTLINE")
-        stateText:SetTextColor(r or 1, g or 1, b or 1, GlobalFontTextAlpha())
-        SetTextShadow(stateText, useShadow)
+        SetTextShadow(stateText, useShadow, opacity, distance)
         ApplyCombatStateDynamicColor()
     end
 
@@ -606,12 +597,12 @@ EnsureCombatStateText = function()
     stateText = PixelLayoutRegion(stateFrame:CreateFontString("MSUF_CombatStateText", "OVERLAY"))
     stateText:SetPoint("CENTER")
 
-    local path, flags, r, gCol, bCol, size, useShadow = GetGameplayFont("state")
+    local path, flags, _, _, _, size, useShadow, opacity, distance = GetGameplayFont("state")
     ApplyGameplayFont(stateText, path, (size or 24), flags or "OUTLINE")
     local _er, _eg, _eb, lr, lg, lb = MSUF_GetCombatStateColors(g)
     stateText._msufLastState = "leave"
     stateText:SetTextColor(lr, lg, lb, GlobalFontTextAlpha())
-    SetTextShadow(stateText, useShadow)
+    SetTextShadow(stateText, useShadow, opacity, distance)
 
     ClearCombatStateText()
 end

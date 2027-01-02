@@ -579,6 +579,7 @@ local function DetachedTextOffsetKeys()
 end
 -- Lexical collaborators shared by the responsibility modules below this load site.
 M.ClassPowerPageParts = {
+    textStylePath = "bars.classPowerTextStyles",
     floor = floor,
     Bars = Bars,
     BoolValue = BoolValue,

@@ -937,14 +937,16 @@ function LaneSchema.GlobalTextColors(lane)
             fontR = false
         end
     end
-    lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB = normalR or 1, normalG or 1, normalB or 1
+    local fonts = A3.GetAuraFontInputs()
+    local countdown = fonts.countdownText
+    lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB = countdown.r, countdown.g, countdown.b
     lane.cooldownTextBuckets = buckets
     lane.cooldownSafeR, lane.cooldownSafeG, lane.cooldownSafeB = lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB
     lane.cooldownWarnR, lane.cooldownWarnG, lane.cooldownWarnB = 1, 0.85, 0.20
     lane.cooldownUrgentR, lane.cooldownUrgentG, lane.cooldownUrgentB = 1, 0.55, 0.10
     if buckets == true then
         lane.cooldownSafeR, lane.cooldownSafeG, lane.cooldownSafeB =
-            ReadGeneralColor("aurasCooldownTextSafeColor", lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB)
+            ReadGeneralColor("aurasCooldownTextSafeColor", normalR, normalG, normalB)
         lane.cooldownWarnR, lane.cooldownWarnG, lane.cooldownWarnB =
             ReadGeneralColor("aurasCooldownTextWarningColor", 1, 0.85, 0.20)
         lane.cooldownUrgentR, lane.cooldownUrgentG, lane.cooldownUrgentB =
@@ -953,7 +955,8 @@ function LaneSchema.GlobalTextColors(lane)
     lane.cooldownSafeSeconds = ClampNumber(general and general.aurasCooldownTextSafeSeconds, 60, 0, 600)
     lane.cooldownWarningSeconds = ClampNumber(general and general.aurasCooldownTextWarningSeconds, 15, 0, 60)
     lane.cooldownUrgentSeconds = ClampNumber(general and general.aurasCooldownTextUrgentSeconds, 5, 0, 60)
-    lane.stackR, lane.stackG, lane.stackB = ReadGeneralColor("aurasStackCountColor", 1, 1, 1)
+    local stacks = fonts.stackText
+    lane.stackR, lane.stackG, lane.stackB = stacks.r, stacks.g, stacks.b
 end
 
 --- Unit Buff/Debuff and group lanes lay out maxCount square icons, perRow to a

@@ -5,10 +5,7 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 
 local builders = MSUF.Require("MSUF_CP_CONST", FILE).BuilderRegistry("MSUF_CP_CORE_BUILDERS")
 
-local GetFontPath = MSUF.Require("MSUF_GetFontPath", FILE)
-local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
-local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
-local ResolveSafeFontPath = MSUF.Require("MSUF_ResolveSafeFontPath", FILE)
+local ApplyResourceCaption = MSUF.CPFactoryShared.Core.ApplyResourceCaption
 
 local NUM_OPTS, formatQuantity
 do
@@ -514,28 +511,8 @@ local function ApplyFont()
         if size == nil then size = general and general.hpFontSize or nil end
     end
     size = Clamp(size, 14, 6, 48)
-    local fontPath = GetFontPath() or STANDARD_TEXT_FONT
-    local fontFlags = GetFontFlags() or "OUTLINE"
-    if not fontPath or fontPath == "" then fontPath = "Fonts\\FRIZQT__.TTF" end
-    fontPath = ResolveSafeFontPath(fontPath, size, fontFlags, general and general.fontKey)
-    local fontEpoch = tonumber(MSUF_FontApplyEpoch) or 0
-    local stamp = tostring(fontPath) .. ":" .. tostring(size) .. ":" .. tostring(fontFlags)
-        .. ":" .. tostring(fontEpoch) .. ":" .. tostring(UsePlayerText(b))
-    if PHP._fontStamp == stamp then return end
-    for _, fs in pairs({ PHP.left, PHP.center, PHP.right }) do
-        if fs.SetFont then
-            ApplyResolvedFont(fs, fontPath, size, fontFlags, general and general.fontKey)
-        end
-        fs._phpTextR, fs._phpTextG, fs._phpTextB, fs._phpTextA = nil, nil, nil, nil
-        if fs.SetTextColor then fs:SetTextColor(1, 1, 1, 1) end
-        local useShadow = not tostring(fontFlags or ""):upper():find("SLUG", 1, true)
-        if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, useShadow and 1 or 0) end
-        if fs.SetShadowOffset then fs:SetShadowOffset(useShadow and 1 or 0, useShadow and -1 or 0) end
-    end
-    -- Cache the attempt after all three strings have been processed. A
-    -- failed requested font remains readable and retries on the next epoch.
+    ApplyResourceCaption(_cpDB, "health", size, PHP, PHP.left, PHP.center, PHP.right)
     PHP._textSize = size
-    PHP._fontStamp = stamp
 end
 
 local function Ensure(playerFrame)
@@ -736,7 +713,7 @@ local function ApplyCaption(fs, mode, custom, tint)
     if label and tint then
         ApplyCopiedTextColor(fs, PHP._darkR, PHP._darkG, PHP._darkB, 1)
     elseif label or fs._phpCaption or fs._phpTextR then
-        ApplyCopiedTextColor(fs, 1, 1, 1, 1)
+        ApplyCopiedTextColor(fs, PHP._captionR or 1, PHP._captionG or 1, PHP._captionB or 1, PHP._captionA or 1)
     end
     fs._phpCaption = label
     return label or mode == "NONE"
@@ -766,7 +743,8 @@ local function ApplyCaptions(b, compact, offset)
         left, right = "NONE", "NONE"
     end
     -- Keep normal white text over dark fills. Only an external caption can take a bright bar's tint.
-    local tint = not mirror and not compact and PHP._colorMode == "DARK"
+    local style = MSUF.CPFactoryShared.Core.ResourceTextOptions(b, "health")
+    local tint = not mirror and not (style and style.Color) and not compact and PHP._colorMode == "DARK"
         and (PHP._darkR * 0.2126 + PHP._darkG * 0.7152 + PHP._darkB * 0.0722) >= 0.55
     local fixedLeft = ApplyCaption(PHP.left, left, a, tint and offset < 0)
     local fixedCenter = ApplyCaption(PHP.center, center, mid)

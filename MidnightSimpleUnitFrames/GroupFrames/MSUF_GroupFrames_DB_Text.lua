@@ -80,21 +80,33 @@ GF.DELIMITER_OPTIONS = {
 
 --- The font resolvers read the applied profile; a preview of another one passes that profile's `conf` and `general`.
 
---- Resolve font path (global MSUF font family)
-function GF.ResolveFontPath(kind, conf, general)
-    return GetFontPath(general)
-end
-
 local function FontKeyOwned(conf, key)
     local fn = MSUF.UF and MSUF.UF.FontKeyOwned
     if fn then return fn(conf, key) end
     return conf ~= nil and conf.fontOverride == true
 end
 
+local function GroupText(general)
+    local gen = general or MSUF_DB and MSUF_DB.general
+    local base = gen and gen.groupFrameText
+    if type(base) == "table" and base.enabled == true then return base end
+    return gen
+end
+
+--- Resolve the family against the supplied preview record or the current group.
+function GF.ResolveFontPath(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
+    local family = conf and conf.fontFamily
+    if type(family) == "string" and family ~= "" and FontKeyOwned(conf, "fontFamily") then
+        return MSUF.MSUF_GetFontPathForKey(family)
+    end
+    return GetFontPath(GroupText(general))
+end
+
 --- Resolve font outline flags
 function GF.ResolveFontFlags(kind, conf, general)
     conf = conf or GF.GetConf(kind)
-    local gen = general or MSUF_DB and MSUF_DB.general
+    local gen = GroupText(general)
     local monochrome = gen and gen.fontMonochrome == true
     local slug = gen and gen.fontSlug == true
     local ownMonochrome = FontKeyOwned(conf, "fontMonochrome")
@@ -125,7 +137,7 @@ function GF.ResolveFontTextAlpha(kind, conf, general)
     if FontKeyOwned(conf, "fontTextAlpha") and conf.fontTextAlpha ~= nil then
         return ClampTextAlpha(conf.fontTextAlpha)
     end
-    local gen = general or MSUF_DB and MSUF_DB.general
+    local gen = GroupText(general)
     return ClampTextAlpha(gen and gen.fontTextAlpha)
 end
 
@@ -134,13 +146,13 @@ function GF.ResolveFontBaselineOffset(kind, conf, general)
     if FontKeyOwned(conf, "fontBaselineOffset") and conf.fontBaselineOffset ~= nil then
         return ClampBaselineOffset(conf.fontBaselineOffset)
     end
-    local gen = general or MSUF_DB and MSUF_DB.general
+    local gen = GroupText(general)
     return ClampBaselineOffset(gen and gen.fontBaselineOffset)
 end
 
 function GF.ResolveFontShadow(kind, conf, general)
     conf = conf or GF.GetConf(kind)
-    local gen = general or MSUF_DB and MSUF_DB.general
+    local gen = GroupText(general)
     local enabled = not (gen and gen.textBackdrop == false)
     local alpha, x, y = ShadowMetrics(gen and gen.fontShadowOpacity, gen and gen.fontShadowDistance,
         gen and gen.fontShadowStrength)
@@ -166,9 +178,9 @@ function GF.ResolveFontColor(kind, conf, general)
             return conf.fontR, conf.fontG or 1, conf.fontB or 1
         end
     end
-    --- Fallback: global font color (shared with UF)
+    local base = GroupText(general)
     local fn = MSUF.MSUF_GetConfiguredFontColor
-    if type(fn) == "function" then return fn(general) end
+    if type(fn) == "function" then return fn(base and base.useCustomFontColor and base or general) end
     return 1, 1, 1
 end
 

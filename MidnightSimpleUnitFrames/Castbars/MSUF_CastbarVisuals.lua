@@ -31,6 +31,7 @@ local Require = MSUF.Require
 local EnsureDB = Require("MSUF_EnsureDB", FILE)
 local SetTextIfChangedFn = Require("MSUF_SetTextIfChanged", FILE)
 local GetCastbarTextColor = Require("MSUF_GetCastbarTextColor", FILE)
+local GetCastbarTargetNameColor = Require("MSUF_GetCastbarTargetNameColor", FILE)
 local GetCastbarBackgroundColor = Require("MSUF_GetCastbarBackgroundColor", FILE)
 local PixelLayoutRegion = Require("MSUF_PixelLayoutRegion", FILE)
 local SnapToPixel = Require("MSUF_Snap", FILE)
@@ -237,6 +238,7 @@ local function CastbarTextColor(g, prefix, suffix)
     if r ~= nil or green ~= nil or b ~= nil then
         return Num(r, 1), Num(green, 1), Num(b, 1)
     end
+    if suffix == "TargetName" then return GetCastbarTargetNameColor() end
     local cr, cg, cb = GetCastbarTextColor()
     return cr or 1, cg or 1, cb or 1
 end
@@ -249,12 +251,15 @@ local function SlugFromFlags(flags)
     return tostring(flags or ""):upper():find("SLUG", 1, true) ~= nil
 end
 
-local function ComposeFontFlags(outline, globalFlags)
+local function ComposeFontFlags(outline, rendering, globalFlags)
+    local inherited = rendering ~= "SLUG" and rendering ~= "SHARP" and rendering ~= "SMOOTH"
     outline = tostring(outline or "GLOBAL"):upper()
     if outline == "GLOBAL" or outline == "" then
-        return globalFlags or "OUTLINE"
+        if inherited then return globalFlags end
+        outline = globalFlags:find("THICKOUTLINE", 1, true) and "THICKOUTLINE"
+            or globalFlags:find("OUTLINE", 1, true) and "OUTLINE" or "NONE"
     end
-    local slug = SlugFromFlags(globalFlags)
+    local slug = rendering == "SLUG" or inherited and SlugFromFlags(globalFlags)
     local flags = ""
     if outline == "THICKOUTLINE" and not slug then
         flags = "THICKOUTLINE"
@@ -263,7 +268,7 @@ local function ComposeFontFlags(outline, globalFlags)
     end
     if slug then
         flags = flags ~= "" and (flags .. ",SLUG") or "SLUG"
-    elseif MonochromeFromFlags(globalFlags) then
+    elseif rendering == "SHARP" or inherited and MonochromeFromFlags(globalFlags) then
         flags = flags ~= "" and (flags .. ",MONOCHROME") or "MONOCHROME"
     end
     return flags
@@ -303,26 +308,53 @@ local function ResolveFontShadow(g, unit)
     return enabled, alpha, x, y
 end
 
+-- The player time painter also draws timers. Their own style has already
+-- been resolved against the timer family by TimerBarVisuals.
+local function TextStyleSource(g, base)
+    local timer = g._msufTimerText
+    if timer and (base == "castbarPlayerTime" or base == "castbarPlayerSpellName" and timer.styleLabel) then
+        return timer, "time"
+    end
+    if base == "castbarText" or base == "castbarTimerText" then return MSUF.FontLayers.Source(g, base) end
+    if g.castbarTextOwn == nil and g[base .. "Own"] ~= false then return g, base end
+    return MSUF.FontLayers.Source(g, base, g, "castbarText")
+end
+Visuals.TextStyleSource = TextStyleSource
+
 --- Castbar details can use global font settings or per-unit overrides. The
 --- helper keeps all font-path, outline, color, alpha, and shadow rules in one
 --- place so text layout functions only choose geometry.
-local function ApplyFont(fontString, g, unit, prefix, suffix, size, colorSuffix)
+local function ResolveTextStyle(g, unit, suffix, prefix)
+    prefix = prefix or PrefixForUnit(unit)
+    local requested = prefix .. suffix
+    local style, base = TextStyleSource(g, requested)
+    local flags = ComposeFontFlags(style[base .. "Outline"], style[base .. "Rendering"], GetFontFlags() or "OUTLINE")
+    -- An old custom role still owns its unit shadow when its siblings start
+    -- using the family. An unconfigured timer follows that same player clock.
+    local shadowUnit = unit
+    if base == "time" then
+        if not style.usePlayerShadow then shadowUnit = nil end
+    elseif g.castbarTextOwn ~= nil and (base ~= requested or g[requested .. "Own"] ~= nil) then shadowUnit = nil end
+    local enabled, opacity, distance = ResolveFontShadow(g, shadowUnit)
+    local shadow = style[base .. "Shadow"]
+    if shadow ~= nil then enabled = shadow == true end
+    local alpha, offset = style[base .. "ShadowOpacity"], style[base .. "ShadowDistance"]
+    if alpha or offset then opacity, distance = ResolveFontShadowMetrics(alpha, offset, nil, opacity, distance) end
+    local r, green, b = CastbarTextColor(g, prefix, suffix)
+    return flags, enabled and not SlugFromFlags(flags), opacity, distance, r, green, b, Clamp(g.fontTextAlpha or 1, 0.7, 1), style[base .. "Font"]
+end
+Visuals.ResolveTextStyle = ResolveTextStyle
+
+local function ApplyFont(fontString, g, unit, prefix, suffix, size)
     if not fontString then return true end
     local globalPath = GetFontPath() or (STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF")
-    local globalFlags = GetFontFlags() or "OUTLINE"
-    local selected = DetailString(g, prefix, suffix .. "Font", nil, "GLOBAL")
+    local flags, shadowEnabled, shadowAlpha, shadowX, r, green, b, alpha, selected = ResolveTextStyle(g, unit, suffix, prefix)
     local fontPath, fontKey = FontPathForSelection(selected, globalPath)
-    local outline = DetailString(g, prefix, suffix .. "Outline", nil, "GLOBAL")
-    local flags = ComposeFontFlags(outline, globalFlags)
     size = Clamp(size, 6, 128)
-    local r, green, b = CastbarTextColor(g, prefix, colorSuffix)
-    local alpha = Clamp(g.fontTextAlpha or 1, 0.7, 1)
     -- The target-class writer later forwards secret RGB values directly with
     -- the native three-argument SetTextColor path. Keep opacity on the region
     -- for this one FontString so those safe recolors cannot reset it to 100%.
-    local targetTextAlpha = colorSuffix == "TargetName"
-    local shadowEnabled, shadowAlpha, shadowX, shadowY = ResolveFontShadow(g, unit)
-    if SlugFromFlags(flags) then shadowEnabled = false end
+    local targetTextAlpha = suffix == "TargetName"
     local shadow = shadowEnabled and (KeyPart(shadowAlpha) .. ":" .. KeyPart(shadowX)) or "NONE"
     local fontCacheKey = fontPath .. "|"
         .. KeyPart(size) .. "|"
@@ -362,7 +394,7 @@ local function ApplyFont(fontString, g, unit, prefix, suffix, size, colorSuffix)
 
     if shadowEnabled then
         if fontString.SetShadowColor then fontString:SetShadowColor(0, 0, 0, shadowAlpha) end
-        if fontString.SetShadowOffset then fontString:SetShadowOffset(shadowX, shadowY) end
+        if fontString.SetShadowOffset then fontString:SetShadowOffset(shadowX, -shadowX) end
     elseif fontString.SetShadowOffset then
         fontString:SetShadowOffset(0, 0)
     end
@@ -737,6 +769,7 @@ local function ResolveTimeTextFontSize(g, prefix)
 end
 
 Visuals.ResolveTimeTextFontSize = ResolveTimeTextFontSize
+Visuals.ResolveSpellTextFontSize = ResolveSpellTextFontSize
 
 local function ApproxTimeTextReserve(frame, g, prefix, statusW)
     local size = ResolveTimeTextFontSize(g, prefix)
@@ -814,7 +847,7 @@ local function ApplySpellTextLayout(frame, g, unit, prefix)
     end
 
     local size = ResolveSpellTextFontSize(g, prefix)
-    local fontReady = ApplyFont(fs, g, unit, prefix, "SpellName", size, "SpellName")
+    local fontReady = ApplyFont(fs, g, unit, prefix, "SpellName", size)
 
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
@@ -881,7 +914,7 @@ local function ApplyTimeTextLayout(frame, g, unit, prefix)
     if not (fs and statusBar) then return true end
     local show = ShowTimeForUnit(g, unit)
     local size = ResolveTimeTextFontSize(g, prefix)
-    local fontReady = ApplyFont(fs, g, unit, prefix, "Time", size, "Time")
+    local fontReady = ApplyFont(fs, g, unit, prefix, "Time", size)
     fs:Show()
     fs:SetAlpha(show and 1 or 0)
     if not show then
@@ -904,7 +937,7 @@ local function ApplyCastTargetTextLayout(frame, g, unit, prefix)
 
     local size = DetailNum(g, prefix, "TargetNameFontSize", nil, 10)
     if not size or size <= 0 then size = 10 end
-    local fontReady = ApplyFont(fs, g, unit, prefix, "TargetName", size, "TargetName")
+    local fontReady = ApplyFont(fs, g, unit, prefix, "TargetName", size)
 
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
