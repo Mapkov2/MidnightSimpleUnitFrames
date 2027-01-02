@@ -1274,11 +1274,13 @@ local function UpdatePercent(frame, event, unit, animate)
   if bar._msufMinMax ~= 100 then
     bar:SetMinMaxValues(0, 100)
     bar._msufMinMax = 100
+    bar._msufPowerMaxReady = nil
   end
   local cachedPct = bar._msufPowerPercentValue
   if secret or cachedPct ~= pct
     or not animate and EndsPreviousTrail(bar, event, bar._msufPowerPercentUnit, unit) then
     SetPowerBarValue(bar, pct, animate or event == "MSUF_DEPENDENT_TARGET_POLL")
+    bar._msufPowerValue = nil
     if secret then
       bar._msufPowerPercentValue = nil
     else
@@ -1524,10 +1526,12 @@ local function UpdateGroupPercentPathLean(frame, event, unit, eventPowerToken)
   if bar._msufMinMax ~= 100 then
     bar:SetMinMaxValues(0, 100)
     bar._msufMinMax = 100
+    bar._msufPowerMaxReady = nil
   end
   if secret or bar._msufPowerPercentValue ~= pct
     or not animate and EndsPreviousTrail(bar, event, bar._msufPowerPercentUnit, unit) then
     SetPowerBarValue(bar, pct, animate)
+    bar._msufPowerValue = nil
     if secret then
       bar._msufPowerPercentValue = nil
     else
@@ -1734,7 +1738,92 @@ if UF.RouteCompiler then
     UNIT_MAXPOWER = true,
     UNIT_DISPLAYPOWER = true,
   }
-  local function BuildPowerRoute(barFn, textFn, _unused, _unusedFollower, routeUnitless, target)
+  local function BuildFrequentCurrentRoute(barFn, textFn, routeUnitless, target)
+    local PowerText = UF.elements.PowerText
+    local hotRuntime = PowerText and PowerText._hotRuntime
+    local dirtyHealthMask = PowerText and PowerText._dirtyHealthMask or 1
+    return function(self, ev, unit, eventPowerToken)
+      local u = target
+      if not u then
+        if routeUnitless == true or issecretvalue(unit) == true or not unit then
+          u = self.MSUFUnitKey
+        else
+          u = unit
+        end
+      end
+      if issecretvalue(eventPowerToken) == true then eventPowerToken = nil end
+      local bar = self.targetPowerBar
+      local rt = self._msufTextRuntime
+      if bar and u and bar._msufShown == true then
+        if rt and rt._dispatchPowerPercentReady == true then
+          rt._dispatchPowerPercent = nil
+          rt._dispatchPowerPercentReady = nil
+        end
+        if type(eventPowerToken) == "string" and eventPowerToken ~= ""
+          and bar._msufPowerTypeKnown == true and bar._msufPowerEventToken ~= nil
+          and bar._msufPowerEventToken ~= eventPowerToken
+          and CachedDisplayPowerIdentityIsCurrent(bar, u, eventPowerToken) then
+          return
+        end
+        local displayMana = u == "player" and ownership.displayMana == true
+        if bar._msufPowerTypeKnown == true
+          and bar._msufPowerTypeUnit == u
+          and bar._msufPowerDisplayMana == displayMana
+          and bar._msufPowerMaxReady == true
+          and bar._msufPowerMaxUnit == u
+          and bar._msufPowerMaxType == bar._msufPowerType then
+          local powerType, token = bar._msufPowerType, bar._msufPowerToken
+          local value
+          if powerType ~= nil then value = UnitPower(u, powerType) else value = UnitPower(u) end
+          local valueSecret = issecretvalue(value) == true
+          if not valueSecret then
+            if type(value) ~= "number" or value ~= value or (value - value) ~= 0 then value = 0 end
+          end
+          if valueSecret or bar._msufPowerValue ~= value or bar._msufPowerValueUnit ~= u then
+            SetPowerBarValue(bar, value, true)
+          end
+          if valueSecret then
+            bar._msufPowerValue = nil
+            bar._msufPowerValueUnit = nil
+          else
+            bar._msufPowerValue = value
+            bar._msufPowerValueUnit = u
+          end
+          bar._msufPowerPercentValue = nil
+          local mask = self._msufTextDirtyMask
+          if rt and rt.powerHot == hotRuntime and rt.powerFrequentCurrent
+            and (not mask or mask == dirtyHealthMask)
+            and self._msufTextPowerTypeKnown == true and self._msufTextPowerTypeUnit == u
+            and issecretvalue(powerType) ~= true and issecretvalue(token) ~= true
+            and (powerType ~= nil or token ~= nil)
+            and self._msufTextPowerType == powerType and self._msufTextPowerToken == token then
+            local byType = rt.powerColorByType
+            if byType == "STATIC" or (self._msufPowerTextColorInitialized == true
+              and ((byType == false and self._msufPowerTextColorType == false)
+                or (byType == true and self._msufPowerTextColorType == powerType
+                  and self._msufPowerTextColorToken == token))) then
+              local slot = rt.powerSlots[1]
+              rt.healthMissing = nil
+              rt._lastPowerRaw, rt._lastPowerMaxRaw = value, nil
+              slot.secretWriter(slot, value, nil, nil, true, rt, valueSecret, false, false)
+              return
+            end
+          end
+          textFn(self, ev, u, value, nil, powerType, token, false, valueSecret)
+          return
+        end
+      end
+      local power, powerMax, powerType, powerToken, metaChanged, foreign = barFn(self, ev, u, eventPowerToken)
+      if foreign ~= true then
+        textFn(self, ev, u, power, powerMax, powerType, powerToken, metaChanged)
+      end
+    end
+  end
+
+  local function BuildPowerRoute(barFn, textFn, frequentCurrent, _unusedFollower, routeUnitless, target)
+    if frequentCurrent == true then
+      return BuildFrequentCurrentRoute(barFn, textFn, routeUnitless, target)
+    end
     if target then
       return function(self, ev, _unit, eventPowerToken)
         local power, powerMax, powerType, powerToken, metaChanged, foreign
@@ -1766,8 +1855,12 @@ if UF.RouteCompiler then
       if update == barUpdate then barFn = update elseif update == textUpdate then textFn = update else return end
     end
     if barFn or textFn then
+      local frequentCurrent = event == "UNIT_POWER_FREQUENT"
+        and barFn == UpdateCurrentPath
+        and textFn == (UF.elements.PowerText and UF.elements.PowerText.UpdateFrequentCurrent)
+        or nil
       return SharedDirectRoute(RouteCache.directPower, BuildPowerRoute,
-        barFn, textFn, nil, nil, routeUnitless, target)
+        barFn, textFn, frequentCurrent, nil, routeUnitless, target)
     end
   end
   UF.RegisterRoute("power", Compile, 20, POWER_EVENTS)

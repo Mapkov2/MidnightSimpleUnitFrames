@@ -124,6 +124,7 @@ local function FreshUnitState(frame, unit)
   local state = frame and frame._msufUnitState
   if state
     and state.ready == true
+    and issecretvalue(unit) ~= true
     and state.unit == unit
     and frame._msufDispatchActive == true
     and state.dispatchToken == frame._msufDispatchToken then
@@ -166,12 +167,18 @@ local function IdentityDispatchState(frame, unit)
 end
 
 local function ReadUnitExistsCached(frame, unit)
-  local unitState = FreshUnitState(frame, unit)
-  if unitState and unitState.existsKnown ~= nil then
-    return unitState.exists == true, unitState.existsKnown == true
+  local state = frame and frame._msufDispatchActive == true and frame._msufUnitState
+  if state and issecretvalue(unit) ~= true then
+    local token = frame._msufDispatchToken
+    if state.ready == true and state.unit == unit and state.dispatchToken == token and state.existsKnown ~= nil then
+      return state.exists == true, state.existsKnown == true
+    end
+    if state.identityDispatchToken == token and state.identityUnit == unit and state.identityExistsRead == true then
+      return state.exists == true, state.existsKnown == true
+    end
   end
 
-  local state = IdentityDispatchState(frame, unit)
+  state = IdentityDispatchState(frame, unit)
   if state and state.identityExistsRead == true then
     return state.exists == true, state.existsKnown == true
   end
@@ -197,13 +204,20 @@ end
 UF.ReadUnitExistsCached = ReadUnitExistsCached
 
 local function ReadUnitIsPlayerCached(frame, unit)
-  local unitState = FreshUnitState(frame, unit)
-  if unitState then
-    if unitState.isPlayerKnown == true then
-      return unitState.isPlayer == true, true
-    end
-    if unitState.identityReady == true then
-      return nil, false
+  local unitState
+  local activeState = frame and frame._msufDispatchActive == true and frame._msufUnitState
+  if activeState and issecretvalue(unit) ~= true then
+    local token = frame._msufDispatchToken
+    if activeState.ready == true and activeState.unit == unit and activeState.dispatchToken == token then
+      if activeState.isPlayerKnown == true then
+        return activeState.isPlayer == true, true
+      end
+      if activeState.identityReady == true then
+        return nil, false
+      end
+      unitState = activeState
+    elseif activeState.identityDispatchToken == token and activeState.identityUnit == unit and activeState.identityIsPlayerRead == true then
+      return activeState.isPlayer, activeState.isPlayerKnown == true
     end
   end
 
@@ -232,6 +246,15 @@ end
 UF.ReadUnitIsPlayerCached = ReadUnitIsPlayerCached
 
 local function ReadUnitClassCached(frame, unit)
+  local activeState = frame and frame._msufDispatchActive == true and frame._msufUnitState
+  if activeState and issecretvalue(unit) ~= true then
+    local token = frame._msufDispatchToken
+    if ((activeState.ready == true and activeState.unit == unit and activeState.dispatchToken == token)
+      or (activeState.identityDispatchToken == token and activeState.identityUnit == unit))
+      and activeState.identityClassRead == true then
+      return activeState.className, activeState.classToken
+    end
+  end
   local state = FreshUnitState(frame, unit) or IdentityDispatchState(frame, unit)
   if state and state.identityClassRead == true then
     return state.className, state.classToken
@@ -251,8 +274,18 @@ end
 UF.ReadUnitClassCached = ReadUnitClassCached
 
 local function ReadConnectedCached(frame, unit, state)
-  state = state or FreshUnitState(frame, unit)
-  if state and state.connectedKnown == true then
+  if not state then
+    local activeState = frame and frame._msufDispatchActive == true and frame._msufUnitState
+    if activeState and issecretvalue(unit) ~= true then
+      local token = frame._msufDispatchToken
+      if activeState.ready == true and activeState.unit == unit and activeState.dispatchToken == token and activeState.connectedKnown == true then
+        return activeState.connected == true, true
+      end
+      if activeState.identityDispatchToken == token and activeState.identityUnit == unit and activeState.identityConnectedRead == true then
+        return activeState.connected == true, activeState.connectedKnown == true
+      end
+    end
+  elseif state.connectedKnown == true then
     return state.connected == true, true
   end
 

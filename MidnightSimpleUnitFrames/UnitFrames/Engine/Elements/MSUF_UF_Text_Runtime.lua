@@ -1340,7 +1340,51 @@ local function DrainHealthCurrentText(frame, unit, pct, percentReady)
   slot.secretWriter(slot, hp, nil, pct, true, rt, hpSecret, false, pctSecret)
 end
 
+-- Two native slots sharing a percent sample need no max, missing-health
+-- or dynamic-color resolution. Keep the existing slot writer for ordering,
+-- per-slot formats and its retry if the first native percent was invalid.
+local function DrainHealthPercentPair(frame, unit, pct, percentReady)
+  local rt = frame._msufTextRuntime
+  if frame._msufGroupPercentCurrent then frame._msufGroupPercentCurrent = nil end
+  rt._msufGFHotHealthHP = nil
+  local hp, hpSecret = nil, false
+  if rt.healthNeedsCurrent then
+    hp = ReadHealthValuesCached(frame, unit)
+    hpSecret = issecretvalue(hp) == true
+    if not hpSecret and hp == nil then
+      hp = UnitHealth(unit)
+      hpSecret = issecretvalue(hp) == true
+    end
+  end
+  rt._lastHpRaw, rt._lastHpMaxRaw, rt.healthMissing = hp, nil, nil
+  local pctSecret
+  if percentReady ~= true then
+    pct = HealthPercent(unit)
+    pctSecret = issecretvalue(pct) == true
+    percentReady = pctSecret or pct ~= nil
+  else
+    pctSecret = issecretvalue(pct) == true
+  end
+  local slots = rt.healthSlots
+  local s1, s2 = slots and slots[1], slots and slots[2]
+  if percentReady == true and s1 and s2 and s1.secretWriter and s2.secretWriter and rt.healthValueSlotCount == 2 then
+    s1.secretWriter(s1, hp, nil, pct, true, rt, hpSecret, false, pctSecret)
+    s2.secretWriter(s2, hp, nil, pct, true, rt, hpSecret, false, pctSecret)
+    return
+  end
+  UpdateTextSlotsSecret(slots, rt.healthValueSlotCount, hp, nil, unit,
+    HealthPercent, true, rt, pct, percentReady, hpSecret, false, pctSecret)
+end
+
 local function SelectHealthTextDrain(rt)
+  if nativeSecrets and HealthPercentAvailable and rt.healthPlain ~= true
+    and rt.healthHot == UpdateHealthRuntime and rt.healthValueSlotCount == 2
+    and rt.healthNeedsPercent == true and rt.healthNeedsMax ~= true
+    and rt.healthNeedsMissing ~= true and rt.healthUsesAbsorb ~= true
+    and rt.healthColorByHealth ~= true
+    and rt.healthSlots[1].secretWriter and rt.healthSlots[2].secretWriter then
+    return DrainHealthPercentPair
+  end
   if nativeSecrets and rt.healthPlain ~= true and rt.healthValueSlotCount == 1
     and rt.healthNeedsCurrent == true and rt.healthNeedsMax ~= true
     and rt.healthNeedsMissing ~= true and rt.healthUsesAbsorb ~= true
@@ -1373,13 +1417,14 @@ local function DrainPowerCurrentText(frame, unit, power)
 end
 
 local function SelectPowerTextDrain(rt, group)
-  -- Group value writers have their own public-value dedup contract. Keep that
-  -- route; specialize only single-frame CURRENT/FULLVALUE native drains.
+  -- Bind the shared single-value shape once per slot compilation. Only the
+  -- bar-fed realtime route has a type/token to validate a dynamic color.
+  rt.powerFrequentCurrent = nil
   if not group and nativeSecrets and rt.powerPlain ~= true and rt.powerSlotCount == 1
     and rt.powerNeedsCurrent == true and rt.powerNeedsMax ~= true
-    and rt.powerNeedsPercent ~= true and rt.powerColorByType ~= true
-    and rt.powerSlots[1].secretWriter then
-    return DrainPowerCurrentText
+    and rt.powerNeedsPercent ~= true and rt.powerSlots[1].secretWriter then
+    if not rt.powerLabels then rt.powerFrequentCurrent = true end
+    if rt.powerColorByType ~= true then return DrainPowerCurrentText end
   end
 end
 
@@ -2069,6 +2114,42 @@ function PowerText.SelectUpdate(frame, spec)
   return UpdatePowerTextValues
 end
 
+-- The compiled route may outlive a slot rebuild. Check the live binding,
+-- then consume the bar's current value only while both caches still agree.
+-- Any invalidation, pending power drain or incomplete payload stays with
+-- UpdatePowerTextValues, including its type/maximum and color repairs.
+PowerText._hotRuntime = UpdatePowerRuntime
+PowerText._dirtyHealthMask = TEXT_DIRTY_HEALTH
+
+function PowerText.UpdateFrequentCurrent(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged, powerSecret)
+  local rt, mask = frame._msufTextRuntime, frame._msufTextDirtyMask
+  if rt and rt.powerHot == UpdatePowerRuntime and rt.powerFrequentCurrent
+    and (not mask or mask == TEXT_DIRTY_HEALTH)
+    and event == "UNIT_POWER_FREQUENT" and powerMetaChanged == false and unit ~= nil
+    and issecretvalue(powerMax) ~= true and powerMax == nil
+    and frame._msufTextPowerTypeKnown == true and frame._msufTextPowerTypeUnit == unit
+    and issecretvalue(powerType) ~= true and issecretvalue(powerToken) ~= true
+    and (powerType ~= nil or powerToken ~= nil)
+    and frame._msufTextPowerType == powerType and frame._msufTextPowerToken == powerToken then
+    local byType = rt.powerColorByType
+    if byType == "STATIC" or (frame._msufPowerTextColorInitialized == true
+      and ((byType == false and frame._msufPowerTextColorType == false)
+        or (byType == true and frame._msufPowerTextColorType == powerType
+          and frame._msufPowerTextColorToken == powerToken))) then
+      local secret = powerSecret
+      if secret == nil then secret = issecretvalue(power) == true end
+      if secret or power ~= nil then
+        local slot = rt.powerSlots[1]
+        rt.healthMissing = nil
+        rt._lastPowerRaw, rt._lastPowerMaxRaw = power, nil
+        slot.secretWriter(slot, power, nil, nil, true, rt, secret, false, false)
+        return
+      end
+    end
+  end
+  return UpdatePowerTextValues(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
+end
+
 function PowerText.SelectEventUpdate(frame, spec, event, update)
   -- The explicit realtime player option promises event-accurate text. Keep
   -- UNIT_POWER_FREQUENT on the direct compiled Power -> PowerText route so the
@@ -2076,6 +2157,8 @@ function PowerText.SelectEventUpdate(frame, spec, event, update)
   -- power text remains on the shared 250 ms coalescer.
   if event == "UNIT_POWER_FREQUENT"
     and spec and spec.power and spec.power.frequent == true and spec.power.realtimeText ~= false then
+    local rt = frame and frame._msufTextRuntime
+    if rt and rt.powerHot == UpdatePowerRuntime and rt.powerFrequentCurrent then return PowerText.UpdateFrequentCurrent end
     return UpdatePowerTextValues
   end
   if event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then

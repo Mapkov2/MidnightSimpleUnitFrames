@@ -25,6 +25,7 @@ local CreateFrame = CreateFrame
 local UnitExists = UnitExists
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
+local HealthStep = MSUF.Client.SecretCaps and UnitHealthPercent
 local UnitHealthPercent = MSUF.Client.HealthAlpha or UnitHealthPercent
 local caps, hasCaps = MSUF.Client.SecretCaps, MSUF.Client.HasSecretCaps
 local function NoPrediction() return nil end
@@ -621,15 +622,28 @@ local function ShowProtectedOverAbsorb(frame, holder, unit, stripeEnabled, unitP
   end
   UnitGetDetailedHealPrediction(unit, frame._msufPredictionHealerUnit, calc)
   local _, clamped = calc:GetDamageAbsorbs()
-  if caps and issecretvalue(clamped) and not hasCaps(clamped, caps.Toggle) then return false end
-  if curve then
+  if caps then
+    if issecretvalue(clamped) and not hasCaps(clamped, caps.Toggle) then return false end
+    if curve then
+      -- The edge is already a 0..1 StatusBar. Overflow implies a positive
+      -- shield, so its fill can gate partial health and the texture can gate
+      -- overflow. Each sink takes its native capability without a Color table.
+      local partial = HealthStep(unit, true, curve)
+      if issecretvalue(partial) and not hasCaps(partial, caps.Scalar) then return false end
+      if not holder._msufOverAbsorbHealthGate then
+        holder._msufOverAbsorbHealthGate = true
+        holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = nil, nil
+      end
+      holder:SetValue(partial)
+    end
+    glow:SetAlphaFromBoolean(clamped, 1, 0)
+  elseif curve then
     glow:SetAlphaFromBoolean(clamped, UnitHealthPercent(unit, true, curve), 0)
   else
     glow:SetAlphaFromBoolean(clamped, 1, 0)
   end
   holder._msufOverAbsorbGlowGated = true
-  -- The flag sink carries both gates; the holder itself stays opaque, which
-  -- also retires the stripe's full-health gate on it. A steady tick finds the
+  -- Restore the holder's opacity after the full-health stripe. A steady tick finds the
   -- plain 1 already cached: SetOverAbsorbAlpha's own skip, without its call.
   if holder._msufOverAbsorbAlphaPlain ~= true or holder._msufOverAbsorbAlpha ~= 1 then
     SetOverAbsorbAlpha(holder, 1, false)
@@ -679,14 +693,21 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
   if refreshFullHealthAlpha == true then frame._msufPredictionFullHealthAlphaDirty = true end
   local overAbsorbEnabled = frame._msufPredictionOverAbsorbOverlay
   local fullHealthStripeEnabled = frame._msufPredictionFullHealthStripe
-  if not (overAbsorbEnabled or fullHealthStripeEnabled) then
-    HideOverAbsorbGlow(frame)
-    return
-  end
+  if not (overAbsorbEnabled or fullHealthStripeEnabled) then return HideOverAbsorbGlow(frame) end
   if absorbSecret == nil then absorbSecret = issecretvalue(absorb) == true end
   local reverse = frame._msufPredictionHpReverse
   local hpBar = frame.hpBar or frame.Health
   local holder = frame.overAbsorbGlowBar
+  -- A protected partial edge writes its own fill below. When returning to
+  -- a stripe or a public shield, restore presence even on a health-only tick.
+  if HealthStep then
+    if absorbSecret and not fullHealthStripeEnabled then
+      writeAbsorbValue = false
+    elseif holder and holder._msufOverAbsorbHealthGate then
+      holder._msufOverAbsorbHealthGate = nil
+      writeAbsorbValue = true
+    end
+  end
   if writeAbsorbValue == true then
     if not holder then holder = PositionOverAbsorbGlow(frame, reverse) end
     if holder and absorbSecret then
@@ -709,10 +730,8 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
           and holder._msufOverAbsorbAnchor == hpBar) then
         holder = PositionOverAbsorbGlow(frame, reverse)
       end
-      if not (holder and ShowProtectedOverAbsorb(frame, holder, unit, false, unitPublic)) then
-        HideOverAbsorbGlow(frame)
-      end
-      return
+      if holder and ShowProtectedOverAbsorb(frame, holder, unit, false, unitPublic) then return end
+      return HideOverAbsorbGlow(frame)
     end
   else
     local knownZero = writeAbsorbValue == true
@@ -1535,6 +1554,17 @@ end
 local function UpdateHealEdge(frame, cfg, unit)
   if frame._msufPredictionCacheUnit ~= unit or frame._msufPredictionCacheCfg ~= cfg
     or frame._msufPredictionDisabled then return end
+  if frame._msufPredictionAbsorbSecret == true
+    and frame._msufPredictionOverAbsorbOverlay == true
+    and not frame._msufPredictionFullHealthStripe then
+    local holder = frame.overAbsorbGlowBar
+    if holder and holder._msufOverAbsorbReverse == frame._msufPredictionHpReverse
+      and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health) then
+      if not ShowProtectedOverAbsorb(frame, holder, unit, false, true) then HideOverAbsorbGlow(frame) end
+      if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
+      return
+    end
+  end
   UpdateOverAbsorbGlow(frame, cfg, unit, nil, nil, frame._msufPredictionAbsorb, false, false,
     frame._msufPredictionAbsorbSecret == true, true)
   if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
@@ -1640,7 +1670,7 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       -- The actual bars already have their new maximum and amounts. Only
       -- the protected edge may share this frame's pending shield paint.
       -- Keep the queued reads: restrictions can change before the drain.
-      if glowAbsorbSecret and frame._msufPredictionQueued and event == "UNIT_MAXHEALTH"
+      if glowAbsorbSecret and frame._msufPredictionQueued and event == "UNIT_MAXHEALTH" and not HealthStep
           and holder and holder._msufOverAbsorbGlowGated and (frame._msufPredictionDirtyMask or 0) % 4 >= 2
           and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health)
           and holder._msufOverAbsorbReverse == frame._msufPredictionHpReverse
@@ -1987,8 +2017,15 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
       end
       absorbSecret = issecretvalue(absorb) == true
       local holder = frame.overAbsorbGlowBar
+      -- Protected side-anchored edge with HealthStep skips UpdateOverAbsorbGlow.
+      if HealthStep and absorbSecret and not fullStripe
+        and not frame._msufPredictionFullHealthStripe
+        and frame._msufPredictionOverAbsorbOverlay == true
+        and holder and holder._msufOverAbsorbReverse == frame._msufPredictionHpReverse
+        and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health) then
+        if not ShowProtectedOverAbsorb(frame, holder, unit, false, true) then HideOverAbsorbGlow(frame) end
       -- Only a known zero on an already empty, hidden edge can skip the paint.
-      if absorbSecret or frame._msufPredictionFullHealthStripe
+      elseif absorbSecret or frame._msufPredictionFullHealthStripe
         or not ((type(absorb) ~= "number" or absorb <= 0)
           and (holder == nil or (holder._msufShown == false
             and holder._msufOverAbsorbValuePlain == true
