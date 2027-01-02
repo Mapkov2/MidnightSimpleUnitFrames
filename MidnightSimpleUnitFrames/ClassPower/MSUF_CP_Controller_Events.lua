@@ -100,6 +100,9 @@ local _cpBoundEvents = {}
 local _cpBoundUnits = {}
 
 local function SetEventBoundRetail(frame, event, want, unit)
+    -- An explicitly disabled event has no unit filter. Match the state stored
+    -- after unregistering it, while still clearing an unknown binding once.
+    if want == false then unit = nil end
     if _cpBoundEvents[event] == want and _cpBoundUnits[event] == unit then return end
     frame:UnregisterEvent(event)
     if want then

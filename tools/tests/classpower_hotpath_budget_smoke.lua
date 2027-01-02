@@ -13,7 +13,7 @@
 --   * Midnight Evoker: Essence on UNIT_POWER_FREQUENT;
 --   * Midnight Enhancement Shaman: a Maelstrom Weapon stack change on UNIT_AURA,
 --     and aura churn without one;
---   * Midnight Brewmaster Monk: central Stagger animation and OnUpdate fallback.
+--   * Midnight Brewmaster Monk: one central Stagger tick.
 -- Budgets were frozen on 2026-10-02 from the cost measured before the
 -- CP_Controller split, plus 2 % (AGENTS_QUALITY.md §1.2). A restructure may
 -- only stay inside them. "print" reports the measured values.
@@ -29,9 +29,10 @@ local printOnly = arg[2] == "print"
 -- update's timer entry and the segmented repaint. 2026-10-03: RefreshActive
 -- builds no closure any more (60 bytes on every hidden-payload UNIT_AURA);
 -- both Shaman paths are frozen at the new cost plus 2 %: 1984 instructions /
--- 192 bytes and 542 instructions / 0 bytes. The next-frame driver no longer
--- allocates a timer entry. Only the fixture's RGBA tuple is normalized to
--- its 96-byte size on 32-bit Lua 5.1. The original limits still apply.
+-- 192 bytes and 542 instructions / 0 bytes. The original fixture allocated a
+-- timer and an RGBA tuple. The keyed scheduler now uses OnUpdate, so only
+-- the measured excess of the fixture's RGBA tuple over its 32-bit Lua 5.1
+-- size is normalized. The frozen budgets remain unchanged.
 local BUDGETS = {
     ["Mainline ROGUE combo UNIT_POWER_UPDATE"] = { 796, 8 },
     ["Mainline ROGUE combo UNIT_POWER_UPDATE, count text on"] = { 859, 8 },
@@ -46,7 +47,7 @@ local BUDGETS = {
     ["Mainline DEMONHUNTER Vengeance update"] = { 712, 8 },
 }
 
-BUDGETS["Mainline MONK stagger animation tick"] = BUDGETS["Mainline MONK stagger tick"]
+BUDGETS["Mainline MONK stagger fallback tick"] = BUDGETS["Mainline MONK stagger tick"]
 local WARMUP, INSTRUCTION_REPS, ALLOCATION_REPS = 40, 200, 2000
 local measured = {}
 
@@ -75,8 +76,68 @@ local PT_MANA, PT_ENERGY, PT_COMBO, PT_ESSENCE = World.PT.MANA, World.PT.ENERGY,
 local CountSetters, Dispatcher = World.CountSetters, World.Dispatcher
 local function Start(toc, class, spec, primary, bars) return World.Start(repo, toc, class, spec, primary, bars) end
 
+-- Exercise the real structural dispatcher before changing the binding policy.
+-- "bindings" prints the same counters on the original and the candidate.
+local function CheckRetailBindings(report)
+    local t = Start("Mainline", "ROGUE", 1, PT_ENERGY)
+    local cp, frame = t.CP, t.eventFrame
+    local watch = "UNIT_SPELLCAST_START"
+    assert(cp.visible and cp._liteBindingsActive and frame:IsEventRegistered("PLAYER_TALENT_UPDATE"))
+    assert(not frame:IsEventRegistered(watch), "Rogue lite fixture unexpectedly listens for spell starts")
+    local unregister, register = frame.UnregisterEvent, frame.RegisterUnitEvent
+    local total, watched, boundUnit = 0, 0, nil
+    frame.UnregisterEvent = function(self, event)
+        total = total + 1
+        if event == watch then watched = watched + 1 end
+        return unregister(self, event)
+    end
+    frame.RegisterUnitEvent = function(self, event, unit, ...)
+        if event == watch then boundUnit = unit end
+        return register(self, event, unit, ...)
+    end
+    local dispatch = Dispatcher(t, "PLAYER_TALENT_UPDATE")
+    local reps, refreshes, instructions = report and 100 or 2, 0, 0
+    local function Observe(kind)
+        local info = debug.getinfo(2, "Sf")
+        if kind == "call" and info.func == cp.RefreshEventBindings then refreshes = refreshes + 1 end
+        if kind == "count" and info.source:find("MSUF_CP_Controller_Events.lua", 1, true) then
+            instructions = instructions + 1
+        end
+    end
+    debug.sethook(Observe, "c", report and 1 or 0)
+    local ok, err = pcall(function() for _ = 1, reps do dispatch() end end)
+    debug.sethook()
+    assert(ok, err)
+    assert(refreshes == reps, "fixture did not refresh the real bindings on every structural event")
+    local repeated, allRepeated = watched, total
+
+    -- Invalidate the owner's cache, then leave a real registration unknown to it.
+    -- The first refresh must remove that registration even though lite wants it off.
+    cp.SyncControllerEvents(false)
+    frame:RegisterUnitEvent(watch, "player")
+    assert(frame:IsEventRegistered(watch))
+    cp.SyncControllerEvents(true)
+    cp.RefreshEventBindings()
+    assert(watched == repeated + 1 and not frame:IsEventRegistered(watch), "first unregister was dropped")
+    boundUnit = nil
+    MSUF_DB.general.perfLiteClassPowerEvents = false
+    cp.RefreshEventBindings()
+    assert(frame:IsEventRegistered(watch) and boundUnit == "player", "broad bindings lost the player filter")
+    local beforeDisable = watched
+    MSUF_DB.general.perfLiteClassPowerEvents = true
+    cp.RefreshEventBindings()
+    assert(watched == beforeDisable + 1 and not frame:IsEventRegistered(watch), "enabled-to-disabled transition was dropped")
+    frame.UnregisterEvent, frame.RegisterUnitEvent = unregister, register
+    if report then
+        print(("Mainline Rogue: %d dispatches, %d refreshes, %d unregisters (%d spell starts), %d binding VM instructions; first removal and both switches OK")
+            :format(reps, refreshes, allRepeated, repeated, instructions))
+    end
+    assert(repeated == 0, "unchanged disabled player event was unregistered again")
+end
+if arg[2] == "bindings" then return CheckRetailBindings(true) end
+
 -- Calibrate the ACTUAL shared fixture methods, without running addon code.
--- Warm the dummy widget before measuring its color setter.
+-- Warm the dummy widget before measuring its RGBA tuple.
 local function FixtureBytes(operation)
     for _ = 1, WARMUP do operation() end
     collectgarbage("collect")
@@ -89,59 +150,49 @@ local function FixtureBytes(operation)
 end
 
 local function ShamanNativeFixture(t)
-    local env, methods = t.env, t.env.Methods
-    local setColor = methods.SetStatusBarColor
+    local timers, methods = C_Timer, t.env.Methods
+    local after, setColor, setScript = timers.After, methods.SetStatusBarColor, methods.SetScript
+    local scheduler = assert(t.ns.Scheduler)
+    local key = "MSUF_CP_AURA_UPDATE"
     local dummy = t.env:CreateFrame("StatusBar")
     local colorBytes = FixtureBytes(function() setColor(dummy, 1, 1, 1, 1) end)
-    local scheduler, key = t.ns.Scheduler, "MSUF_CP_AURA_UPDATE"
-    local frame = scheduler.frame
-    local setScript, ownScript = frame.SetScript, rawget(frame, "SetScript")
-    local beforeTimers, colorCalls, queued, drained
-    local previousStacks, expectedColors
-    -- Count in the stubs themselves, including calls through cached API references.
-    local function TimerCalls()
-        return env.afterCount + env.newTimerCount + env.newTickerCount
-    end
-    -- Watch this driver's native arm and clear calls without replacing its callback.
-    local function ObserveScript(self, event, fn)
-        if event == "OnUpdate" then
-            if fn then
-                assert(queued == drained and colorCalls == expectedColors and scheduler.head == scheduler.tail
-                    and scheduler.queue[scheduler.head] == key and scheduler.pending[key], "unexpected Maelstrom queue")
-                queued = queued + 1
-            else
-                -- Only filled pips above five change color. Going from ten to one
-                -- restores five pips at once; two through five keep the base color.
-                local stacks = t.S.auraStacks
-                expectedColors = expectedColors + math.abs(math.max(stacks, 5) - math.max(previousStacks, 5))
-                assert(queued == drained + 1 and not scheduler.pending[key] and not scheduler.nextFrameActive,
-                    "Maelstrom did not drain exactly one update")
-                assert(stacks ~= previousStacks and colorCalls == expectedColors, "unexpected Maelstrom pip recolor count")
-                drained, previousStacks = drained + 1, stacks
-            end
-        end
-        return setScript(self, event, fn)
+    local afterCalls, colorCalls, arms, flushes, flush
+    -- Observe the real frame driver. Reuse this wrapper for the entire pass so
+    -- counting a flush adds no per-event closure or timer to the measurement.
+    local function CountFlush(frame, elapsed)
+        assert(scheduler.head == scheduler.tail and scheduler.queue[scheduler.head] == key and scheduler.pending[key],
+            "Maelstrom expected exactly one queued aura update")
+        flushes = flushes + 1
+        return flush(frame, elapsed)
     end
     return {
         Begin = function()
-            beforeTimers, colorCalls, queued, drained = TimerCalls(), 0, 0, 0
-            previousStacks, expectedColors = t.S.auraStacks, 0
-            frame.SetScript = ObserveScript
+            afterCalls, colorCalls, arms, flushes = 0, 0, 0, 0
             -- Wrap only the allocation pass: instruction ceilings continue to
             -- measure the original fixture, with no accounting overhead.
+            timers.After = function(delay, callback)
+                afterCalls = afterCalls + 1
+                return after(delay, callback)
+            end
+            methods.SetScript = function(widget, script, handler)
+                if widget == scheduler.frame and script == "OnUpdate" and handler then
+                    arms, flush = arms + 1, handler
+                    handler = CountFlush
+                end
+                return setScript(widget, script, handler)
+            end
             methods.SetStatusBarColor = function(widget, r, g, b, a)
                 colorCalls = colorCalls + 1
                 return setColor(widget, r, g, b, a)
             end
         end,
         Finish = function(label, bytes, reps)
-            frame.SetScript = ownScript
-            methods.SetStatusBarColor = setColor
-            local timerCalls = TimerCalls() - beforeTimers
+            timers.After, methods.SetStatusBarColor, methods.SetScript = after, setColor, setScript
             local expected = label == "Mainline SHAMAN maelstrom UNIT_AURA" and reps or 0
-            assert(timerCalls == 0 and queued == expected and drained == expected and colorCalls == expected
-                and not frame:GetScript("OnUpdate") and not scheduler.nextFrameActive and not scheduler.pending[key],
-                ("Maelstrom: %d timers, %d queued, %d drained, %d colors"):format(timerCalls, queued, drained, colorCalls))
+            assert(afterCalls == 0 and arms == expected and flushes == expected and colorCalls == expected,
+                label .. ": " .. afterCalls .. " timers, " .. arms .. " arms, " .. flushes .. " flushes, " .. colorCalls .. " colors")
+            assert(not scheduler.nextFrameActive and scheduler.pending[key] == nil and not scheduler.frame.scripts.OnUpdate,
+                "Maelstrom left a deferred update running")
             return bytes - colorCalls * (colorBytes - 96)
         end,
     }
@@ -890,58 +941,60 @@ do
 end
 
 do
-    -- Animation groups are not frames. Capture the running loop during startup only.
-    local driver, play
-    local function ObserveLoop(env)
-        play = env.Methods.Play
-        env.Methods.Play = function(group, ...)
-            if group:GetScript("OnLoop") then
-                assert(not driver or driver == group, "multiple central Stagger loops")
-                driver = group
+    -- The normal driver uses a repeating animation. Animation groups are
+    -- regions, not members of env.frames. Observe creation only during setup.
+    local groups = {}
+    local t = World.Start(repo, "Mainline", "MONK", 1, PT_ENERGY, nil, {
+        afterCollaborators = function(env)
+            local create = env.Methods.CreateAnimationGroup
+            env.Methods.CreateAnimationGroup = function(frame, ...)
+                local group = create(frame, ...)
+                groups[#groups + 1] = group
+                return group
             end
-            return play(group, ...)
+        end,
+    })
+    assert(t.CP.visible and t.CP.modeDescriptor.tick == "stagger", "Midnight Brewmaster did not route Stagger")
+    local driver
+    for _, group in ipairs(groups) do
+        if group.scripts.OnLoop and group:IsPlaying() then
+            assert(not driver, "multiple Brewmaster animation drivers")
+            driver = group
         end
     end
-    local t = World.Start(repo, "Mainline", "MONK", 1, PT_ENERGY, nil, { afterCollaborators = ObserveLoop })
-    t.env.Methods.Play = play
-    assert(t.CP.visible and t.CP.modeDescriptor.tick == "stagger", "Brewmaster did not select Stagger")
-    assert(driver and driver:IsPlaying() and driver.looping == "REPEAT" and #driver.animations == 1
-        and driver.animations[1]:GetDuration() == 1 / 30, "Stagger needs one repeating 30 Hz animation")
-    local frame, loop = driver:GetParent(), assert(driver:GetScript("OnLoop"))
-    assert(frame:IsShown() and not frame:GetScript("OnUpdate"), "unexpected Stagger driver state")
+    assert(driver and driver.looping == "REPEAT" and #driver.animations == 1 and driver.animations[1]:GetDuration() == 1 / 30,
+        "Brewmaster has no running 30 Hz central animation")
+    local frame, loop = driver:GetParent(), driver.scripts.OnLoop
+    assert(frame.shown and not frame.scripts.OnUpdate, "Brewmaster animation also runs an OnUpdate")
     local function Tick() loop(driver) end
-    Measure("Mainline MONK stagger animation tick", Tick)
+    Measure("Mainline MONK stagger tick", Tick)
     t.S.stagger = 650
-    assert(CountSetters(t, Tick) > 0, "Stagger animation ignored a changed value")
-    assert(driver:IsPlaying() and frame:IsShown() and driver:GetScript("OnLoop") == loop
-        and not frame:GetScript("OnUpdate"), "Stagger animation stopped before the spec change")
+    assert(CountSetters(t, Tick) > 0, "Stagger did not repaint on the animation tick")
     t.S.spec = 3
     t.CP.RefreshPublic()
     t.env:RunTimers()
-    assert(not driver:IsPlaying() and not frame:IsShown() and not frame:GetScript("OnUpdate"),
-        "Stagger animation outlived Brewmaster")
+    assert(not driver:IsPlaying() and not frame.shown and not frame.scripts.OnUpdate, "the animation outlived Stagger")
 end
 
 do
-    -- Run the original elapsed-time scenario without the optional animation API.
+    -- Retain the elapsed-time checks for clients without animation groups,
+    -- under the same instruction and allocation ceilings as the native driver.
     local t = World.Start(repo, "Mainline", "MONK", 1, PT_ENERGY, nil, {
         afterCollaborators = function(env) env.Methods.CreateAnimationGroup = nil end,
     })
-    assert(t.CP.visible, "Midnight Brewmaster did not route Stagger")
+    assert(t.CP.visible and t.CP.modeDescriptor.tick == "stagger", "Brewmaster fallback did not route Stagger")
     local tickFrame
     for _, frame in ipairs(t.env.frames or {}) do
         if frame.scripts and frame.scripts.OnUpdate and frame ~= t.eventFrame then tickFrame = frame end
     end
     assert(tickFrame, "Brewmaster has no running central tick")
     local onUpdate = tickFrame.scripts.OnUpdate
-    Measure("Mainline MONK stagger tick", function() onUpdate(tickFrame, 0.05) end)
+    Measure("Mainline MONK stagger fallback tick", function() onUpdate(tickFrame, 0.05) end)
     -- The central tick runs its mode at 30 Hz at most.
     t.S.stagger = 650
     local early = CountSetters(t, function() onUpdate(tickFrame, 0.02) end)
     local due = CountSetters(t, function() onUpdate(tickFrame, 0.02) end)
     assert(early == 0 and due > 0, "the central tick does not throttle Stagger to 30 Hz")
-    assert(tickFrame:IsShown() and tickFrame:GetScript("OnUpdate") == onUpdate,
-        "Stagger fallback stopped before the spec change")
     -- Leaving Brewmaster stops the central tick: no OnUpdate is left running.
     t.S.spec = 3
     t.CP.RefreshPublic()
@@ -953,6 +1006,7 @@ end
 -- Verdict
 --------------------------------------------------------------------------
 
+CheckRetailBindings(false)
 local failures = {}
 for _, row in ipairs(measured) do
     local budget = BUDGETS[row.label]

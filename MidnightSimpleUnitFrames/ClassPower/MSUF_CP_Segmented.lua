@@ -296,6 +296,55 @@ modeBuilders.SEGMENTED = function(E)
         CP_CheckAutoHide(cur, maxPower)
     end
 
+    -- Rebuild the palette only when its inputs change or a charged pip is involved.
+    local function PaintAllPips(visual, comboPoints, cur, maxPower, isFull)
+        local smoothInterp = visual and visual.smoothInterp
+        local baseR, baseG, baseB = visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
+        local chargedMap = CP.chargedAny and CP.chargedMap or nil
+        local showCharged = visual and visual.showCharged == true and comboPoints
+        local chargedR, chargedG, chargedB, chargedBgR, chargedBgG, chargedBgB, chargedBgA
+        if showCharged and chargedMap then
+            chargedR, chargedG, chargedB = visual.chargedR, visual.chargedG, visual.chargedB
+            chargedBgR, chargedBgG, chargedBgB, chargedBgA = visual.chargedBgR, visual.chargedBgG, visual.chargedBgB, visual.chargedBgA
+        end
+        local useSlotColors = visual and visual.useSlotColors == true
+        local bgA = visual and visual.bgAlpha or 0.3
+        local bgR, bgG, bgB = visual and visual.bgR or 0, visual and visual.bgG or 0, visual and visual.bgB or 0
+        local filledAlpha, emptyAlpha = visual and visual.filledAlpha or (CP.filledAlpha or 1), visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3)
+        for i = 1, maxPower do
+            local bar = CP.bars[i]
+            if bar then
+                local isFilled = (i <= cur)
+                CP_SetUnitPip(bar, isFilled and 1 or 0, smoothInterp, isFilled and filledAlpha or emptyAlpha)
+                local isCharged = showCharged and chargedMap and chargedMap[i]
+                if isFull then
+                    CP_StampStatusBarColor(bar, visual.fullR, visual.fullG, visual.fullB, 1)
+                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
+                elseif isCharged then
+                    CP_StampStatusBarColor(bar, chargedR, chargedG, chargedB, 1)
+                    if isFilled then
+                        CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
+                    else
+                        --- Compiled once per visual: darkened fill by default,
+                        --- or the custom empowered background and opacity.
+                        CP_StampVertexColor(bar._bg, chargedBgR, chargedBgG, chargedBgB, chargedBgA)
+                    end
+                elseif useSlotColors then
+                    local slotR, slotG, slotB = visual.slotR and visual.slotR[i], visual.slotG and visual.slotG[i], visual.slotB and visual.slotB[i]
+                    if slotR then
+                        CP_StampStatusBarColor(bar, slotR, slotG, slotB, 1)
+                    else
+                        CP_StampStatusBarColor(bar, baseR, baseG, baseB, 1)
+                    end
+                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
+                else
+                    CP_StampStatusBarColor(bar, baseR, baseG, baseB, 1)
+                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
+                end
+            end
+        end
+    end
+
     --- Main dispatcher
     -- hot path: kept whole (perf rule)
     local function Update(powerType, maxPower, sampled, cur)
@@ -355,17 +404,19 @@ modeBuilders.SEGMENTED = function(E)
         local chargedAny = CP.chargedAny == true
         local textMode = _cpDB.textMode
         local predDelta = PLAYER_CLASS == "WARLOCK" and CP.wlPredDelta or 0
-        if not chargedAny and CP._segLastChargedAny == false
-            and CP._segLastCur == cur
-            and CP._segLastMax == maxPower
-            and CP._segLastPowerType == powerType
-            and CP._segLastVisualVersion == visualVersion
-            and CP._segLastTextMode == textMode
-            and CP._segLastPredDelta == predDelta
-            and CP._segLastBarCount == CP.maxBars then
+        local prevCur = CP._segLastCur
+        local reusable = not chargedAny and CP._segLastChargedAny == false
+            and prevCur ~= nil and CP._segLastMax == maxPower
+            and CP._segLastPowerType == powerType and CP._segLastVisualVersion == visualVersion
+            and CP._segLastBarCount == CP.maxBars and CP._segLastBars == CP.bars
+        if reusable and prevCur == cur
+            and CP._segLastTextMode == textMode and CP._segLastPredDelta == predDelta then
             CP_CheckAutoHide(cur, maxPower)
             return
         end
+        local isFull = visual and visual.useFullColor == true and cur >= maxPower
+        local diffOnly = reusable and CP._segLastIsFull == isFull
+            and prevCur % 1 == 0 and cur % 1 == 0
         CP._segLastCur = cur
         CP._segLastMax = maxPower
         CP._segLastPowerType = powerType
@@ -374,50 +425,26 @@ modeBuilders.SEGMENTED = function(E)
         CP._segLastTextMode = textMode
         CP._segLastPredDelta = predDelta
         CP._segLastBarCount = CP.maxBars
-        local smoothInterp = visual and visual.smoothInterp
-        local baseR, baseG, baseB = visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
-        local chargedMap = CP.chargedAny and CP.chargedMap or nil
-        local showCharged = visual and visual.showCharged == true and comboPoints
-        local chargedR, chargedG, chargedB, chargedBgR, chargedBgG, chargedBgB, chargedBgA
-        if showCharged and chargedMap then
-            chargedR, chargedG, chargedB = visual.chargedR, visual.chargedG, visual.chargedB
-            chargedBgR, chargedBgG, chargedBgB, chargedBgA = visual.chargedBgR, visual.chargedBgG, visual.chargedBgB, visual.chargedBgA
-        end
-        local useSlotColors = visual and visual.useSlotColors == true
-        local isFull = visual and visual.useFullColor == true and cur >= maxPower
-        local bgA = visual and visual.bgAlpha or 0.3
-        local bgR, bgG, bgB = visual and visual.bgR or 0, visual and visual.bgG or 0, visual and visual.bgB or 0
-        local filledAlpha, emptyAlpha = visual and visual.filledAlpha or (CP.filledAlpha or 1), visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3)
-        for i = 1, maxPower do
-            local bar = CP.bars[i]
-            if bar then
-                local isFilled = (i <= cur)
-                CP_SetUnitPip(bar, isFilled and 1 or 0, smoothInterp, isFilled and filledAlpha or emptyAlpha)
-                local isCharged = showCharged and chargedMap and chargedMap[i]
-                if isFull then
-                    CP_StampStatusBarColor(bar, visual.fullR, visual.fullG, visual.fullB, 1)
-                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
-                elseif isCharged then
-                    CP_StampStatusBarColor(bar, chargedR, chargedG, chargedB, 1)
-                    if isFilled then
-                        CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
-                    else
-                        --- Compiled once per visual: darkened fill by default,
-                        --- or the custom empowered background and opacity.
-                        CP_StampVertexColor(bar._bg, chargedBgR, chargedBgG, chargedBgB, chargedBgA)
-                    end
-                elseif useSlotColors then
-                    local slotR, slotG, slotB = visual.slotR and visual.slotR[i], visual.slotG and visual.slotG[i], visual.slotB and visual.slotB[i]
-                    if slotR then
-                        CP_StampStatusBarColor(bar, slotR, slotG, slotB, 1)
-                    else
-                        CP_StampStatusBarColor(bar, baseR, baseG, baseB, 1)
-                    end
-                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
-                else
-                    CP_StampStatusBarColor(bar, baseR, baseG, baseB, 1)
-                    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
-                end
+        CP._segLastBars = CP.bars
+        CP._segLastIsFull = isFull
+        if not diffOnly then
+            PaintAllPips(visual, comboPoints, cur, maxPower, isFull)
+        elseif cur ~= prevCur then
+            -- Every pip crossing the boundary receives the same value and alpha.
+            local first, last, value, alpha
+            if cur > prevCur then
+                first, last, value = prevCur + 1, cur, 1
+                alpha = visual and visual.filledAlpha or (CP.filledAlpha or 1)
+            else
+                first, last, value = cur + 1, prevCur, 0
+                alpha = visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3)
+            end
+            if first < 1 then first = 1 end
+            if last > maxPower then last = maxPower end
+            local smoothInterp = visual and visual.smoothInterp
+            for i = first, last do
+                local bar = CP.bars[i]
+                if bar then CP_SetUnitPip(bar, value, smoothInterp, alpha) end
             end
         end
         local txt = CP.text
