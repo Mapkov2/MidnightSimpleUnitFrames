@@ -1709,13 +1709,16 @@ if M.RegisterSearchProvider then
     end)
 end
 
--- Reset: the default skin and look, and every row of Where it applies back to Same as default skin.
+-- Reset: the default skin and look, the icons' own shape, border and shadow, and every row of Where it applies back to Same as
+-- default skin.
+local RESET_STYLE = { "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor",
+    "styleShadowEnabled", "styleShadowSize", "styleShadowColor" }
 if M.RegisterPageResetProvider then
     M.RegisterPageResetProvider("msuf_icon_skins", {
         pages = { [PAGE] = true },
         canReset = function() return true end,
         warning = function()
-            return M.Tr("Resets the default icon skin, icon shapes, and sets every row of Where it applies back to Same as default skin.")
+            return M.Tr("Resets the default icon skin, icon shape, border and shadow, and sets every row of Where it applies back to Same as default skin.")
         end,
         reset = function()
             local skins = Skins()
@@ -1724,9 +1727,14 @@ if M.RegisterPageResetProvider then
             skins.WriteDefault("styleSkinColorOverride", false)
             skins.WriteDefault("styleSkinGloss", nil)
             skins.WriteDefault("styleSkinGlossColor", { 1, 1, 1, 0.12 })
+            local styles = MSUF.Defaults.Get("auras3", "shared").appearanceIconStyles
             for i = 1, #PRODUCTS do
-                Model.WriteSharedAppearanceValue(PRODUCTS[i].kind, "styleSkin", DEFAULT)
-                Model.WriteSharedAppearanceIconShape(PRODUCTS[i].kind, PRODUCTS[i].kind == "playerDefensives" and FOLLOW_PORTRAIT or RECTANGLE)
+                local kind = PRODUCTS[i].kind
+                -- What the factory leaves unset for Externals is cleared, so they follow Buffs again.
+                local style = styles[kind] or {}
+                for j = 1, #RESET_STYLE do Model.WriteSharedAppearanceValue(kind, RESET_STYLE[j], style[RESET_STYLE[j]]) end
+                Model.WriteSharedAppearanceValue(kind, "styleSkin", DEFAULT)
+                Model.WriteSharedAppearanceIconShape(kind, kind == "playerDefensives" and FOLLOW_PORTRAIT or RECTANGLE)
             end
             for i = 1, #CAST_SHAPE_ROWS do
                 if MSUF.Client.SupportsUnit(CAST_SHAPE_ROWS[i].unit) then

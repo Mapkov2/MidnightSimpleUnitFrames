@@ -74,6 +74,8 @@ local MENU = {
     "Castbar text follows All frames until this text gets its own color.",
     "Turns off Own text style on every unit and group scope, so they all use All frames again.", "Priority Frames alignment shift", "Standard",
     "%d / sec",
+    -- Icon Skins
+    "Resets the default icon skin, icon shape, border and shadow, and sets every row of Where it applies back to Same as default skin.",
     -- Search
     "Smart search", "Search examples", "Where is HP?", "Still indexing menu pages…", "Action", "MSUF menu",
     -- Unit frame home cards and their sections

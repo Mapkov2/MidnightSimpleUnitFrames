@@ -30,6 +30,129 @@ local function UnitInputs(world)
         end
     end
 end
+-- Icon Skins' Reset page: the real page, toolbar button and apply. Every value of the section is changed for every icon type, then the page is reset.
+do
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    local menu = World.Open(root, client, { keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true,
+        tocMetadata = true, beforeCore = function(world)
+            World.InstallNativeUnitInputs(world)
+            local env = world.env
+            env.C_EncodingUtil = codec.New() -- the real factory profile: Forever's has an icon border
+            env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+                { __index = env.Enum })
+        end })
+    local m, popup = menu.M, nil
+    menu.env.StaticPopup_ShowCustomGenericConfirmation = function(data) popup = data end
+    assert(menu:OpenNativePage("icon_skins") ~= false)
+    menu:RunTimers()
+    m.cache.icon_skins.skinsUI.Show("look")
+    menu:RunTimers()
+    local A3, model = menu.core.MSUF_Auras3, m.AurasParts.Model
+    local SAVED = { "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor", "styleShadowEnabled",
+        "styleShadowSize", "styleShadowColor" }
+    local DRAWN = { "borderEnabled", "borderStyle", "borderThickness", "borderR", "borderG", "borderB", "borderA", "shadowEnabled",
+        "shadowSize", "shadowR", "shadowG", "shadowB", "shadowA" }
+    local function Shared() return m.EnsureDB().auras3.shared end
+    local function Text(value)
+        return type(value) == "table" and table.concat({ value[1], value[2], value[3], value[4] }, "/") or tostring(value)
+    end
+    local function Widget(id)
+        for _, field in ipairs(m.cache.icon_skins.skinsUI.custom.fields) do
+            local widget = field.widget
+            local control = widget._msuf2ControlId or (widget._msuf2CommandAction or {}).controlId
+            if control == "menu2.icon_skins.icon_skins.custom-look." .. id then return widget end
+        end
+        error("the page has no " .. id)
+    end
+    -- What the profile holds, the compiled icon style and the page's controls.
+    local function Look()
+        local look = {}
+        for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+            local drawn = A3.IconStylePreviewForKind(kind)
+            look[kind .. " shape"] = model.ReadSharedAppearanceIconShape(kind)
+            for _, key in ipairs(SAVED) do look[kind .. " " .. key] = Text(model.ReadSharedAppearanceValue(kind, key)) end
+            for _, key in ipairs(DRAWN) do look[kind .. " drawn " .. key] = Text(drawn[key]) end
+        end
+        look["border switch"] = tostring(Widget("border-enabled"):GetChecked() == true)
+        look["shadow switch"] = tostring(Widget("shadow-enabled"):GetChecked() == true)
+        look["thickness slider"] = Text(Widget("border-thickness"):GetValue())
+        return look
+    end
+    local wrong = {}
+    local function Same(where, want)
+        local now = Look()
+        for name, value in pairs(want) do
+            if now[name] ~= value then wrong[#wrong + 1] = ("%s: %s is %s, not %s"):format(where, name, now[name], value) end
+        end
+    end
+    local function Toggle(id)
+        Widget(id):Click("LeftButton")
+        menu:RunTimers()
+    end
+    local function Slide(id, value)
+        local slider = Widget(id)
+        slider:SetValue(value)
+        World.FireScript(slider, "OnValueChanged", value, true)
+        World.FireScript(slider, "OnMouseUp", "LeftButton")
+        menu:RunTimers()
+    end
+    local function Reset()
+        popup = nil
+        m.frame.status.resetPageButton:Click("LeftButton")
+        menu:RunTimers()
+        assert(popup, "the Icon Skins reset asks nothing")
+        popup.callback()
+        menu:RunTimers()
+    end
+
+    local new, border = Look(), client == "Forever"
+    for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+        assert(new[kind .. " styleBorderEnabled"] == tostring(border) and new[kind .. " styleShadowEnabled"] == "false",
+            kind .. ": not the border and shadow of a new " .. client .. " profile")
+    end
+    if not border then Toggle("border-enabled") end
+    Toggle("shadow-enabled")
+    Widget("border-style")._msuf2OnValueChanged("SHADOW")
+    menu:RunTimers()
+    Slide("border-thickness", 5)
+    Slide("border-alpha", 60)
+    Slide("shadow-size", 9)
+    Slide("shadow-alpha", 30)
+    if border then Toggle("border-enabled") end
+    -- The color picker's writes, and a type with a border of its own from its All frames part.
+    model.WriteAllSharedAppearanceColor("styleBorderColor", { 0, 0, 0, 1 }, 1, 0.5, 0.25)
+    model.WriteAllSharedAppearanceColor("styleShadowColor", { 0, 0, 0, 0.8 }, 0.25, 0.5, 1)
+    model.WriteSharedAppearanceValue("debuff", "styleBorderThickness", 7)
+    model.WriteAllSharedAppearanceIconShape("CIRCLE")
+    -- Settings of other pages in the same saved tables.
+    Shared().buffGroupIconSize, m.EnsureDB().auras3.perUnit.player.layout.buffGroupIconSize = 43, 41
+    m.IconSkinsPage.Apply()
+    menu:RunTimers()
+    m.SyncExternalHistoryState()
+    local own, steps = Look(), m.GetHistoryState().undoCount
+    for name, value in pairs(new) do assert(own[name] ~= value, name .. " was not edited") end
+
+    Reset()
+    Same("Reset page", new)
+    if not popup.text_arg1:find("border and shadow", 1, true) then wrong[#wrong + 1] = "the question does not name border and shadow" end
+    assert(m.GetHistoryState().undoCount == steps + 1, "the reset is not one undo step")
+    assert(m.Undo(), "the reset cannot be undone")
+    menu:RunTimers()
+    Same("Undo", own)
+    assert(m.Redo(), "the reset cannot be redone")
+    menu:RunTimers()
+    Same("Redo", new)
+    Reset()
+    Same("a second Reset", new)
+    assert(Shared().buffGroupIconSize == 43 and m.EnsureDB().auras3.perUnit.player.layout.buffGroupIconSize == 41,
+        "the Icon Skins reset took settings of other pages")
+    -- No factory profile gives External Defensives a shadow: they follow Buffs again. Forever's gives them a border of their own.
+    model.WriteSharedAppearanceValue("buff", "styleShadowSize", 3)
+    local follows = model.ReadSharedAppearanceValue("externals", "styleShadowSize")
+    if follows ~= 3 then wrong[#wrong + 1] = "External Defensives keep shadow size " .. tostring(follows) end
+    table.sort(wrong)
+    assert(#wrong == 0, "Icon Skins\n" .. table.concat(wrong, "\n"))
+end
 local mw = World.Open(root, client, { open = false, keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = UnitInputs })
 local M = mw.M
