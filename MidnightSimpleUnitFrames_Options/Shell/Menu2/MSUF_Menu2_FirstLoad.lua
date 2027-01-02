@@ -33,6 +33,8 @@ end
 
 local function InvalidateHomeCache()
     M.InvalidatePage("home")
+    -- The search offers the controls of the scene the dashboard builds next.
+    M.InvalidateSearchProvider()
 end
 
 local function InvalidateHome()
@@ -897,7 +899,11 @@ local function BuildUnitFrameSetup(ctx)
     return true
 end
 
+-- The setup stands in for every dashboard card while it is shown.
+function M.DashboardShowsSetup()
+    return setupRequested or ShouldShow(Lifecycle())
+end
 function M.BuildFirstLoadDashboardScene(ctx)
-    if setupRequested or ShouldShow(Lifecycle()) then return BuildUnitFrameSetup(ctx) end
+    if M.DashboardShowsSetup() then return BuildUnitFrameSetup(ctx) end
     return false
 end

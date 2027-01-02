@@ -888,11 +888,12 @@ function M.RegisterSearchAvailability(name, isAvailable)
     return true
 end
 
+-- The dashboard builds either the setup or its cards: a control of the other one has nothing to open.
 local function FirstLoadSetupAvailable(pageKey, _, rec)
     if pageKey ~= "home" then return true end
     local controlId = Search.StaticIndex.TargetField(rec, "controlId") or ""
-    if not controlId:find("^menu2%.home%.first_load_6%.") then return true end
-    return not MSUF.FirstLoad6:IsTerminal()
+    if controlId == "" then return true end
+    return (controlId:find("^menu2%.home%.first_load_6%.") ~= nil) == M.DashboardShowsSetup()
 end
 local firstLoad = MSUF.FirstLoad6
 if firstLoad then
