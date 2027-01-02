@@ -736,6 +736,131 @@ for _, attached in ipairs({ true, false }) do
     end
 end
 
+-- A pet wears its owner's class, but only its own death and connection gray it. The background matches the health colour,
+-- so it shows the status colour even while the bar is empty. `secret`: with health the addon cannot read.
+for _, secret in ipairs({ false, true }) do
+    local OWNER, GREY = "0.67 0.83 0.45", "0.35 0.35 0.35"
+    local pet, owner = { hp = 90, deadReads = 0 }, { class = "HUNTER" }
+    local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(world)
+        local e = world.env
+        e.MAX_BOSS_FRAMES, e.TotemFrame = 5, false
+        e.issecretvalue = function(value) return rawequal(value, HIDDEN_CLASS) or pet.secret ~= nil and rawequal(value, pet.secret) end
+        local function Answer(name, petRead, ownerRead)
+            local base = e[name]
+            e[name] = function(unit, ...)
+                if unit == "partypet1" then return petRead() end
+                if unit == "party1" and ownerRead then return ownerRead() end
+                return base(unit, ...)
+            end
+        end
+        Answer("UnitExists", function() return true end)
+        Answer("UnitIsConnected", function() return not pet.offline end, function() return not owner.offline end)
+        Answer("UnitIsPlayer", function() return false end, function() return true end)
+        Answer("UnitReaction", function() return 5 end)
+        Answer("UnitClass", function() return "WARRIOR", "WARRIOR", 1 end, function() return owner.class, owner.class, 3 end)
+        Answer("UnitHealth", function() return pet.secret or pet.hp end)
+        Answer("UnitHealthMax", function() return 100 end)
+        Answer("UnitIsDeadOrGhost", function()
+            pet.deadReads = pet.deadReads + 1
+            return pet.dead == true
+        end, function() return owner.dead == true end)
+        e.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
+        e.C_ClassColor = { GetClassColor = function(token)
+            assert(rawequal(token, HIDDEN_CLASS), "the native class colour lookup got another token")
+            return { GetRGB = function() return 0.11, 0.22, 0.33 end }
+        end }
+    end })
+    local party = w.GF.GetConf("party")
+    party.enabled, party.petsEnabled, party.barBgColorMode, party.gfBarMode = true, true, "match_health", "class"
+    w:SetRoster({ "player", "party1" })
+    local function Repaint()
+        w.GF.InvalidateCompiledSpecs("party")
+        w.GF.RefreshAll()
+        w:Event("GROUP_ROSTER_UPDATE")
+        w:RunTimers()
+    end
+    Repaint()
+    local header
+    for _, frame in ipairs(w.widgets.frames) do
+        if frame.frameName == "MSUF_GroupAdditional_Pets" then header = frame end
+    end
+    assert(header, "fixture: no pet header")
+    -- The client's pet header makes this button; it exists by UnitExists alone, also for a dead pet.
+    local bar = w.env.CreateFrame("Button", nil, header, "MSUF_GroupAdditionalUnitTemplate")
+    header:SetAttribute("child1", bar)
+    bar:SetAttribute("unit", "partypet1")
+    bar:Show()
+    Repaint()
+    local health = secret and "secret health: " or "readable health: "
+    local function Check(expected, what)
+        local back = ("%.2f %.2f %.2f"):format(bar.bg:GetVertexColor())
+        assert(Colour(bar) == expected and back == expected,
+            health .. what .. ": bar " .. Colour(bar) .. ", background " .. back .. ", expected " .. expected)
+    end
+    local function Event(event) bar:GetScript("OnEvent")(bar, event, "partypet1") end
+    local function Health(hp, dead)
+        pet.hp, pet.dead, pet.secret = hp, dead, secret and newproxy() or nil
+        Event("UNIT_HEALTH")
+    end
+    assert(bar.unit == "partypet1" and bar:IsVisible(), "fixture: the pet bar is not bound")
+    Check(OWNER, "a living pet is not in its owner's class colour")
+    Health(0, true)
+    Check(GREY, "a dead pet with a living owner")
+    Repaint()
+    Check(GREY, "a dead pet after a roster update")
+    Health(60, false)
+    Check(OWNER, "a revived pet")
+    Health(0, true)
+    Event("UNIT_NAME_UPDATE")
+    Health(60, false)
+    Check(OWNER, "a pet revived after an identity paint while dead")
+    Health(0, true)
+    pet.hp, pet.dead, pet.secret = 60, false, nil
+    Event("UNIT_HEALTH")
+    Check(OWNER, "a pet that died, revived with readable health")
+    -- Health of a living pet paints no colour, and asks for its death only while that health cannot be read.
+    local paints, set, reads = 0, bar.Health.SetStatusBarColor, pet.deadReads
+    bar.Health.SetStatusBarColor = function(...) paints = paints + 1 return set(...) end
+    for hp = 61, 70 do Health(hp, false) end
+    assert(paints == 0 and pet.deadReads - reads == (secret and 10 or 0),
+        health .. "living pet: " .. paints .. " colour writes, " .. (pet.deadReads - reads) .. " death reads in 10 health events")
+    Event("UNIT_NAME_UPDATE")
+    assert(paints == 0, health .. "an unchanged pet colour was written again")
+    bar.Health.SetStatusBarColor = nil
+    for _, field in ipairs({ "dead", "offline" }) do
+        owner[field] = true
+        Event("UNIT_NAME_UPDATE")
+        Check(OWNER, "a living pet whose owner is " .. field)
+        owner[field] = nil
+    end
+    pet.offline = true
+    Event("UNIT_CONNECTION")
+    Check(GREY, "a disconnected pet")
+    pet.offline = nil
+    Event("UNIT_CONNECTION")
+    Check(OWNER, "a reconnected pet")
+    -- The other bar modes never ask the owner.
+    party.gfBarMode = "unified"
+    Repaint()
+    local unified = Colour(bar)
+    assert(unified ~= OWNER, "fixture: the unified mode is not on")
+    Health(0, true)
+    Check(GREY, "a dead pet in the unified mode")
+    Health(60, false)
+    Check(unified, "a revived pet in the unified mode")
+    party.gfBarMode, owner.class = "class", HIDDEN_CLASS
+    Repaint()
+    assert(Colour(bar) == "0.11 0.22 0.33", health .. "a pet lost the native colour of its owner's hidden class: " .. Colour(bar))
+    owner.class = "HUNTER"
+    Event("UNIT_NAME_UPDATE")
+    Check(OWNER, "a pet whose owner's class is readable again")
+    -- Pet frames off: the bar listens to nothing.
+    party.petsEnabled = false
+    Repaint()
+    assert(not bar.unit and next(bar.events) == nil, health .. "a pet bar still listens with pet frames off")
+    assert(#w.eventErrors == 0 and #w.violations == 0, table.concat(w.eventErrors, "\n") .. table.concat(w.violations, "\n"))
+end
+
 -- R055B-3: first standalone build with own target included and all buttons already shown
 -- must start the 0.2 s target health ticker without waiting for a visibility transition.
 do

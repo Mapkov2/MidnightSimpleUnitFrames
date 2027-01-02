@@ -88,6 +88,29 @@ local function BossSampleNameColor(kind, class, text, common)
     return GF.ResolveFontColor(kind)
 end
 
+-- Status only: the class comes from the owner, so the pet's own identity is not read.
+local PET_STATUS = { health = { mode = "unified" } }
+
+-- A pet wears its owner's class, but only its own life and connection gray it. False: it is gone, paint its status.
+local function PaintOwnerClass(button, common, unit, owner, hp, event)
+    local state = common.RefreshUnitState(button, unit, PET_STATUS, event, hp)
+    if not state.exists or not state.connected or state.dead then return false end
+    local bar = button.Health
+    local r, g, b, native = common.DispatchClassColor(button, owner, true)
+    if native then
+        -- A hidden class: only the client may read its colour, so nothing is compared or cached.
+        local color = C_ClassColor and C_ClassColor.GetClassColor(r)
+        if color then
+            common.SetFillColor(bar, color:GetRGB())
+            bar._msufStatusR = nil
+            return true
+        end
+        r, g, b = common.ClassColor(nil)
+    end
+    common.ApplyStatusColor(bar, r, g, b)
+    return true
+end
+
 local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, event, skipNameColor)
     local spec = GF.GetCompiledSpec and GF.GetCompiledSpec(kind)
     local common = MSUF.UFBarTextCommon
@@ -100,7 +123,9 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
     if prefix == "healerMana" then r, g, b = .15, .35, .8
     elseif custom then r, g, b = button._msufCustomR, button._msufCustomG, button._msufCustomB
     elseif unit and common and common.ApplyHealthStatusColor then
-        common.ApplyHealthStatusColor(button.Health, button, health.mode == "class" and colorUnit or unit, hp, maxHP, nil, event)
+        if prefix ~= "pets" or health.mode ~= "class" or not PaintOwnerClass(button, common, unit, colorUnit, hp, event) then
+            common.ApplyHealthStatusColor(button.Health, button, unit, hp, maxHP, nil, event)
+        end
         r, g, b = button.Health:GetStatusBarColor()
         if MSUF.Client.CanUseColor and not MSUF.Client.CanUseColor(r, g, b) then
             if health.mode == "gradient" and common.GradientColor then
@@ -163,6 +188,8 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
     end
     -- Bar and background colours that follow the health value need the value path.
     button._msufValueColors = health.mode == "gradient" or health.backgroundColorMode == "health_gradient"
+    -- The death just painted stands in for an empty bar while the addon cannot read the health.
+    if prefix == "pets" and issecretvalue(hp) then button._msufEmpty = button._msufUnitState.dead end
 end
 
 -- Value path: bar values, then the colour where it follows the value, or when
@@ -195,6 +222,11 @@ local function PaintValue(button, event, revived)
     end
     if not hpChanged and not maxChanged and not revived then return end
     local empty = not hpSecret and hp == 0
+    -- Health the addon cannot read never equals 0: ask a pet's death state, unless its colour repaints on every event anyway.
+    if hpSecret and not button._msufValueColors and button._msufAdditionalPrefix == "pets" then
+        local dead = UnitIsDeadOrGhost(unit)
+        empty = issecretvalue(dead) ~= true and dead == true
+    end
     local flipped = empty ~= (button._msufEmpty == true)
     if button._msufValueColors or flipped or revived then
         button._msufEmpty = empty
