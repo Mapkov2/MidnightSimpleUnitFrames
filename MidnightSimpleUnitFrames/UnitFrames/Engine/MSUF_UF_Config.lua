@@ -1167,6 +1167,7 @@ local function CompileUnitPortrait(out, conf, general)
   out.portrait.modelInstanceCombat = out.key == "player" or out.key == "pet"
   out.portrait.classStyle = Shared.NormalizePortraitClassStyle(conf.portraitClassStyle)
   out.portrait.castSpellIcon = conf.portraitCastSpellIcon == true
+  out.portrait.crowdControl = conf.portraitCrowdControl == true
   out.portrait.clickable = conf.portraitClickable == true
   out.portrait.shape = Shared.NormalizePortraitShape(conf.portraitShape)
   out.portrait.blizzardElite = conf.portraitBlizzardElite == true

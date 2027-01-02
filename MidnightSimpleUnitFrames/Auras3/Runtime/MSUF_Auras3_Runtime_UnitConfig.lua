@@ -76,6 +76,11 @@ local function BuildUnitFrameConfig(unit, frameSpec)
     local auras = EnsureDB()
     local iconsEnabled = UnitAuraIconsEnabled(auras, unit)
     local customLanes, customEffects, targetDotEffects = CompileUnitCustomContainers(auras, unit, frameSpec)
+    local control = dependencies.LaneConfig.CompileCrowdControlPortrait(unit, frameSpec)
+    if control then
+        customLanes = customLanes or {}
+        customLanes.crowdControlPortrait = control
+    end
     local petSettings = unit == "pet" and A3.GetOwnPetHoTSettings()
     if petSettings then
         customLanes = customLanes or {}

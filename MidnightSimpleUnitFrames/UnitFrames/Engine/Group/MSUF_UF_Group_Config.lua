@@ -1393,6 +1393,7 @@ local function CompilePortrait(kind, conf, frameHeight)
     modelInstanceCombat = conf.portraitModelInstanceCombat == true,
     classStyle = Shared.NormalizePortraitClassStyle(conf.portraitClassStyle),
     castSpellIcon = conf.portraitCastSpellIcon == true,
+    crowdControl = conf.portraitCrowdControl == true,
     clickable = conf.portraitClickable == true,
     shape = shape,
     blizzardCorner = conf.portraitBlizzardCorner == true,

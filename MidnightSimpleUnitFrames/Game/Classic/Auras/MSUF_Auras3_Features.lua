@@ -596,6 +596,21 @@ local function EffectiveDisplays(auras, unit)
     return nil
 end
 
+-- Above the preset portrait lane (layers 0..30) including its countdown.
+local controlEntry = {
+    filters = { crowdControl = true },
+    placed = { max = 1, showStacks = false, showTooltip = false },
+}
+function Features.CompileCrowdControlPortrait(unit, frameSpec)
+    local portrait = frameSpec and frameSpec.portrait
+    if not (portrait and portrait.crowdControl and portrait.enabled) then return end
+    local lane = BaseLane(unit, "crowdControlPortrait", controlEntry, nil, nil, false, "CrowdControlPortrait")
+    lane = PortraitLane(lane, frameSpec, controlEntry, lane.kind, lane.rootKey)
+    lane.layer = 31 + (MSUF.UF.Layers.AURA_TEXT_LEVEL_OFFSET or 8)
+    Visuals.EnrichCustomLane(lane, controlEntry, frameSpec)
+    return lane
+end
+
 function Features.CompilePetHoTs(unit, entry, frameSpec)
     local lane = BaseLane(unit, "petHoTs", entry, nil, entry.spellIDs, true, "PetHoTs")
     lane.appearanceKind = "buff"

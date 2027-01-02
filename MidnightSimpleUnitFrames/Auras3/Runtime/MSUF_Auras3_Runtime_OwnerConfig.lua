@@ -18,11 +18,11 @@ local SensorStructuralSignature = dependencies.Signatures.SensorStructuralSignat
 local DISPEL_SENSOR_ORDER = { "dispelBorder", "purgeBorder", "dispelOverlay", "dispelCorner", "dispelSymbol", "debuffStripe" }
 A3._normalAuraLaneOrder = {
     "buff", "trackedBuff", "debuff", "external",
-    "custom1", "custom2", "custom3", "custom4", "defensivePortrait", "targetDotPortrait", "petHoTs",
+    "custom1", "custom2", "custom3", "custom4", "defensivePortrait", "targetDotPortrait", "petHoTs", "crowdControlPortrait",
 }
 local NORMAL_LANE_ROOT_KEYS = {
     "Buffs", "TrackedBuffs", "Debuffs", "Externals",
-    "CustomAuras1", "CustomAuras2", "CustomAuras3", "CustomAuras4", "DefensivePortrait", "TargetDotPortrait", "PetHoTs",
+    "CustomAuras1", "CustomAuras2", "CustomAuras3", "CustomAuras4", "DefensivePortrait", "TargetDotPortrait", "PetHoTs", "CrowdControlPortrait",
 }
 local EFFECT_ROOT_FIELDS = {
     "spellIndicators", "spellIndicatorsAssist", "spellIndicatorsHostile",
@@ -153,7 +153,8 @@ local function CombinedAuraBarOwner(cfg)
 end
 
 local function UsesSeparateOwner(lane, buff, debuff)
-    return lane and lane.enabled == true and lane ~= buff and lane ~= debuff
+    -- Portrait slots need their own holder as parent even on party frames.
+    return lane and lane.enabled == true and lane ~= buff and lane ~= debuff and lane.portraitOverlay ~= true
 end
 
 local function BuildGroupAuraOwner(cfg, assistMode, includeFixed, rootKey, spellRootOverride)
@@ -282,7 +283,7 @@ OwnerConfig.GetGroupSlotsRootConfig = GetGroupSlotsRootConfig
 local function IsShareableUnitLane(lane, joinedBuff, joinedDebuff, identityMode)
     return UsesSeparateOwner(lane, joinedBuff, joinedDebuff)
         and lane.identityCandidateMode == identityMode
-        and lane.portraitOverlay ~= true and lane.customPriority ~= true
+        and lane.customPriority ~= true
         and lane.weaponEnchants ~= true and not lane.pandemicFrameEffect
         and lane.kind ~= "petHoTs"
 end

@@ -2042,7 +2042,7 @@ end
 -- The part a row waits for: its own, while that part is off. The part's own switch row never waits for itself.
 local function OffPart(ui, item)
     local part = ui.homeRowPart[item]
-    if not part.presence or item == part.presence then return nil end
+    if not part.presence or item == part.presence or item.outsidePart then return nil end
     return M.UnitEditorRows.PartOff(ui, part) and part or nil
 end
 -- A part outside the frame (UnitEditorSections AddTimers) keeps its headings and rows live while the frame is off, and the cover over

@@ -185,6 +185,7 @@ function Shape.StampPortrait(cfg, shared, preset, portrait)
             use = "SHAPE"
         end
     end
+    if lanes.crowdControlPortrait then use = "PLACE" end
     if not use and (FollowsPortrait(shared, "buff") or FollowsPortrait(shared, "debuff")) then use = "SHAPE" end
     cfg.portraitUse, cfg.portraitKey = use, PortraitKey(use, portrait)
     return cfg
@@ -192,9 +193,18 @@ end
 
 local function MissesPortrait(unit)
     local frame = A3._runtimeFrames and A3._runtimeFrames[unit]
+    if not frame then
+        -- Enabling CC can be the first aura work for this frame.
+        local owner = MSUF.UF.frames and MSUF.UF.frames[unit]
+        local portrait = owner and owner.MSUFSpec and owner.MSUFSpec.portrait
+        return portrait and portrait.crowdControl == true and portrait.enabled == true or false
+    end
     local cfg = frame and (frame._msufA3State and frame._msufA3State.config or frame.Auras and frame.Auras._msufA3Config)
-    if not (cfg and cfg.portraitUse and frame.MSUFSpec) then return false end
-    return cfg.portraitKey ~= PortraitKey(cfg.portraitUse, frame.MSUFSpec.portrait)
+    local portrait = frame and frame.MSUFSpec and frame.MSUFSpec.portrait
+    if not portrait then return false end
+    local active = portrait.crowdControl == true and portrait.enabled == true
+    if active ~= (cfg ~= nil and cfg.lanes ~= nil and cfg.lanes.crowdControlPortrait ~= nil) then return true end
+    return cfg and cfg.portraitUse and cfg.portraitKey ~= PortraitKey(cfg.portraitUse, portrait) or false
 end
 
 --- True when a live frame of this unit scope shows auras built from another portrait than its spec has now. The spec is

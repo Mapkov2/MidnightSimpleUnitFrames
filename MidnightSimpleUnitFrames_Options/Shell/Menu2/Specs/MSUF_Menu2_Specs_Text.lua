@@ -894,6 +894,7 @@ local PORTRAIT_ROWS = {
             return math.floor(alpha * 100 + 0.5)
         end },
     { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", nil, "MSUF2_PORTRAIT_CAST_ICON", "active" },
+    { "portraitCrowdControl", "toggle", false, "Show crowd control in portrait", nil, "MSUF2_PORTRAIT_CC", "active" },
     { "portraitFlip", "toggle", false, "Flip portrait left to right", nil, "MSUF2_PORTRAIT_FLIP", "active" },
     { "portraitInnerShadow", "slider", 0, "Inset shadow strength", { 0, 100, 1 }, "MSUF2_PORTRAIT_SHADOW", "square",
         tip = "Darkens the inner edges of square portraits." },

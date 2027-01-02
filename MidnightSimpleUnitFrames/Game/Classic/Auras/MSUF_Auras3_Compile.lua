@@ -1503,6 +1503,14 @@ local function AddExtraLanes(cfg, extraLanes, extraOrder)
     end
 end
 
+local function AddControlPortrait(cfg, unit, frameSpec)
+    local control = Features.CompileCrowdControlPortrait(unit, frameSpec)
+    if control then
+        AddLane(cfg, "crowdControlPortrait", control)
+        cfg.enabled = true
+    end
+end
+
 local function ResolveGroupFrameConfig(frame, unit)
     if not frame then return nil end
     unit = unit or BindFrameUnit(frame)
@@ -1549,6 +1557,7 @@ local function ResolveGroupFrameConfig(frame, unit)
     end
     local extraLanes, extraOrder = Features.CompileGroupIndicatorLanes(frame, unit)
     AddExtraLanes(cfg, extraLanes, extraOrder)
+    AddControlPortrait(cfg, unit, spec)
     cfg.dispelCorners = spec and CompileDispelCorners(spec.cornerIndicators, spec.dispel,
         cfg.lanes.debuff and cfg.lanes.debuff.dispelTypeColors)
     cfg.enabled = cfg.enabled == true or cfg.dispelCorners ~= nil
@@ -1601,6 +1610,7 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         Features.ApplyAutoExclusions(cfg.lanes.buff, cfg.lanes.debuff, extraLanes, extraSource, unit)
         AddExtraLanes(cfg, extraLanes, extraOrder)
     end
+    AddControlPortrait(cfg, unit, frameSpec)
 
     local petSettings = unit == "pet" and A3.GetOwnPetHoTSettings()
     if petSettings then

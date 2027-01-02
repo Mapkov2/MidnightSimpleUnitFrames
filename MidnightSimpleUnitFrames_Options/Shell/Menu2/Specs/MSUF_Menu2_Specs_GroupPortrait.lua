@@ -220,6 +220,7 @@ local PORTRAIT = {
     { "portraitBgColorA", "slider", 0.85, "Background opacity", 0, 1, 0.05, on = Background, gate = "bg",
         beforeBind = function(control) M.UsePercentInput(control) end },
     { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", on = PortraitOn, gate = "portrait" },
+    { "portraitCrowdControl", "toggle", false, "Show crowd control in portrait", on = PortraitOn, gate = "portrait" },
 }
 -- The two rows that read and write by themselves: the side of an attached portrait and the size mode.
 local function PortraitOwn(env, key)

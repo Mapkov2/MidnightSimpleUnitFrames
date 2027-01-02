@@ -655,7 +655,7 @@ end
 
 local MANAGED_ROOT_KEYS = {
     "Buffs", "TrackedBuffs", "Debuffs", "Externals", "CustomAuras1",
-    "CustomAuras2", "CustomAuras3", "CustomAuras4", "DefensivePortrait", "TargetDotPortrait", "PetHoTs",
+    "CustomAuras2", "CustomAuras3", "CustomAuras4", "DefensivePortrait", "TargetDotPortrait", "PetHoTs", "CrowdControlPortrait",
     "GroupSlots", "GroupAuraFlow", "GroupAuraAssist", "GroupAuraHostile", "DispelSensor",
     "DispelSensorNeutral", "DispelSensorHostile", "UnitAuraNeutral", "UnitAuraAssist", "UnitAuraHostile",
     "DispelBorderSensor", "DispelOverlaySensor", "DispelCornerSensor",

@@ -226,6 +226,11 @@ local function ResolveGroupFrameConfig(frame, unit)
     -- inherited Cleanse borders must work with every aura icon lane and Dispel
     -- Overlay disabled; source.enabled only gates the icon lanes above.
     if type(unit) == "string" and unit ~= "" then
+        local control = dependencies.LaneConfig.CompileCrowdControlPortrait(unit, spec)
+        if control then
+            cfg.lanes.crowdControlPortrait = control
+            cfg.enabled = true
+        end
         local dispelBorder = CompileDispelSensor(unit, spec, true, "border")
         local dispelOverlay = CompileDispelSensor(unit, spec, true, "overlay")
         local dispelCorner = CompileDispelSensor(unit, spec, true, "corner")

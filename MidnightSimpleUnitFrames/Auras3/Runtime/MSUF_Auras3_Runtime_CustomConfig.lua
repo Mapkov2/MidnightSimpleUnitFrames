@@ -232,6 +232,8 @@ end
 local function ManagedLaneFrameLevel(parentFrame, lane)
     local parentLevel = parentFrame and parentFrame.GetFrameLevel and (parentFrame:GetFrameLevel() or 0) or 0
     if lane and lane.portraitOverlay == true then
+        -- Cover the other portrait icon's separate countdown while CC is active.
+        if lane.kind == "crowdControlPortrait" then return parentLevel + (FrameLayers.AURA_TEXT_LEVEL_OFFSET or 8) + 1 end
         -- Portrait auras are a replacement surface owned by the portrait
         -- holder, not an independent unit-frame overlay. Keep the proven
         -- parent-relative birth order: container/host on the holder plane,

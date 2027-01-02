@@ -20,6 +20,58 @@ local function LoadRuntime(name, ns)
     assert(loadstring(src, "@" .. name))("MidnightSimpleUnitFrames", ns)
 end
 
+-- A flow-only group still owns its defensive filter even without a slot array.
+-- Exercise the real identity refresh and presence factories with three owners.
+local function CheckCuratedPresence(report)
+    local ns, changes, paints = {}, 0, 0
+    local function Always() return true end
+    local function Never() return false end
+    local function Update() paints = paints + 1 end
+    local function Filter(_, lane) changes = changes + 1; return lane.changed end
+    local identity = { UnitAuraIdentityUnitHasOwners = Always, RefreshUnitAuraIdentityState = Never,
+        ContainerOwnsUnitAuraIdentityGate = Never }
+    local containers = { UpdateAuraGroupEffectiveFilters = Filter, UpdateAuraSlotEffectiveFilters = Filter,
+        NativeContainerVisible = Always }
+    local runtime = { Identity = identity, Presence = {}, IdentityRefresh = {}, Containers = containers,
+        NativeApply = { ReplaceIfStuck = Never } }
+    local cfg = { flowLane = {} }
+    local flow = { _msufA3GroupSlotsRoot = true, _msufA3NativeLaneConfig = cfg, UpdateAllAuras = Update }
+    local plain = { _msufA3NativeLaneConfig = {}, UpdateAllAuras = Update }
+    local other = { UpdateAllAuras = Update }
+    local a3 = { Runtime = runtime, SpellIndicators = {}, _directIdentityRefreshUnits = { party1 = true },
+        _directIdentityAuraContainers = { party1 = { [flow] = true, [plain] = true, [other] = true } } }
+    local deps = { Platform = {}, Identity = identity, Containers = containers }
+    for _, name in ipairs({ "Presence", "IdentityRefresh" }) do
+        LoadRuntime(name, ns)
+        deps[name] = ns.Auras3RuntimeFactories[name]("MidnightSimpleUnitFrames", ns, a3, {}, Never, deps)
+    end
+    local refresh = deps.IdentityRefresh.DirectIdentityRefreshUnitWithUnitAuraGate
+    cfg.flowLane._msufA3BigDefensiveFilter, cfg.flowLane.changed = true, true
+    assert(refresh("party1") and changes == 1 and paints == 2, "flow-only filter change repainted its owner")
+    cfg.slotLanes = { { _msufA3BigDefensiveFilter = true, changed = true }, {} }
+    cfg.flowLane.changed = false
+    assert(refresh("party1") and changes == 3 and paints == 4, "mixed slots skipped the flow or lost a change")
+    cfg.slotLanes = {}
+    assert(refresh("party1") and changes == 4 and paints == 7, "unchanged flow did not refresh")
+    cfg.slotLanes, cfg.flowLane._msufA3BigDefensiveFilter = nil, nil
+    for _ = 1, 24 do refresh("party1") end
+    local n, start = report and 2048 or 128, paints
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for _ = 1, n do refresh("party1") end
+    local bytes = (collectgarbage("count") - before) * 1024
+    collectgarbage("restart")
+    assert(paints - start == 3 * n and changes == 4, "identity refresh changed owner updates")
+    if report then
+        print(("curated presence: %d refreshes, %d owner updates, %.0f Lua bytes, %.3f B/refresh")
+            :format(n, paints - start, bytes, bytes / n))
+    end
+    assert(bytes < n * 4, "flow-only identity refresh allocated per update")
+end
+if arg[2] == "presence" then return CheckCuratedPresence(true) end
+CheckCuratedPresence(false)
+
 -- Realistic Blizzard CustomAuraButton + CustomAuraContainer double modeling:
 --  * FrameCreationBatchSize = 10, LIFO AcquireFrame = table.remove(available)
 --  * DenyTaintedAccessWhenAurasAreSecret sealing right after initializeFrame

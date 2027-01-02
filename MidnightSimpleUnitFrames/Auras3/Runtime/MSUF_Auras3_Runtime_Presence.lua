@@ -656,7 +656,7 @@ local function SyncCuratedBigDefensiveContainer(container)
     local changed = false
     if container._msufA3GroupSlotsRoot == true then
         local slotLanes = config.slotLanes
-        for i = 1, #(slotLanes or {}) do
+        for i = 1, slotLanes and #slotLanes or 0 do
             local lane = slotLanes[i]
             if lane and lane._msufA3BigDefensiveFilter then
                 changed = UpdateAuraSlotEffectiveFilters(container, lane) or changed

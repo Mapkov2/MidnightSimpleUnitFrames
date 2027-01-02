@@ -43,7 +43,7 @@ local COPY_POWER_BAR_FIELDS = WL [[
 --- unit_copy_semantics_smoke extracts the bound keys from the Visuals page source and
 --- fails when a new portrait control is missing here.
 local COPY_PORTRAIT_FIELDS = WL [[
-    portraitMode portraitSide portraitRender portraitClassStyle portraitCastSpellIcon portraitClickable portraitBlizzardElite
+    portraitMode portraitSide portraitRender portraitClassStyle portraitCastSpellIcon portraitCrowdControl portraitClickable portraitBlizzardElite
     portraitBlizzardCorner portraitBlizzardDirection portraitBlizzardStandaloneRing portraitShape
     portraitSizeMode portraitSizeOverride portraitWidth portraitHeight portraitOffsetX portraitOffsetY
     portraitZoom portraitPanX portraitPanY portraitModelRotation portraitPlacement portraitDetachedPoint portraitDetachedTo

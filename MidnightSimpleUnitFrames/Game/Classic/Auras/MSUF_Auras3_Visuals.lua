@@ -263,7 +263,7 @@ function V.EnrichCustomLane(lane, entry, frameSpec)
     -- The DoT lane on the portrait replaces it, so it takes the portrait's shape
     -- whatever shape the standalone DoT icons have, as on Retail
     -- (CompilePortraitAuraLane, Auras3/Runtime/MSUF_Auras3_Runtime_CustomConfig.lua).
-    if lane.kind == "targetDotPortrait" then own = Shape.FOLLOW_PORTRAIT end
+    if lane.kind == "targetDotPortrait" or lane.kind == "crowdControlPortrait" then own = Shape.FOLLOW_PORTRAIT end
     lane.iconShape = Shape.Resolve(own or placed.iconShape,
         frameSpec and frameSpec.portrait and frameSpec.portrait.shape)
     lane.iconZoom = Clamp(placed.iconZoom, 100, 100, 200)

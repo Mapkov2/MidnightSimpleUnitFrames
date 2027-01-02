@@ -152,7 +152,7 @@ function Rows.PartSwitchReason(ui, scope, setting)
     -- A home lists rows of several parts: each waits for its own part's switch.
     local part = ui.homeRowPart and ui.homeRowPart[setting] or ui.partByKey[ui.inspectedKey]
     local switch = part.presence
-    if not switch or switch == setting or not Rows.PartOff(ui, part) then return end
+    if not switch or switch == setting or setting.outsidePart or not Rows.PartOff(ui, part) then return end
     -- The switch is on the part in the sidebar. Its catalog name ("Visible", "Enable", ...)
     -- still identifies the link, but several parts can have that same name.
     local label = ui.mod.adapter.PartLabel

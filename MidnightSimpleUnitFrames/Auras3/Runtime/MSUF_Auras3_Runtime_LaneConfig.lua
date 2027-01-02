@@ -323,7 +323,21 @@ local function CompileGroupLane(unit, source, kind, portraitShape, shared, input
     return FinalizeLane(lane, sharedLane, inputs and inputs.signatures)
 end
 
+-- An independent single native slot leaves the normal debuff filters and the
+-- underlying portrait aura intact. Its visibility follows Blizzard's CC filter.
+local controlFilters = { debuffs = { crowdControl = true } }
+local controlStyle = { showStackCount = false, showTooltip = false }
+local function CompileCrowdControlPortrait(unit, frameSpec)
+    local portrait = frameSpec and frameSpec.portrait
+    if not (portrait and portrait.crowdControl and portrait.enabled) then return end
+    local lane = CompileUnitLane(unit, controlStyle, controlStyle, controlFilters,
+        "debuff", nil, nil, portrait.shape, controlStyle)
+    return A3.Runtime.CustomConfig.CompilePortraitAuraLane(lane, frameSpec, controlStyle,
+        "crowdControlPortrait", "CrowdControlPortrait", unit, true)
+end
+
 return {
+    CompileCrowdControlPortrait = CompileCrowdControlPortrait,
     CompileGroupLane = CompileGroupLane,
     CompileUnitLane = CompileUnitLane,
 }

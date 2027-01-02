@@ -1017,7 +1017,7 @@ local function PortraitConfiguredVisible(p)
   return alpha == nil or alpha > 0
 end
 
-ApplyClassPortrait = function(texture, unit, p, class, frame, force)
+ApplyClassPortrait = function(texture, unit, p, class, frame, force, classProbed)
   if p and not PortraitConfiguredVisible(p) then
     if frame then ModelPath.Drop(frame) end
     if texture then
@@ -1028,7 +1028,10 @@ ApplyClassPortrait = function(texture, unit, p, class, frame, force)
     end
     return
   end
-  class = class or BossPreviewClassToken(unit, frame) or ArenaPreviewClassToken(unit, frame) or UnitClassToken(unit)
+  if not class then
+    class = BossPreviewClassToken(unit, frame) or ArenaPreviewClassToken(unit, frame)
+      or (classProbed ~= true and UnitClassToken(unit) or nil)
+  end
   local frameUnit = frame and frame.MSUFUnitKey
   local classStyle = p and p.classStyle or "BLIZZARD"
   if texture
@@ -1040,10 +1043,9 @@ ApplyClassPortrait = function(texture, unit, p, class, frame, force)
     and texture._msufPortraitClassFlip == (p and p.flip == true) then
     return
   end
-  local key = BuildClassPortraitKey(unit, frame, p, class)
   local PM = MSUF and MSUF.PortraitMedia
   local visual
-  if PM and PM.ResolveClassPortrait then
+  if class and PM and PM.ResolveClassPortrait then
     visual = PM.ResolveClassPortrait(class, classStyle)
   end
   if type(visual) == "table" then
@@ -1064,7 +1066,7 @@ ApplyClassPortrait = function(texture, unit, p, class, frame, force)
   end
   if visual then
     if texture then
-      texture._msufPortraitKey = key
+      texture._msufPortraitKey = BuildClassPortraitKey(unit, frame, p, class)
       texture._msufPortraitClassReady = true
       texture._msufPortraitClassUnit = unit
       texture._msufPortraitClassFrameUnit = frameUnit
@@ -2295,7 +2297,7 @@ function Portrait.Update(frame, event, unit)
     frame._msufPortraitNeedsVisibleRefresh = nil
     frame._msufPortraitForceRefresh = nil
     class = UnitClassToken(unit)
-    ApplyClassPortrait(texture, unit, p, class, frame, force)
+    ApplyClassPortrait(texture, unit, p, class, frame, force, true)
   else
     if ShouldRefresh2DPortraitForEvent(event, identityVisual) then
       local changed, keyPrepared, preparedKey, preparedGuid, preparedExists

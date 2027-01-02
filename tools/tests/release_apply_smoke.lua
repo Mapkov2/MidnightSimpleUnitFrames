@@ -9,6 +9,7 @@ local secretValue
 local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit" or arg[3] == "name-strip", beforeBoot = function(harness)
     MenuWorld.ApplyCoreTocMetadata(harness.world)
     MenuWorld.InstallNativeUnitInputs(harness.world)
+    if arg[3] == "cc-portrait" then MenuWorld.InstallEmptyAuraContainer(harness.world) end
     if arg[3] == "edit" then
         -- Independent geometry checks: replacement preserves other anchors;
         -- TOP + LEFT constrains different axes and follows a moving parent.
@@ -121,6 +122,56 @@ local function Settle()
     mw:RunTimers()
     M.ApplyService.Flush()
     mw:RunTimers()
+end
+if arg[3] == "cc-portrait" then
+    local firstError = #boundaryErrors + 1
+    local target, saved = assert(ns.UF.GetFrame("target")), env.MSUF_DB.target
+    local function Config(frame)
+        if ns.Client.IsClassic then return frame._msufA3State and frame._msufA3State.config end
+        return frame.Auras and frame.Auras._msufA3Config
+    end
+    saved.portraitMode = "LEFT"
+    local function Toggle(scope, setting, enabled)
+        Rows.Show(mw, scope, setting)._msuf2CommandAction.set(enabled)
+        Settle()
+    end
+    local db = ns.MSUF_Auras3.EnsureDB()
+    local show, purge, dispel = db.showTarget, saved.purgeOutlineMode, saved.dispelOutlineMode
+    db.showTarget, saved.purgeOutlineMode, saved.dispelOutlineMode = false, "OFF", "OFF"
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    for i = 1, 2 do
+        if not ns.Client.IsClassic then
+            assert(not ns.MSUF_Auras3._runtimeFrames.target, "CC test needs a target without active aura lanes")
+        end
+        Toggle("target", "target.portraitCrowdControl", true)
+        assert(Config(target).lanes.crowdControlPortrait, "CC did not activate")
+        Toggle("target", "target.portraitCrowdControl", false)
+        local remaining = Config(target)
+        assert(not (remaining and remaining.lanes.crowdControlPortrait), "CC portrait survived disable")
+    end
+    db.showTarget, saved.purgeOutlineMode, saved.dispelOutlineMode = show, purge, dispel
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    assert(not Config(target).lanes.crowdControlPortrait)
+    local party = GF.GetConf("party")
+    local partyMode = party.portraitMode
+    M.GroupPageParts.Set("party", "portraitMode", "LEFT", "config")
+    Settle()
+    Toggle("party", "gf_party.portraitCrowdControl", true)
+    local cc = assert(Config(group).lanes.crowdControlPortrait, "missing party CC portrait")
+    assert(cc.unit == group.MSUFUnitKey and cc.max == 1 and cc.portraitOverlay, "party CC portrait owner")
+    if not ns.Client.IsClassic then
+        assert(group.Auras.CrowdControlPortrait and group.Auras.CrowdControlPortrait._msufA3ParentFrame == group.MSUFPortraitHolder,
+            "party CC slot must follow the portrait holder")
+    end
+    Toggle("party", "gf_party.portraitCrowdControl", false)
+    assert(not Config(group).lanes.crowdControlPortrait, "stale party CC portrait")
+    M.GroupPageParts.Set("party", "portraitMode", partyMode, "config")
+    Settle()
+    assert(#boundaryErrors < firstError, table.concat(boundaryErrors, "\n", firstError))
+    print("PASS apply:cc-portrait " .. flavor)
+    return
 end
 local function Edit(page, id, value, observe, expected)
     local widget, command = Widget(page, id)
@@ -1708,10 +1759,41 @@ Case("auras-on-the-portrait", function()
         Settle()
     end
     Dots("portrait", "RECTANGLE", "at the start")
+    local function Control(expected)
+        local lane = Config(target).lanes.crowdControlPortrait
+        assert((lane ~= nil) == expected, "CC portrait did not follow its switch and portrait visibility")
+        if not lane then return end
+        local portrait = target.MSUFSpec.portrait
+        assert(lane.max == 1 and lane.portraitOverlay and lane.showCooldownText and lane.showCooldownSwipe
+            and lane.buttonWidth == portrait.width and lane.buttonHeight == portrait.height
+            and lane.iconShape == (portrait.shape == "CIRCLE" and "CIRCLE" or "RECTANGLE"), "CC portrait geometry or timer")
+        if ns.Client.IsClassic then
+            assert(lane.harmful and lane.filterRequirements.crowdControl and not lane.includeSpellIDs, "CC membership")
+            local function IsControl(unit, id, filter)
+                return unit == "target" and id == 12 and filter == "HARMFUL|CROWD_CONTROL"
+            end
+            local match = ns.MSUF_Auras3.ClassicFeatures.MatchAura
+            assert(match(lane, "target", { auraInstanceID = 12 }, IsControl)
+                and not match(lane, "target", { auraInstanceID = 13 }, IsControl), "ordinary debuff replaced the portrait")
+        else
+            assert(lane.nativeFilter == "HARMFUL|CROWD_CONTROL" and not lane.candidateFilters, "CC native filter")
+            local level = ns.MSUF_Auras3.Runtime.CustomConfig.ManagedLaneFrameLevel
+            local dots = Config(target).lanes.targetDotPortrait
+            if dots then
+                local holder = assert(target.MSUFPortraitHolder)
+                assert(level(holder, lane) > level(holder, dots) + (ns.UF.Layers.AURA_TEXT_LEVEL_OFFSET or 8), "CC below DoT timer")
+            end
+        end
+    end
+    Control(false)
+    Portrait("portraitCrowdControl", true)
+    Control(true)
+    Dots("portrait", "RECTANGLE", "under crowd control")
     Portrait("portraitSizeOverride", 64)
     Dots("portrait", "RECTANGLE", "after the portrait size")
     Portrait("portraitShape", "CIRCLE")
     Dots("portrait", "CIRCLE", "after the portrait shape")
+    Control(true)
     Portrait("portraitSizeOverride", 0)
     local width = target.MSUFSpec.portrait.width
     M.UnitFrameSize.Write({ key = "target" }, "h", saved.height + 20)
@@ -1720,8 +1802,12 @@ Case("auras-on-the-portrait", function()
     Dots("portrait", "CIRCLE", "after the frame height")
     Portrait("portraitMode", "OFF")
     Dots("bar", nil, "after the portrait went off")
+    Control(false)
     Portrait("portraitMode", "RIGHT")
     Dots("portrait", "CIRCLE", "after the portrait came back")
+    Control(true)
+    Portrait("portraitCrowdControl", false)
+    Control(false)
     -- Copy to... with Status icons repaints those at once and refills the frame's spec before the auras are asked.
     local focus = env.MSUF_DB.focus
     local look = { focus.portraitMode, focus.portraitSizeOverride, focus.portraitSizeMode, focus.portraitShape }
@@ -2836,6 +2922,7 @@ Case("all-frames-looks", function()
         and again.target.pictures[1].cast:GetReverseFill(), "cached overview did not repaint")
     for _, field in ipairs(before) do field[1][field[2]] = field[3] end
 end)
+
 Case("all-frames-sample", function()
     local ui = Rows.Open(mw, "all frames")
     local sample = assert(ui.sharedSample)
