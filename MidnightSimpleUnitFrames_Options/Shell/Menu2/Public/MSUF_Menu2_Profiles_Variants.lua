@@ -6,7 +6,8 @@ local FILE="Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua"
 local P={}
 M.ProfileVariantPage=P
 local selected,editorBar
-local editorRevision=0
+-- Counts replaced profile data, and per draft owner ("sync", "variants") what its editor saved or chose.
+local editorRevisions={all=0,sync=0,variants=0}
 -- A saved schema that fails validation (a newer import, too many variants, a
 -- tightened rule) must never look empty: the page names the error and every write
 -- refuses with it, so the next Create or Delete cannot replace the saved variants.
@@ -29,24 +30,30 @@ end
 -- Editor refreshers are replaced as a selection changes; the page and each
 -- semantic row survive. Unsaved drafts survive ordinary value refreshes.
 -- readStamp(editor,drawn) names what else a drawing shows; a new stamp alone draws again with keepDraft set, false draws nothing.
-function P.Editor(state,draw,readStamp)
-    local ctx=setmetatable({refreshers={},_msuf2RefresherFns={},_msuf2RefresherKeys={}}, {__index=state.ctx})
+-- draftOwner names the saved table an unsaved draft belongs to: only its own changes may replace the draft.
+function P.Editor(state,draw,readStamp,draftOwner)
+    local ctx=setmetatable({refreshers={},_msuf2RefresherFns={},_msuf2RefresherKeys={},draftOwner=draftOwner}, {__index=state.ctx})
     local editor=setmetatable({ctx=ctx}, {__index=state})
     function ctx:AddRefresher(fn) M.AddRefresher(self,fn) end
     local revision,db,schema,groups,profile,recording,stamp
     local function Refresh()
         local current=M.EnsureDB()
         local sync=MSUF_GlobalDB and MSUF_GlobalDB.global
-        local currentGroups=sync and sync.profileSyncGroups
-        local currentRecording=Variants.RecordingName()
+        local currentGroups=draftOwner~="variants" and sync and sync.profileSyncGroups or nil
+        local currentSchema=draftOwner~="sync" and current.profileVariants or nil
+        local currentRecording=draftOwner~="sync" and Variants.RecordingName() or nil
+        local editorRevision=editorRevisions.all
+        for owner,count in pairs(editorRevisions) do
+            if owner~="all" and (not draftOwner or owner==draftOwner) then editorRevision=editorRevision+count end
+        end
         local currentStamp=readStamp and readStamp(editor,stamp)
         if currentStamp==false then return end
-        local replaced=revision~=editorRevision or db~=current or schema~=current.profileVariants or groups~=currentGroups
+        local replaced=revision~=editorRevision or db~=current or schema~=currentSchema or groups~=currentGroups
             or profile~=MSUF_ActiveProfile or recording~=currentRecording
         if replaced or stamp~=currentStamp then
             editor.keepDraft,stamp=not replaced,currentStamp
             editor.profileChanged=db~=current or profile~=MSUF_ActiveProfile
-            revision,db,schema,groups=editorRevision,current,current.profileVariants,currentGroups
+            revision,db,schema,groups=editorRevision,current,currentSchema,currentGroups
             profile,recording=MSUF_ActiveProfile,currentRecording
             wipe(ctx.refreshers)
             wipe(ctx._msuf2RefresherFns)
@@ -132,13 +139,14 @@ function P.Row(ctx,section,row)
     if widget._msuf2LabelHit then widget._msuf2LabelHit:Show() end
     return widget
 end
-function P.Dirty()
-    editorRevision=editorRevision+1
+function P.Dirty(draftOwner)
+    draftOwner=draftOwner or "all"
+    editorRevisions[draftOwner]=editorRevisions[draftOwner]+1
     local entry=M.cache.profiles
     if entry then entry._msuf2RefreshRevision=nil end
 end
 function P.Refresh(ctx)
-    P.Dirty()
+    P.Dirty(ctx and ctx.draftOwner)
     M.ProfileSearch.Refresh()
     P.EditorBar(ctx)
     if M.RebuildPageKeepingScroll("profiles") then return end
@@ -442,7 +450,7 @@ local function DrawVariants(state,specs)
 end
 function P.Build(state,specs)
     if not Variants then return end
-    P.Editor(state,function(editor) DrawVariants(editor,specs) end)
+    P.Editor(state,function(editor) DrawVariants(editor,specs) end,nil,"variants")
 end
 local function TransportShell(section) M.ControlSchema.Section(section,"profiles") end
 function P.Transport(state)
@@ -466,5 +474,5 @@ end
 
 M.ProfileSearch.RegisterSelector("variant",function(name)
     selected=name
-    P.Dirty()
+    P.Dirty("variants")
 end)

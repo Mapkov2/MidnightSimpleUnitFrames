@@ -177,4 +177,103 @@ do -- The two window sizes keep separate controls for the same workbench drafts.
     assert(shown == "Third" and V.RecordingName() == shown and db.profileVariants.entries[2].name == shown)
 end
 
+do -- Unsaved sync group and variant choices stay until their own editor saves or chooses another entry.
+    local Menu = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local ui = Menu.Open(root, arg[2] or "Mainline", { page = "profiles", clientScriptBindings = true, nativeButtonLifecycle = true,
+        tocMetadata = true, beforeCore = function(world)
+            Menu.InstallNativeUnitInputs(world)
+            world.env.UIParent:SetSize(1920, 1080)
+            world.env.GetPhysicalScreenSize = function() return 1920, 1080 end
+        end })
+    local M, env, W = ui.M, ui.env, ui.core.ProfileWorkbench
+    local TOOL = "menu2.profile.tools.profiles."
+    local function Settle() for _ = 1, 3 do ui.world.widgets:AdvanceTime(.5) ui:RunTimers() end end
+    local function Row(sectionKey, key)
+        local section = assert(M.cache.profiles.sections[sectionKey], sectionKey)
+        local entry = section._msuf2CollapsibleEntry
+        if not entry.open then entry.header:Click() Settle() end
+        M.Widgets.EnsureSectionContent(section)
+        local row = assert(section._msuf2ProfileRows[key], key)
+        assert(row.used, key)
+        return row.widget
+    end
+    local function Click(sectionKey, key) Row(sectionKey, key):Click() Settle() end
+    --- Chooses `value`, or without one any entry that is not chosen yet.
+    local function Pick(sectionKey, key, value)
+        local picker = Row(sectionKey, key)
+        local now = picker:GetValue()
+        picker:Click()
+        for _, option in ipairs(ui.world.widgets.frames) do
+            local offered = option._msuf2Owner == picker and option:IsVisible() and option._msuf2Value
+            if offered and (offered == value or value == nil and offered ~= now) then
+                option:Click()
+                Settle()
+                assert(picker:GetValue() == offered, key .. " did not take the choice")
+                return
+            end
+        end
+        error(key .. " offers no " .. tostring(value))
+    end
+    local function Create(sectionKey, field, button, text)
+        local input = Row(sectionKey, field)
+        input:SetFocus()
+        input:SetText(text)
+        Menu.FireScript(input, "OnTextChanged", true)
+        input:ClearFocus()
+        Click(sectionKey, button)
+    end
+    local function Cast() return Row("profiles_sync", "sync.module.castbars"):GetChecked() and true or false end
+    local function Where() return Row("profiles_variants", "variant.condition.context"):GetValue() end
+    Settle()
+    env.MSUF_DB.player.width, env.MSUF_DB.target.width = 281, 282
+    M.Refresh()
+    Settle()
+    for _, name in ipairs({ "G2", "G" }) do Create("profiles_sync", "sync.group.name", "button:sync.group.create", name) end
+    for _, name in ipairs({ "V2", "V" }) do Create("profiles_variants", "variant.name", "button:variant.create", name) end
+    Row("workbench_inspector", TOOL .. "inspector.select")
+    Row("workbench_versions", TOOL .. "version.save")
+    Row("workbench_display", TOOL .. "display.variant")
+    --- `cast` and `where`: which of the two drafts must survive the action.
+    local function Case(label, cast, where, action)
+        M.ProfileVariantPage.Dirty()
+        M.Refresh()
+        Settle()
+        assert(Cast() == false and Where() == "any", label .. ": does not start from the saved state")
+        Click("profiles_sync", "sync.module.castbars")
+        Pick("profiles_variants", "variant.condition.context", "raid")
+        assert(Cast() and Where() == "raid", label .. ": no draft")
+        action()
+        if cast then assert(Cast(), label .. " dropped the unsaved sync group choice") end
+        if where then assert(Where() == "raid", label .. " dropped the unsaved variant condition: " .. tostring(Where())) end
+    end
+    Case("an ordinary refresh", true, true, function() M.Refresh() Settle() end)
+    Case("choosing a changed setting", true, true, function()
+        local before = Row("workbench_inspector", "workbench.text.-92"):GetText()
+        local changes, other = W.Changes()
+        local shown = Row("workbench_inspector", TOOL .. "inspector.select"):GetValue()
+        for i, change in ipairs(changes) do
+            -- Two groups of settings can read the same, such as "3 settings".
+            if type(change.effective) ~= "table" and tostring(change.effective) ~= tostring(changes[shown].effective) then other = i break end
+        end
+        Pick("workbench_inspector", TOOL .. "inspector.select", assert(other))
+        assert(Row("workbench_inspector", "workbench.text.-92"):GetText() ~= before, "the inspector kept its old entry")
+    end)
+    Case("saving a restore point", true, true, function()
+        local count = #W.Points(true)
+        Click("workbench_versions", TOOL .. "version.save")
+        assert(#W.Points(true) == count + 1)
+        Pick("workbench_versions", TOOL .. "version.select", W.Points(true)[1].id)
+    end)
+    Case("choosing a display variant", true, true, function() Pick("workbench_display", TOOL .. "display.variant", "V") end)
+    Case("saving a display condition", true, false, function() Click("workbench_display", TOOL .. "display.save") end)
+    Case("choosing another variant", true, false, function() Pick("profiles_variants", "variant.select", "V2") end)
+    Pick("profiles_variants", "variant.select", "V")
+    Case("choosing another sync group", false, true, function() Pick("profiles_sync", "sync.group.select", "G2") end)
+    Pick("profiles_sync", "sync.group.select", "G")
+    Case("saving the sync group", true, true, function() Click("profiles_sync", "button:sync.group.save") end)
+    Click("profiles_sync", "sync.module.castbars")
+    Click("profiles_sync", "button:sync.group.save")
+    Case("saving the variant conditions", true, true, function() Click("profiles_variants", "button:variant.conditions.save") end)
+    assert(env.MSUF_DB.profileVariants.entries[2].conditions.context == "raid", "the variant condition was not saved")
+end
 print("profile_restore_normalize_smoke: current import normalization applied to saved legacy restore point")

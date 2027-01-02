@@ -256,7 +256,7 @@ local function ProfileSyncPageBuild(state)
     VariantPage.Editor(state,DrawSync,function(editor)
         editor.names=MSUF.Require("MSUF_GetAllProfiles",FILE)()
         return table.concat(editor.names,"\n")
-    end)
+    end,"sync")
 end
 M.ProfileSyncPage={Build=ProfileSyncPageBuild}
 function M.ProfileSyncPage.RebuildKeepingDraft()
@@ -278,5 +278,5 @@ end
 M.ProfileSearch.RegisterSelector("sync",function(name)
     selected=name
     selectedField=nil
-    VariantPage.Dirty()
+    VariantPage.Dirty("sync")
 end)

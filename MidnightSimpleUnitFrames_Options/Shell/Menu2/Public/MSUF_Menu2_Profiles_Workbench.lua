@@ -14,9 +14,19 @@ local function Refresh()
     M.ProfileVariantPage.Dirty()
     M.RequestRefresh(nil, "profile-workbench")
 end
-local function Result(ok, why)
+-- Choosing, filtering, paging and restore points replace no settings: only the workbench's own sections draw again, so
+-- unsaved drafts in the other profile editors stay.
+local drawRevision = 0
+local function DrawStamp() return drawRevision end
+local function Redraw()
+    drawRevision = drawRevision + 1
+    local profiles = M.cache.profiles
+    if profiles then profiles._msuf2RefreshRevision = nil end
+    M.RequestRefresh(nil, "profile-workbench")
+end
+local function Result(ok, why, refresh)
     if not ok then M.ShowStatusFeedback(M.Tr(tostring(why or "Action unavailable")), "danger", 6)
-    else Refresh() end
+    else (refresh or Refresh)() end
     return ok
 end
 local function Meta(id, classification)
@@ -134,14 +144,17 @@ end
 -- An import and the Suite save versions outside this section: the newest one's number tells that the list changed.
 local function TimelineStamp()
     local newest = W.Points(true)[1]
-    return newest and newest.id or 0
+    return (newest and newest.id or 0) .. ":" .. drawRevision
 end
 local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
     local name = Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name, SetName, BeginNameEdit)
     ctx:AddRefresher(function() RefreshDraft(name, state.name) end)
     Button(section, "Save restore point", "version.save", 20, -133,
-        function() Result(W.Checkpoint(state.name or M.Tr("Restore point"))) end)
+        function()
+            local ok, why = W.Checkpoint(state.name or M.Tr("Restore point"))
+            Result(ok, why, Redraw)
+        end)
     local values = { { value = 0, text = "Choose a restore point" } }
     local names = {}
     for _, point in ipairs(W.Points(true)) do
@@ -156,12 +169,16 @@ local function Timeline(ctx, section, width)
     -- Restore saves a checkpoint first; a deleted point is gone, so it asks.
     Button(section, "Delete restore point", "version.delete", 254, -184, function()
         local id = state.point
-        if not names[id] then return Result(W.DeletePoint(id)) end
+        local function Delete()
+            local ok, why = W.DeletePoint(id)
+            return Result(ok, why, Redraw)
+        end
+        if not names[id] then return Delete() end
         M.ShowPrompt("MSUF2_CONFIRM_DELETE_RESTORE_POINT", {
             text = M.Format("Delete restore point \"%s\"?", names[id]),
             accept = DELETE or M.Tr("Delete"),
             cancel = CANCEL or M.Tr("Cancel"),
-            onAccept = function() Result(W.DeletePoint(id)) end,
+            onAccept = Delete,
         })
     end)
 end
@@ -188,13 +205,6 @@ local function StartReview(review, page)
         SetDraftText(filterEdit, "")
         filterEdit._msuf2EditStartText = ""
     end
-end
--- Filtering and paging must not discard unsaved drafts in the other profile editors.
-local reviewRevision = 0
-local function ReviewStamp() return reviewRevision end
-local function RefreshReview()
-    reviewRevision = reviewRevision + 1
-    M.RequestRefresh(nil, "profile-workbench")
 end
 local function ReviewRows(ctx, section, width)
     local review = state.reviewPage == PAGE and state.review
@@ -226,15 +236,15 @@ local function ReviewRows(ctx, section, width)
         function(value)
             if value == state.changeQuery then return end
             state.changeQuery, state.changeStart = value, 1
-            RefreshReview()
+            Redraw()
         end, BeginFilterEdit)
-    Button(section, "Filter changes", "review.filter", 20, -201, RefreshReview)
+    Button(section, "Filter changes", "review.filter", 20, -201, Redraw)
     if count > REVIEW_SIZE then
         local function Turn(offset)
             local target = first + offset
             if not CurrentPage() or target < 1 or target > count then return end
             state.changeStart = target
-            RefreshReview()
+            Redraw()
         end
         local prev = Button(section, "Previous", "review.previous", 210, -201, function() Turn(-REVIEW_SIZE) end, 100, "ephemeral")
         local nextPage = Button(section, "Next", "review.next", 320, -201, function() Turn(REVIEW_SIZE) end, 100, "ephemeral")
@@ -254,7 +264,7 @@ local function ReviewRows(ctx, section, width)
         function(value)
             if not CurrentPage() or not visible[value] then return end
             picked, state.change = value, visible[value]
-            RefreshReview()
+            Redraw()
         end, 20, -249, width - 40)
     if M.Widgets.IsDropdownOpen(picker) then M.Widgets.CloseDropdown() end
     M.Widgets.SetControlEnabled(picker, count > 0)
@@ -265,20 +275,20 @@ local function ReviewRows(ctx, section, width)
             function()
                 if not CurrentPage() or state.change ~= change then return end
                 change.selected = not change.selected
-                RefreshReview()
+                Redraw()
             end, 220)
     end
     Button(section, "Keep positions", "review.positions", 20, -421,
-        function() W.Preserve(review, "positions", true) RefreshReview() end)
+        function() W.Preserve(review, "positions", true) Redraw() end)
     Button(section, "Keep fonts", "review.fonts", 220, -421,
-        function() W.Preserve(review, "fonts", true) RefreshReview() end)
+        function() W.Preserve(review, "fonts", true) Redraw() end)
     Button(section, "Select all changes", "review.all", 20, -461, function()
         for _, item in ipairs(review.changes) do item.selected = true end
-        RefreshReview()
+        Redraw()
     end)
     Button(section, "Clear selection", "review.none", 220, -461, function()
         for _, item in ipairs(review.changes) do item.selected = false end
-        RefreshReview()
+        Redraw()
     end)
     local apply = Button(section, "Apply selected changes", "review.apply", 20, -505, function()
         if state.review ~= review or (state.reviewPage == "profiles" and not ImportReviewValid()) then return end
@@ -316,7 +326,7 @@ end
 -- its last list, whatever changed, and reads the new one when it opens.
 local function InspectorStamp(editor, drawn)
     if drawn and not editor.section._msuf2CollapsibleEntry.open then return false end
-    return M._msuf2MenuDataRevision or 0
+    return (M._msuf2MenuDataRevision or 0) .. ":" .. drawRevision
 end
 local function Inspector(ctx, section, width)
     local changes, why = W.Changes()
@@ -332,7 +342,7 @@ local function Inspector(ctx, section, width)
     local selectChange = Drop(ctx, section, "Changed from factory defaults", "inspector.select", values,
         function() return state.inspected end, function(value)
             state.inspected, state.inspectedPath = value, nil
-            Refresh()
+            Redraw()
         end, 20, -30, width - 40)
     M.Widgets.SetControlDisabledReason(selectChange, why or "No changes")
     M.Widgets.SetControlEnabled(selectChange, hasChanges)
@@ -355,14 +365,14 @@ local function Accessibility(ctx, builder, width)
             state.preset = value
             if state.reviewPage == "opt_colors" and state.review then
                 state.review = nil
-                RefreshReview()
+                Redraw()
             end
         end, 20, -30, width - 40)
     Button(section, "Review accessibility changes", "accessibility.review", 20, -92, function()
         local review, why = W.Accessibility(state.preset)
         StartReview(review, "opt_colors")
         if not review then Result(false, why) end
-        RefreshReview()
+        Redraw()
     end, 250)
     Button(section, "Open live color preview", "accessibility.preview", 284, -92,
         function() M.SetMenuStateValue("colorsPainterCategory", "unit") M.RebuildPageKeepingScroll("opt_colors") end, 230)
@@ -397,7 +407,7 @@ local function DisplayStamp()
         state.displayNameDB, state.displayNameStartDB = nil, nil
         displayRevision = displayRevision + 1
     end
-    return displayRevision
+    return displayRevision .. ":" .. drawRevision
 end
 local function Display(ctx, section, width)
     local schema, schemaError = M.ProfileVariantPage.ReadSchema()
@@ -422,7 +432,7 @@ local function Display(ctx, section, width)
             state.aspect = BindDisplayBound(conditions[2], disp and disp.minAspect or 0)
             state.maxWidth = BindDisplayBound(conditions[3], disp and disp.maxWidth or 32000)
             state.maxAspect = BindDisplayBound(conditions[4], disp and disp.maxAspect or 8)
-            Refresh()
+            Redraw()
         end, 20, -30, width - 40)
     M.Widgets.SetControlDisabledReason(picker, schemaError or "Create variant")
     M.Widgets.SetControlEnabled(picker, available)
@@ -438,7 +448,8 @@ local function Display(ctx, section, width)
         local w, a = tonumber(state.width or "0"), tonumber(state.aspect or "0")
         local mw, ma = tonumber(state.maxWidth or "32000"), tonumber(state.maxAspect or "8")
         if not w or not a or not mw or not ma then return Result(false, "Enter a valid number.") end
-        Result(W.DisplayRule(state.variant, w, a, mw, ma))
+        local ok, why = W.DisplayRule(state.variant, w, a, mw, ma)
+        Result(ok, why, Redraw)
     end, 230)
     conditions = { minWidth, minAspect, maxWidth, maxAspect, save }
     M.Widgets.SetControlsDisabledReason(conditions, schemaError or (available and "Choose a profile variant." or "Create variant"))
@@ -492,7 +503,7 @@ function UI.Profiles(ctx, builder, width, part)
             -- Defer the builder's layout until both lists have the final order.
             local building = ctx._msuf2Building
             ctx._msuf2Building = true
-            Editor(ctx, builder, width, Import, nil, ReviewStamp)
+            Editor(ctx, builder, width, Import, nil, DrawStamp)
             ctx._msuf2Building = building
             if #builder.layoutEntries > slot then
                 table.insert(builder.layoutEntries, slot, table.remove(builder.layoutEntries))
@@ -521,14 +532,14 @@ function UI.ReviewImport(text, legacyRetailSource)
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
     StartReview(review, "profiles")
     if not review then return Result(false, line or why) end
-    RefreshReview()
+    Redraw()
     local page = M.cache.profiles
     if page and page.RefreshImportReview then page.RefreshImportReview() end
     return true
 end
 function UI.Colors(ctx, builder)
     PAGE = "opt_colors"
-    Editor(ctx, builder, math.max(520, builder.width or ctx.width or 640), Accessibility, nil, ReviewStamp)
+    Editor(ctx, builder, math.max(520, builder.width or ctx.width or 640), Accessibility, nil, DrawStamp)
 end
 -- Direct old page links remain useful.
 M.ALIASES.profile_tools = "profiles"
