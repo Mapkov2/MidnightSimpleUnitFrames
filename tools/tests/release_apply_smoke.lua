@@ -2511,6 +2511,63 @@ Case("all-frames-sample", function()
     Write(shared .. "text.right", "NONE")
     assert(not frame.hpText:IsShown() or frame.hpText:GetText() == "", "hidden health slot still has a label")
 end)
+-- On Classic the All frames aura samples wear the text colours a live button paints for the same aura.
+if ns.Client.IsClassic then Case("aura-sample-text-colors", function()
+    local A3, general, target = ns.MSUF_Auras3, env.MSUF_DB.general, assert(ns.UF.GetFrame("target"))
+    local Buttons, Tracked = A3._ClassicBackend.Buttons, A3.ClassicVisuals.TimerTracked
+    local ui = Rows.Open(mw, "all frames")
+    local function RGB(region)
+        local r, g, b = region:GetTextColor()
+        return ("%.2f/%.2f/%.2f"):format(r or -1, g or -1, b or -1)
+    end
+    local function Check(label, timer, stacks)
+        Settle()
+        ui.sharedSample:Refresh()
+        local config = assert(A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes.buff, "no live buff lane")
+        local lane = { config = config, frame = target, root = target, unit = "target", mine = {}, visibleByID = {} }
+        local live = Buttons.EnsureButton(lane, 1)
+        Buttons.UpdateButton(lane, live, "target", ui.sharedSample.auras[1].bench.samples[1])
+        assert(RGB(live.Cooldown) == timer and RGB(live.Count) == stacks,
+            label .. ": live timer " .. RGB(live.Cooldown) .. ", stacks " .. RGB(live.Count))
+        Buttons.HideButton(live)
+        for _, aura in ipairs(ui.sharedSample.auras) do
+            local button = aura.bench.buttons[1]
+            assert(RGB(button.Cooldown) == timer and RGB(button.Count) == stacks,
+                label .. ": " .. aura.kind .. " sample timer " .. RGB(button.Cooldown) .. ", stacks " .. RGB(button.Count)
+                .. ", live " .. timer .. ", " .. stacks)
+        end
+    end
+    local function Access(control)
+        local part, row = Rows.Find(ui, function(row) return row.control == "menu2.opt.colors.advanced." .. control end)
+        assert(row and ui:Reveal("all frames", part.key, row), "no row " .. control)
+        return M.EditorSpecs.RowAccess(row, "all frames")
+    end
+    general.useCustomFontColor, general.fontColor, general.aurasStackCountColor = false, "white", nil
+    general.aurasCooldownTextUseBuckets = false
+    A3.RefreshAll()
+    Check("default", "1.00/1.00/1.00", "1.00/1.00/1.00")
+    Access("api.set.global.font.color").set(1, 0, 0)
+    Check("red font", "1.00/0.00/0.00", "1.00/1.00/1.00")
+    general.aurasStackCountColor = { 0, 1, 0 }
+    A3.RefreshAll()
+    Check("saved green stacks", "1.00/0.00/0.00", "0.00/1.00/0.00")
+    local byTime = Access("auras.cooldown.color.by.time")
+    byTime.set(true)
+    Check("color by time, 2.7 s left", "1.00/0.55/0.10", "0.00/1.00/0.00")
+    -- Above the last threshold the visible sample crosses it on the shared timer driver.
+    general.aurasCooldownTextUrgentSeconds = 1
+    A3.RefreshAll()
+    Check("color by time, warning", "1.00/0.85/0.20", "0.00/1.00/0.00")
+    local cooldown = ui.sharedSample.auras[1].bench.buttons[1].Cooldown
+    assert(cooldown._msufA3BucketWanted == true, "a sample above its last threshold is not tracked")
+    A3.ClassicVisuals.RepaintCooldownBucket(cooldown, env.GetTime() + 2)
+    assert(RGB(cooldown) == "1.00/0.55/0.10" and not Tracked(cooldown), "the sample did not cross its last threshold")
+    byTime.set(false)
+    Check("color by time off", "1.00/0.00/0.00", "0.00/1.00/0.00")
+    for _, aura in ipairs(ui.sharedSample.auras) do
+        assert(not Tracked(aura.bench.buttons[1].Cooldown), aura.kind .. " sample still ticks with Color by time off")
+    end
+end) end
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")

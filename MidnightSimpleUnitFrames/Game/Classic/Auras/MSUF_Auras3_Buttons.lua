@@ -876,8 +876,12 @@ function Buttons.PaintSample(lane, button, sample)
     local cfg = lane.config
     ApplyButtonLayout(lane, button, sample.index)
     SetIcon(button, sample.icon)
-    if cfg.showCooldown then UpdateCooldown(button, button.Cooldown, "player", sample)
-    else HideCooldown(button, button.Cooldown) end
+    if cfg.showCooldown then
+        UpdateCooldown(button, button.Cooldown, "player", sample)
+        ApplyCooldownTextColor(button.Cooldown, cfg, sample)
+    else
+        HideCooldown(button, button.Cooldown)
+    end
     SetCount(button, cfg.showStacks and sample.applications)
     UpdateButtonVisual(lane, button, "player", sample)
     ShowButton(button)
