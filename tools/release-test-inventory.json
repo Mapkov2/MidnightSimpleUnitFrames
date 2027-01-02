@@ -2,6 +2,15 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/arena_prep_reset_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/blizzard_boss_container_ownership_smoke.lua",
       "phase": "runtime",
       "clients": [
