@@ -17,13 +17,15 @@ env.UnitExists = function(u) return live[u] end
 local restricted
 -- Health and power are secret for every unit on Retail.
 local secretValues
-local function Value(amount)
-    return function(u) if not live[u] then return 0 end return secretValues and secrets.New("number") or amount end
+-- A unit without health and power, such as a corpse or a warrior without rage.
+local drained
+local function Value(amount, current)
+    return function(u) if not live[u] or current and u == drained then return 0 end return secretValues and secrets.New("number") or amount end
 end
 env.UnitName = function(u) if live[u] then return restricted and secrets.New("string") or "Real" .. u end end
 env.UnitIsConnected = env.UnitExists
-env.UnitHealth, env.UnitHealthMax, env.UnitHealthPercent = Value(800), Value(1000), Value(80)
-env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Value(50), Value(100), Value(50)
+env.UnitHealth, env.UnitHealthMax, env.UnitHealthPercent = Value(800, true), Value(1000), Value(80, true)
+env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Value(50, true), Value(100), Value(50, true)
 env.UnitGetTotalAbsorbs, env.UnitHealthMissing = Value(40), Value(200)
 local withoutResource
 env.UnitHasPowerType = function(u) return live[u] == true and u ~= withoutResource end
@@ -883,6 +885,101 @@ for _, on in ipairs({ true, false }) do
 end
 EM2.State.Exit("save")
 settle()
+-- Percent texts skip a value they already wrote. The sample paints over them, so its release has to write again: a target
+-- at 0% before and after Edit Mode shows 0%, without waiting for a health or power event.
+do
+    local target, general = core.UF.frames.target, db.general
+    local PERCENT = { textLeft = "NONE", textCenter = "NONE", textRight = "PERCENT", powerTextLeft = "NONE",
+        powerTextCenter = "NONE", powerTextRight = "PERCENT", showPowerText = true, powerHideMissingResource = false }
+    local saved, savedByType = {}, general.colorPowerTextByType
+    for key, value in pairs(PERCENT) do saved[key], db.target[key] = db.target[key], value end
+    general.colorPowerTextByType = false
+    local function ApplyTarget()
+        core.UF.Config.Refresh()
+        assert(core.UF.Apply("target"))
+        settle()
+    end
+    ApplyTarget()
+    assert(target._msufTextRuntime.healthHotFromPercent and target._msufTextRuntime.powerHotFromPercent,
+        "the Target texts do not use the percent writers")
+    local wrong = {}
+    local function Expect(health, power, moment)
+        for _, text in ipairs({ { "health", target.hpTextRight, health }, { "power", target.powerTextRight, power } }) do
+            local shown = text[2]:GetText()
+            if shown ~= text[3] then
+                wrong[#wrong + 1] = ("%s: %s text %s, not %s"):format(moment, text[1], tostring(shown), text[3])
+            end
+        end
+    end
+    local function Pick(present, empty)
+        live.target, drained = present or nil, empty and "target" or nil
+        world:FireEvent("PLAYER_TARGET_CHANGED")
+        settle()
+    end
+    local function Open(motion)
+        assert(EM2.State.Enter("player"))
+        settle()
+        if motion then
+            assert(animation.SetEnabled(true, "edit_mode"))
+            driver:GetScript("OnUpdate")(driver, 0.1)
+        end
+        assert(target.hpTextRight:GetText() ~= "0%" and target.powerTextRight:GetText() ~= "0%", "no Target percent sample")
+    end
+    local function Close()
+        EM2.State.Exit("save")
+        settle()
+    end
+    for _, motion in ipairs({ false, true }) do
+        local how = motion and " (Motion)" or " (static)"
+        Pick(true)
+        Expect("80%", "50%", "control, live target" .. how)
+        Pick(true, true)
+        Expect("0%", "0%", "control, empty target" .. how)
+        Pick(false)
+        Open(motion)
+        Close()
+        Expect("0%", "0%", "exit without a target" .. how)
+        Pick(true, true)
+        Expect("0%", "0%", "same values after exit" .. how)
+        Pick(true)
+        Expect("80%", "50%", "control, changed values after exit" .. how)
+        Pick(true, true)
+        Pick(false)
+        Open(motion)
+        Pick(true, true)
+        Expect("0%", "0%", "same values in open Edit Mode" .. how)
+        Close()
+        Expect("0%", "0%", "same values, met in Edit Mode, after exit" .. how)
+        Pick(false)
+    end
+    if client == "Mainline" or client == "Forever" then
+        -- The client formats a secret into the text; the stub's string.format cannot.
+        local methods = world.widgets.Methods
+        local setFormattedText = methods.SetFormattedText
+        methods.SetFormattedText = function(self, ...)
+            if secretValues then return self:SetText(secrets.New("string")) end
+            return setFormattedText(self, ...)
+        end
+        Pick(true, true)
+        Pick(false)
+        Open(false)
+        secretValues = true
+        Pick(true)
+        Close()
+        for _, text in ipairs({ target.hpTextRight, target.powerTextRight }) do
+            assert(secrets.IsSecret(text:GetText()), "a secret Target percent kept the sample text")
+        end
+        secretValues = nil
+        Pick(true, true)
+        Expect("0%", "0%", "empty target after a secret one")
+        Pick(false)
+        methods.SetFormattedText = setFormattedText
+    end
+    assert(#wrong == 0, client .. ": a percent text kept its Edit Mode sample\n" .. table.concat(wrong, "\n"))
+    for key in pairs(PERCENT) do db.target[key] = saved[key] end
+    general.colorPowerTextByType = savedByType
+    ApplyTarget()
+end
 -- A boss or arena sample shows only what the options show, and the live opponent after it starts clean:
 -- the page preview and Edit Mode, with Motion, closed by hand, by combat, or by the opponent itself.
 do

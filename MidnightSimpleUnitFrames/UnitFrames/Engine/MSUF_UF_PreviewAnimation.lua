@@ -498,6 +498,9 @@ local function RefreshUnitFrameRuntimeAfterPreview(frame)
   local healthBar, powerBar = frame.hpBar, frame.targetPowerBar
   if healthBar then healthBar._msufMinMax, healthBar._msufHealthPercentUnit, healthBar._msufHealthValueUnit = nil, nil, nil end
   if powerBar then powerBar._msufMinMax, powerBar._msufPowerPercentValue, powerBar._msufPowerValueUnit = nil, nil, nil end
+  -- The text writers skip a value they wrote before the sample, so a unit at 0% would keep the sample's percent.
+  local rt = frame._msufTextRuntime
+  if rt then rt._msufGFHotHealthHP, rt._msufGFHotPower = nil, nil end
   local unit = frame.MSUFUnitKey
   local reason = RuntimeStopReason(frame)
 
