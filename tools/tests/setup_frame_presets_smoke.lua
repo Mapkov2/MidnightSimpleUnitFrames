@@ -1,6 +1,30 @@
 -- The Core preset picker, with a real factory profile and real compact imports.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
+-- Count execution separately from compiling the generated preset strings.
+-- No catalog entry should need assembling at load or on its first read.
+do
+    local state = root .. "/MidnightSimpleUnitFrames_Options/State/"
+    for _, file in ipairs({ "MSUF_SetupFramePresets.lua", "MSUF_Defaults_ModernDark.lua" }) do
+        for line in io.lines(state .. file) do
+            if #line > 160 then
+                local prefix = file == "MSUF_SetupFramePresets.lua" and "^local %w+" or "^MSUF%.MSUF_MODERN_DARK_PROFILE_COMPACT"
+                assert(line:match(prefix .. " = %[%[MSUF3:[%w+/=]+%]%]$"), "unexpected long line in " .. file)
+            end
+        end
+    end
+    local chunk = assert(loadfile(state .. "MSUF_SetupFramePresets.lua"))
+    local ns = { MSUF2 = {}, MSUF_FACTORY_DEFAULT_PROFILE_COMPACT = "base" }
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    chunk("MidnightSimpleUnitFrames_Options", ns)
+    local presets = ns.MSUF2.StandaloneFramePresets()
+    local delta = collectgarbage("count") - before
+    collectgarbage("restart")
+    assert(#presets > 1 and presets[1].compact == "base")
+    for i = 2, #presets do assert(presets[i].compact:sub(1, 6) == "MSUF3:", presets[i].key) end
+    assert(delta < 16, ("preset registration and first read allocated %.1f KiB"):format(delta))
+end
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local Emulator = dofile(root .. "/tools/tests/encoding_util_emulator.lua")
 local options = {

@@ -206,9 +206,9 @@ def generate(suite):
             files[defaults + "ForeverFactory.lua"] = factory_source(frames(suite, stem + "Forever", files), True)
             lines += [f"local {stem} = MSUF.MSUF_FACTORY_DEFAULT_PROFILE_COMPACT", ""]
         else:
-            lines.append(f"local {stem} = table.concat({{")
-            lines += [f"    [[{part}]]," for part in textwrap.wrap(data, 132)]
-            lines += ["})", ""]
+            # The compact profile is already a single base64 string. Emit it
+            # directly so opening Options never builds a table of fragments.
+            lines += [f"local {stem} = [[{data}]]", ""]
         rows.append(f'        {{ key = "{key}", name = {json.dumps(name)}, compact = {stem} }},')
     lines += ["function MSUF.MSUF2.StandaloneFramePresets()", "    return {", *rows, "    }", "end", ""]
     files["MidnightSimpleUnitFrames_Options/State/MSUF_SetupFramePresets.lua"] = "\n".join(lines).encode()
