@@ -3,6 +3,7 @@
 -- shows and a write keeps the same set.
 --   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
 --   Own.Learned(field)             true and what most frames use, once learned; false while not (never computes)
+--   Own.FactoryValue(field)        what the row shows in a new profile, the target of its resets
 --   Own.SLICE                      the values one frame may learn
 --   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
 --                                  scopes as the unit editor ("player") and the group editor ("party") name them
@@ -196,26 +197,27 @@ local function Offered(field, value)
     return false
 end
 
-local function Saved(field)
-    local saved = M.EnsureDB().general.frameDefaults
+local function Saved(field, db)
+    local saved = (db or M.EnsureDB()).general.frameDefaults
     return saved and saved[field.id]
 end
 -- The words of a text row's slots by the path of their mode, and the All frames word: the saved one, else what most frames use while
 -- most show Custom Text (mode), else none.
-local function ComputeWords(field, mode, modes)
+local function ComputeWords(field, mode, modes, db)
     local words, counts, order = {}, {}, {}
     M.FrameDefaults.Slots(field.word, function(_, path, word)
         path = path:match("^(.*)Custom$")
         words[path] = word
         if mode == "CUSTOMTEXT" and modes[path] == mode then Tally(counts, order, word) end
-    end)
-    return words, Saved(field.word) or Vote(counts, order, field.word.initial)
+    end, db)
+    return words, Saved(field.word, db) or Vote(counts, order, field.word.initial)
 end
 
 -- Every slot of a pushed field through FrameDefaults' own inspection: the All frames value, the own slots and the frames.
 -- Each slot votes with the value its frame shows (an unsaved one with what its page reads) and is own when that value is apart.
 -- Custom Text is one value with its word: another word is own, and the word's slot is own with its mode.
-local function ComputeField(field)
+-- db: the profile to inspect, the live one without it.
+local function ComputeField(field, db)
     local frames, byScope, values, custom = {}, {}, {}, false
     M.FrameDefaults.Slots(field, function(scope, path, value)
         custom = custom or value == "CUSTOMTEXT"
@@ -229,8 +231,8 @@ local function ComputeField(field)
         frame.paths[frame.total] = path
         values[path] = value
         if Offered(field, value) then Tally(frame.counts, frame.order, value) end
-    end)
-    local value = Saved(field)
+    end, db)
+    local value = Saved(field, db)
     if value == nil then
         local counts, order = {}, {}
         for _, frame in ipairs(frames) do
@@ -240,8 +242,8 @@ local function ComputeField(field)
         if value == NONE then value = nil end
     end
     local own, owned, words, word = {}, {}, nil, nil
-    if custom then words, word = ComputeWords(field, value, values)
-    elseif field.word then word = Saved(field.word) or field.word.initial end
+    if custom then words, word = ComputeWords(field, value, values, db)
+    elseif field.word then word = Saved(field.word, db) or field.word.initial end
     for _, frame in ipairs(frames) do
         for _, path in ipairs(frame.paths) do
             local slot = values[path]
@@ -358,6 +360,20 @@ function Own.Value(field)
     local entry = Entry(KeyOf(field))
     if field.wordOf then return entry.word end
     return entry.value
+end
+-- The value the row shows in a new profile: the same vote over the factory profile. A field's initial value is only the stand-in
+-- for a slot without any default. Kept for the session: the factory profile never changes.
+local factoryValues = {}
+function Own.FactoryValue(field)
+    local value = factoryValues[field.id]
+    if value ~= nil then return value end
+    local factory = M.UnitSectionsShared.FactoryProfile()
+    if not factory then return field.initial end
+    local entry = ComputeField(KeyOf(field), factory)
+    if field.wordOf then value = entry.word else value = entry.value end
+    if value == nil then value = field.initial end
+    factoryValues[field.id] = value
+    return value
 end
 function Own.Learned(field)
     local entry = Valid() and cache[KeyOf(field)]
@@ -538,10 +554,10 @@ function Own.SlotKind(setting)
     if field == M.TextSlotFontSizeKey("hp", setting.textSlot) then return "hp" end
     if field == M.TextSlotFontSizeKey("power", setting.textSlot) then return "power" end
 end
-function Own.SlotSize(scope, kind, key)
+function Own.SlotSize(scope, kind, key, db)
     local group = scope:match("^gf_(.+)")
-    if group then return M.EditorSpecs.GroupSlotSize(group, kind, key) end
-    return M.EditorSpecs.UnitSlotSize(scope, kind, key)
+    if group then return M.EditorSpecs.GroupSlotSize(group, kind, key, db) end
+    return M.EditorSpecs.UnitSlotSize(scope, kind, key, db)
 end
 function Own.Holds(scope)
     if M.UnitEditorOverrides.OwnsAny(scope) then return true end

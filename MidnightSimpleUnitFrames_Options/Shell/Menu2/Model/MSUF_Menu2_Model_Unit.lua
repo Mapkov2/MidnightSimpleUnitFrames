@@ -314,10 +314,13 @@ end
 local PORTRAIT_RENDER = VTP "2D=2D portrait|3D=3D portrait|CLASS=Class portrait"
 local PORTRAIT_SHAPES = VTP "SQUARE=Square|CIRCLE=Circle|ROUNDED=Rounded|DIAMOND=Diamond|SHIELD=Shield portrait|BLIZZARD=Blizzard ring"
 local PORTRAIT_BORDERS = VTP "NONE=No border|SOLID=Solid|CLASS_COLOR=Class color|REACTION=Reaction color|CUSTOM=Custom color"
-local function GetConf(unit)
+-- db: read that profile (the factory one) instead of the live one; it is never written.
+local function GetConf(unit, db)
+    if db then return db[unit] end
     return M.GetUnitDB(unit)
 end
-local function GetGeneral()
+local function GetGeneral(db)
+    if db then return db.general end
     return M.GetGeneralDB()
 end
 function UnitPage.GetBars()
@@ -388,8 +391,8 @@ function UnitPage.ReadBool(unit, key, default)
     return value and true or false
 end
 local statusColors = { levelIndicatorDifficultyColor = "levelIndicatorColorR", threatIndicatorColorCurve = "threatIndicatorColorR" }
-local function InheritedStatusBool(conf, key, default)
-    local g = GetGeneral()
+local function InheritedStatusBool(conf, key, default, db)
+    local g = GetGeneral(db)
     if g[key] ~= nil then return not not g[key] end
     local color = statusColors[key]
     if color then return conf[color] == nil and g[color] == nil end
@@ -479,14 +482,14 @@ function UnitPage.CurrentStatusSpec(unit)
     if spec then M.unitStatusSelection[unit] = spec.value end
     return spec
 end
-function UnitPage.ReadStatusBool(unit, key, default)
-    local conf = GetConf(unit)
+function UnitPage.ReadStatusBool(unit, key, default, db)
+    local conf = GetConf(unit, db)
     if conf[key] ~= nil then return not not conf[key] end
-    return InheritedStatusBool(conf, key, default)
+    return InheritedStatusBool(conf, key, default, db)
 end
-function UnitPage.ReadStatusNumber(unit, key, default, legacyKey)
-    local conf = GetConf(unit)
-    local g = GetGeneral()
+function UnitPage.ReadStatusNumber(unit, key, default, legacyKey, db)
+    local conf = GetConf(unit, db)
+    local g = GetGeneral(db)
     local value = tonumber(conf[key])
     if value == nil and legacyKey then value = tonumber(conf[legacyKey]) end
     if value == nil then value = tonumber(g[key]) end
@@ -494,9 +497,9 @@ function UnitPage.ReadStatusNumber(unit, key, default, legacyKey)
     if value == nil then value = default or 0 end
     return value
 end
-function UnitPage.ReadStatusString(unit, key, default, legacyKey)
-    local conf = GetConf(unit)
-    local g = GetGeneral()
+function UnitPage.ReadStatusString(unit, key, default, legacyKey, db)
+    local conf = GetConf(unit, db)
+    local g = GetGeneral(db)
     local value = conf[key]
     if (type(value) ~= "string" or value == "") and legacyKey then value = conf[legacyKey] end
     if type(value) ~= "string" or value == "" then value = g[key] end

@@ -252,13 +252,20 @@ end
 -- is the scope the schema resolves (Schema.ResolvePath, group = true), and menu_schema_setter_parity drives one control over every
 -- scope, so the write side of those three rows reads the scope at write time (their reads, and the unfrozen absorb row, use the row's group).
 local function Target(slotKey) return function() return "gf_" .. Page().CurrentScope() .. "." .. slotKey end end
+-- A group's value, or the one a given profile (the factory one) holds: GF.Val reads the live group tables only.
+local function GroupValue(group, key, db)
+    if not db then return Page().Val(group, key) end
+    local conf = db["gf_" .. group]
+    local value = conf and conf[key]
+    if value == nil then return MSUF.GF.GetDefault(group, key) end
+    return value
+end
 -- A unit's copy picker can ask for Party before the group editor's late rows have been registered.
-function Specs.GroupSlotSize(group, kind, key)
-    local gp = Page()
-    local value = tonumber(gp.Val(group, key, nil))
+function Specs.GroupSlotSize(group, kind, key, db)
+    local value = tonumber(GroupValue(group, key, db))
     if value and value > 0 then return value end
     for _, tab in ipairs(M.GroupBarsParts.TextValueTabs) do
-        if tab[1] == kind then return tonumber(gp.Val(group, tab[6], tab[7])) or tab[7] end
+        if tab[1] == kind then return tonumber(GroupValue(group, tab[6], db)) or tab[7] end
     end
 end
 -- Each builder returns the Schema row of one slot control and the rule that enables it; the slot is the one the setting names.

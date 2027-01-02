@@ -135,7 +135,10 @@ local function Changes(ui, part, collect, factory)
     for _, s in ipairs(Candidates(part, scope)) do
         local record, field = Parent(profile, s.savedKey)
         local value, default = record and rawget(record, field), s.factoryValue
-        if s.frameDefault then default = s.initial
+        if s.frameDefault then
+            -- Without a saved value the row follows its frames and has nothing to reset.
+            default = nil
+            if value ~= nil then default = M.FrameDefaultsOwn.FactoryValue(s) end
         elseif factory then default = Read(factory, s.savedKey) end
         local differs, access, effective = false
         if value ~= nil and default ~= nil then

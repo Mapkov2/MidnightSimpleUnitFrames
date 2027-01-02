@@ -75,23 +75,23 @@ end
 UP.ClearStatusSettings = ClearStatusSettings
 -- Native status rows keep their original input metadata and binding lifecycle.
 -- The physical family is declared before binding and follows the selected icon.
-function UP.ReadStatusSize(unit, spec)
+function UP.ReadStatusSize(unit, spec, db)
     local fallback = spec.defaultSize
     -- An unset text is drawn at the size of the frame's name, the four state texts two points above it (Config.Status).
-    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14)
-    elseif spec.nameSizeOffset then fallback = ReadStatusNumber(unit, "nameFontSize", 14) + spec.nameSizeOffset end
-    return ReadStatusNumber(unit, spec.size, fallback, spec.legacySize)
+    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14, nil, db)
+    elseif spec.nameSizeOffset then fallback = ReadStatusNumber(unit, "nameFontSize", 14, nil, db) + spec.nameSizeOffset end
+    return ReadStatusNumber(unit, spec.size, fallback, spec.legacySize, db)
 end
 
-function UP.StatusEnabled(unit, spec)
+function UP.StatusEnabled(unit, spec, db)
     if not spec then return false end
-    local conf = GetConf(unit)
-    local g = GetGeneral()
+    local conf = GetConf(unit, db)
+    local g = GetGeneral(db)
     local value = conf and conf[spec.show]
     if value == nil then value = g and g[spec.show] end
     if value ~= nil then return value and true or false end
     if spec.legacyShow and spec.legacyState then
-        local master = ReadStatusBool(unit, spec.legacyShow, true)
+        local master = ReadStatusBool(unit, spec.legacyShow, true, db)
         local states = g and type(g.statusIndicators) == "table" and g.statusIndicators or nil
         local state = states and states[spec.legacyState]
         if state == nil then state = spec.defaultShow end

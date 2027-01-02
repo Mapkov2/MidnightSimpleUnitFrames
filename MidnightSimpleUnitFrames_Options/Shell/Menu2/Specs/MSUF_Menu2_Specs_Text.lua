@@ -123,20 +123,20 @@ Specs.AddRow("unit.text.name.anchor", function(env)
             tip = Specs.Tip("Anchor", "Where the name is pinned on the frame and how it aligns. Dragging it in Preview offsets it from this point.") } }
 end)
 -- The size a text uses: the frame's own value, then the shared one, then the general font size.
-local function EffectiveSize(unit, key)
+local function EffectiveSize(unit, key, db)
     local UP = M.UnitPage
-    local value = tonumber(UP.GetConf(unit)[key])
+    local value = tonumber(UP.GetConf(unit, db)[key])
     if value ~= nil then return value end
-    local g = UP.GetGeneral()
+    local g = UP.GetGeneral(db)
     value = tonumber(g and g[key])
     if value ~= nil then return value end
     return tonumber(g and g.fontSize) or 14
 end
 Specs.UnitTextSize = EffectiveSize
-function Specs.UnitSlotSize(unit, kind, sizeKey)
+function Specs.UnitSlotSize(unit, kind, sizeKey, db)
     local UP = M.UnitPage
-    return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit), UP.GetGeneral(), sizeKey,
-        EffectiveSize(unit, KINDS[kind].sizeKey))
+    return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit, db), UP.GetGeneral(db), sizeKey,
+        EffectiveSize(unit, KINDS[kind].sizeKey, db))
 end
 Specs.AddRow("unit.text.name.size", function(env)
     local unit, UP = env.unit, M.UnitPage

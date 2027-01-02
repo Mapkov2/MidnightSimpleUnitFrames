@@ -106,14 +106,14 @@ end
 -- name size the shared one, its indicators the older or shared key, then their own default. A write compares the saved value.
 local function Shown(edit, field, scope, key, current, spec)
     if not edit.inspect then return current end
-    if field.slot then return M.FrameDefaultsOwn.SlotSize(scope, field.slot, key) end
-    if key == "nameFontSize" and not scope:find("^gf_") then return M.EditorSpecs.UnitTextSize(scope, key) end
-    if spec and key == spec.show then return M.UnitPage.StatusEnabled(scope, spec) end
+    if field.slot then return M.FrameDefaultsOwn.SlotSize(scope, field.slot, key, edit.db) end
+    if key == "nameFontSize" and not scope:find("^gf_") then return M.EditorSpecs.UnitTextSize(scope, key, edit.db) end
+    if spec and key == spec.show then return M.UnitPage.StatusEnabled(scope, spec, edit.db) end
     local name = spec and field.status
     if not name then return current end
-    if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec) end
+    if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec, edit.db) end
     local read = name == "Anchor" and M.UnitPage.ReadStatusString or M.UnitPage.ReadStatusNumber
-    return read(scope, key, spec["default" .. name], spec["legacy" .. name])
+    return read(scope, key, spec["default" .. name], spec["legacy" .. name], edit.db)
 end
 local function GroupChange(edit, field, scope)
     local key = field.alias or field.id
@@ -340,9 +340,9 @@ end
 local baselines = setmetatable({}, { __mode = "k" })
 
 -- force writes every slot (only: one saved path; frame: one frame, as FrameDefaultsOwn.Release does); inspect(scope, path,
--- value) reads each slot and writes nothing.
-local function Project(field, value, force, only, inspect, frame)
-    local db = M.EnsureDB()
+-- value) reads each slot of source (the live profile without one) and writes nothing.
+local function Project(field, value, force, only, inspect, frame, source)
+    local db = source or M.EnsureDB()
     local general = db.general
     local edit = { value = value, inspect = inspect, db = db, force = force, only = only, frame = frame, initial = field.initial,
         first = not general.frameDefaults or general.frameDefaults[field.id] == nil }
@@ -387,7 +387,7 @@ local function Project(field, value, force, only, inspect, frame)
     if word then defaults[field.word.id] = word end
 end
 Defaults.Project = Project
-function Defaults.Slots(field, visit) Project(field, nil, false, nil, visit) end
+function Defaults.Slots(field, visit, source) Project(field, nil, false, nil, visit, nil, source) end
 
 local function Resolve(env)
     local setting = env.setting
@@ -717,7 +717,7 @@ function Defaults.Reset(db)
     if loadStatus then loadStatus() end
     for id in pairs(values) do
         local field = fields[id]
-        if field then Project(field, field.initial) end
+        if field then Project(field, M.FrameDefaultsOwn.FactoryValue(field)) end
     end
     -- Keep each baseline so a group with a different factory value still follows the next edit.
     return function(key)

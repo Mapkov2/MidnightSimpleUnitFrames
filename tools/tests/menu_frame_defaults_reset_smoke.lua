@@ -1,7 +1,9 @@
--- "Reset" of an All frames part is carried out also when the value is released by it.
+-- "Reset" of an All frames part brings back what a new profile shows.
 --   lua5.1 tools/tests/menu_frame_defaults_reset_smoke.lua <repoRoot> <flavor>
--- Every pushed row whose value in a new profile is its initial one is changed, then the part is reset through its button and the
--- confirmation: the reset is not refused, each frame holds its former value again and the button has nothing left to do.
+-- Every pushed slider, switch and choice of a part is changed, then the part is reset through its button and the confirmation:
+-- each frame must hold the values of the untouched factory profile again, and the button must have nothing left to do. The same for the
+-- whole page in a session of its own. The expected values are what the rows showed before any edit: each reset finds its target after
+-- the edits only, as in the game.
 local root, flavor = (arg[1] or "."):gsub("/$", ""), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
@@ -20,18 +22,21 @@ local function NewSession()
     Own, prompt, following, parts, fresh = M.FrameDefaultsOwn, nil, {}, {}, {}
     M.ShowPrompt = function(_, spec) prompt = spec end
     ui = Rows.Open(mw, "all frames")
+    local found = {}
     for _, part in ipairs(ui.parts) do
         local fields = {}
         for _, setting in ipairs(part.settings) do
             if setting.frameDefault then
+                fields[#fields + 1] = setting
                 local value = Own.Value(setting)
                 fresh[setting] = value
-                if value == setting.initial then fields[#fields + 1] = setting end
+                found[value == false and "off" or value == 0 and "zero" or value == setting.initial and "initial" or "other"] = true
             end
         end
         if #fields > 0 then parts[#parts + 1] = { part = part, fields = fields } end
     end
     assert(#parts > 3, "All frames offers no pushed parts")
+    assert(found.off and found.zero and found.initial and found.other, "a new profile lacks an off, zero, initial or other value")
 end
 
 -- The slots that follow All frames. A switch has only two values, so an edit always meets the frames that own the other one.
@@ -96,9 +101,7 @@ for _, entry in ipairs(parts) do
         end
     end
     Settle(ui)
-    local differs = false
-    for _, field in ipairs(changed) do differs = differs or Own.Value(field) ~= fresh[field] end
-    if differs then
+    if #changed > 0 then
         edited = edited + #changed
         prompt = nil
         assert(ui.resetPart:IsShown(), part.key .. ": no Reset button after an edit")
@@ -117,4 +120,33 @@ for _, entry in ipairs(parts) do
     end
 end
 assert(edited > 60, "only " .. edited .. " rows were edited")
-print(("PASS %s: Reset of %d All frames parts (%d changed rows) is carried out"):format(flavor, #parts, edited))
+
+-- The whole page, with a word typed as Custom Text in every text slot.
+NewSession()
+local before, words = {}, 0
+for _, entry in ipairs(parts) do
+    for _, field in ipairs(entry.fields) do before[field] = Slots(field) end
+end
+for _, entry in ipairs(parts) do
+    for _, field in ipairs(entry.fields) do
+        local value = Other(field, fresh[field])
+        if field.word then
+            words = words + 1
+            field.writeLabel("typed")
+            assert(Own.Value(field) == "CUSTOMTEXT" and Own.Value(field.word) == "typed", field.id .. ": the typed word is not kept")
+        elseif value ~= nil then M.FrameDefaults.Project(field, value) end
+    end
+end
+assert(words == 6, "the page has " .. words .. " text slots")
+mw:RunTimers()
+M.FrameDefaults.Reset(M.EnsureDB())
+mw:RunTimers()
+for _, entry in ipairs(parts) do
+    for _, field in ipairs(entry.fields) do
+        assert(Own.Value(field) == fresh[field], ("%s / %s shows %s after the page reset, a new profile %s"):format(
+            entry.part.key, field.id, tostring(Own.Value(field)), tostring(fresh[field])))
+        assert(Slots(field) == before[field], entry.part.key .. " / " .. field.id .. ": the page reset left other values on the frames")
+        assert(not field.word or Own.Value(field.word) == "", field.id .. ": the page reset keeps the typed word")
+    end
+end
+print(("PASS %s: Reset of %d All frames parts (%d changed rows) brings back the new profile"):format(flavor, #parts, edited))
