@@ -331,6 +331,14 @@ local function BarGeometry(frame, hpBar, mode, followBar, height, offsetY)
   return width, vertical, texture, followBar, height, offsetY - (followBar._msufPredictionOffsetY or 0)
 end
 
+-- "Follow HP (overflow)" draws past the frame on purpose and stays unmasked, every other bar takes the frame's shape. Runs only where
+-- a bar is laid out anew; the element's apply announces it.
+local function NoteShape(frame, bar, free)
+  if bar._msufPredictionShapeFree ~= free then
+    bar._msufPredictionShapeFree, frame._msufPredictionShapeChanged = free, true
+  end
+end
+
 -- hot path: kept whole (perf rule)
 local function LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)
   local hpBar = frame.hpBar or frame.Health
@@ -434,6 +442,7 @@ local function LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, heig
     else
       bar:SetAllPoints(hpBar)
     end
+    NoteShape(frame, bar, mode == FOLLOW_HP_OVERFLOW)
     bar._msufPredictionMode = mode
     bar._msufPredictionReverse = reverse
     if bar._msufPredictionFollowBar and not followBar then hpBar._msufPredShieldOwner = nil end
@@ -580,6 +589,7 @@ local function LayoutHealAbsorbBar(frame, bar, levelOffset, hpReverse, mode, hei
         bar:SetPoint("BOTTOMRIGHT", hpTexture, "BOTTOMRIGHT", 0, offsetY)
       end
     end
+    NoteShape(frame, bar, false)
     bar._msufPredictionMode = nil
     bar._msufHealAbsorbAnchorTarget = hpTexture
     bar._msufHealAbsorbMode = mode

@@ -584,8 +584,16 @@ function GF.RebindGroupHotRuntime(frame)
   return nil
 end
 
-function GF.ApplyStructureSpec(frame, spec, reason, mask)
-  if UF.ApplySpec(frame, spec, reason or UNIT_STRUCTURE_REASON, mask or BASIC_GROUP_MASK) ~= true then return false end
+--- shapePass: the group shape callback, when the caller runs it after this apply. New prediction bars wait for it then.
+function GF.ApplyStructureSpec(frame, spec, reason, mask, shapePass)
+  if shapePass then frame._msufShapePassFollows = true end
+  local applied = UF.ApplySpec(frame, spec, reason or UNIT_STRUCTURE_REASON, mask or BASIC_GROUP_MASK)
+  if shapePass then
+    local waiting = frame._msufShapePassFollows
+    frame._msufShapePassFollows = nil
+    if applied ~= true and waiting == "prediction" then UF.Surface.OnVisualChanged(frame, waiting) end
+  end
+  if applied ~= true then return false end
   GF.RebindGroupHotRuntime(frame, spec)
   frame._msufGFRoleOverlayEnabled = spec.power.enabled
   -- A whole visual pass applied this compile: the next header scan has nothing left to build.
@@ -743,8 +751,9 @@ local function ApplyUnitFrame(frame, kind, unit, reason, applyMask, forceApply)
   end
 
   UF.AttachFrame(visual, { scope = "group" })
+  local rounded = Public.RoundedUF_OnGroupFrameApplied
   local applied = GF.ApplyStructureSpec(visual, spec,
-    reason == "UNIT_CHANGED" and UNIT_CHANGED_REASON or (reason or UNIT_STRUCTURE_REASON), applyMask or BASIC_GROUP_MASK)
+    reason == "UNIT_CHANGED" and UNIT_CHANGED_REASON or (reason or UNIT_STRUCTURE_REASON), applyMask or BASIC_GROUP_MASK, rounded)
   if applied ~= true then return false end
   MarkApplied(visual, kind, unit, spec)
   attrUnit[shell] = unit
@@ -754,7 +763,6 @@ local function ApplyUnitFrame(frame, kind, unit, reason, applyMask, forceApply)
   -- built after the startup pass (login roster races, later joins) must adopt
   -- them itself. The callback is nil while the module is disabled and defers
   -- to the regen edge in combat.
-  local rounded = Public.RoundedUF_OnGroupFrameApplied
   if rounded then rounded(visual, kind) end
   return true
 end

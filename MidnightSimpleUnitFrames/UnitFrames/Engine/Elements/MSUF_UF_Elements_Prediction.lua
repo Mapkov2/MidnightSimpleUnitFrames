@@ -1116,6 +1116,22 @@ local function ApplyHealAbsorbBar(frame, cfg, spec, bar)
   if cfg.healAbsorb ~= true then HideBar(bar) end
 end
 
+-- A new bar has no shape yet, and a bar that changes to or from "Follow HP (overflow)" needs the other one: it draws past the
+-- frame on purpose and stays unmasked. Refreshing this element alone ends in no shape pass, so the change is announced. Only
+-- the login's own batch shapes the bars after it. changed: this apply made the over-absorb glow, which needs its shape too.
+local function AnnounceShape(frame, changed)
+  if not changed and not frame._msufPredictionShapeChanged then return end
+  frame._msufPredictionShapeChanged = nil
+  if UF.spawned or not UF.Surface.batch then
+    -- A group apply that ends in the frame's shape pass needs no second one. It sends this on if it fails before that pass.
+    if frame._msufShapePassFollows == true then
+      frame._msufShapePassFollows = "prediction"
+    else
+      UF.Surface.OnVisualChanged(frame, "prediction")
+    end
+  end
+end
+
 function Prediction.Apply(frame, spec)
   local cfg = spec and spec.prediction or {}
   Prediction.Create(frame, spec)
@@ -1152,12 +1168,15 @@ function Prediction.Apply(frame, spec)
     VisibleFollowBar(cfg, frame.incomingHealBar, healMode),
     frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
   ApplyShieldStripes(frame.absorbBar)
+  local newGlow
   if cfg.absorb == true and (cfg.overAbsorbOverlay == true or cfg.fullHealthAbsorbStripe == true) then
+    newGlow = not frame.overAbsorbGlowBar
     PositionOverAbsorbGlow(frame, frame._msufPredictionHpReverse == true)
   else
     HideOverAbsorbGlow(frame)
   end
   ApplyHealAbsorbBar(frame, cfg, spec, frame.healAbsorbBar)
+  AnnounceShape(frame, newGlow)
 end
 
 local function SuspendPrediction(frame, preserveRuntime)

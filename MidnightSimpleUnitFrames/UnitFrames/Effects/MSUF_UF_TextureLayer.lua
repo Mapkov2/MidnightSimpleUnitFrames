@@ -2607,7 +2607,7 @@ UF.RegisterDecorator("TextureLayer", {
   OnVisualChanged = function(frame, event, unit)
     if event == "commit" then return RefreshUnitTextureLayers(unit) end
     if event == "layout" or event == "barAnchor" then return ApplyDecorator(frame) end
-    if (event == "healthFx" or event == "barGloss" or event == "tempMaxHealth") and frame and frame[BOUND] then
+    if (event == "healthFx" or event == "barGloss" or event == "tempMaxHealth" or event == "prediction") and frame and frame[BOUND] then
       return Artwork.FitTrack(frame, ConfForUnitKey(frame.MSUFUnitKey))
     end
     if event == "MSUF_COLOR_CHANGE" then RefreshClassColors(unit) end

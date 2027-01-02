@@ -561,13 +561,13 @@ local function SetupWantedHeaders(kind, enteringCombat)
   return true, success
 end
 
-local function ApplyFrameDirty(frame, kind, mask, reason, applyMask)
+local function ApplyFrameDirty(frame, kind, mask, reason, applyMask, shapePass)
   if not (frame and kind) then return nil end
   if not IsUnitToken(frame.MSUFUnitKey) then return nil end
   local spec = GF.CompileSpec(kind, frame, frame.MSUFUnitKey)
   if not spec then return false end
   applyMask = applyMask or (GF.ApplyMaskForDirtyMask and GF.ApplyMaskForDirtyMask(mask)) or Metadata.MASK_RUNTIME
-  return GF.ApplyStructureSpec(frame, spec, reason or "MSUF_GF_DIRTY", applyMask) == true
+  return GF.ApplyStructureSpec(frame, spec, reason or "MSUF_GF_DIRTY", applyMask, shapePass) == true
 end
 
 local function ApplyRefreshFrame(frame, _, frameKind, kind, mask, applyMask)
@@ -575,13 +575,11 @@ local function ApplyRefreshFrame(frame, _, frameKind, kind, mask, applyMask)
   -- Edit Mode's runtime observer refreshes these samples in the preview queue.
   -- Applying the live player first would flash their health on every member.
   if frame._msufGFIsPreviewFrame and MSUF_UnitEditModeActive == true then return nil end
-  local applied = ApplyFrameDirty(frame, frameKind, mask, "MSUF_GF_REFRESH_VISUALS", applyMask)
   -- Reused headers skip the adapter's initial shape pass. Rebind after the
   -- visual elements have set their textures, including a switch to square.
-  if applied and (applyMask == true or applyMask.Health or applyMask.Power) then
-    local rounded = MSUF.Public.RoundedUF_OnGroupFrameApplied
-    if rounded then rounded(frame, frameKind) end
-  end
+  local rounded = (applyMask == true or applyMask.Health or applyMask.Power) and MSUF.Public.RoundedUF_OnGroupFrameApplied
+  local applied = ApplyFrameDirty(frame, frameKind, mask, "MSUF_GF_REFRESH_VISUALS", applyMask, rounded)
+  if applied and rounded then rounded(frame, frameKind) end
   return applied
 end
 
