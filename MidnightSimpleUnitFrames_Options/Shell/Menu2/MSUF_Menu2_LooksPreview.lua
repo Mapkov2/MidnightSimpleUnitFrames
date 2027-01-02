@@ -106,6 +106,7 @@ local function PaintStack(cell, paint, members, width, height, frameH, on, above
     local offsetY = (height - frameH) / 2
     local resize = cell.memberW ~= width or cell.memberH ~= height
     cell.memberW, cell.memberH = width, height
+    local reach
     for index, member in ipairs(members) do
         local picture = pictures[index] or M.FramePicture.Create(cell, 1, 1)
         pictures[index] = picture
@@ -113,14 +114,19 @@ local function PaintStack(cell, paint, members, width, height, frameH, on, above
         -- Only the first picture is measured, relative to its own top. Keep
         -- existing anchors while painting and position each member once.
         if index == 1 and not picture.stackY then picture:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0) end
-        picture:Paint(paint, nil, 1, member or nil, offsetY)
+        local _, kept = picture:Paint(paint, nil, 1, member or nil, offsetY)
+        if index == 1 and kept then reach = cell.reach end
         picture:SetMuted(not on)
         picture:Show()
     end
     for index = #members + 1, #pictures do pictures[index]:Hide() end
-    local first, top = pictures[1], pictures[1]:GetTop()
-    local drawn = top and LooksPreview.DrawnTop(first.body, 6)
-    local over = math.max(above, drawn and math.ceil(drawn - top) or 0)
+    if not reach then
+        local first, top = pictures[1], pictures[1]:GetTop()
+        local drawn = top and LooksPreview.DrawnTop(first.body, 6)
+        reach = drawn and math.ceil(drawn - top)
+        cell.reach = reach
+    end
+    local over = math.max(above, reach or 0)
     local span = over + height + below
     cell.over = over
     for index = 1, #members do
@@ -142,15 +148,16 @@ local function PaintCells(view)
     for _, column in ipairs(COLUMNS[view.kind]) do
         local y, columnW, left = TOP, 0, 0
         for _, scope in ipairs(column) do
+            local supported = M.SupportsFrameScope(scope)
+                and (view.kind ~= "units" or not GROUPS[scope] or not M.LooksPage.Off("groups"))
+            local on = supported and IsOn(scope)
             local width, height, frameH, spec
-            if view.kind ~= "units" or not GROUPS[scope] or not M.LooksPage.Off("groups") then
+            -- A unit frame that is off has no place among all frames (only active frames show, as in the picture).
+            if supported and (view.kind ~= "units" or on) then
                 width, height, frameH, spec = M.FramePicture.Size(scope)
             end
             local cell = view.cells[scope]
-            -- A unit frame that is off has no place among all frames (only active frames show, as in the picture).
-            local supported = width and M.SupportsFrameScope(scope)
-            local on = supported and IsOn(scope)
-            if supported and (view.kind ~= "units" or on) then
+            if width then
                 local reachL, reachR, above, bottom = M.FramePicture.PortraitOutside(spec, frameH)
                 local below = math.max(0, bottom - (height - frameH))
                 cell = cell or NewCell(view, scope)
@@ -236,7 +243,7 @@ local function PreviewTools(view)
     local function Paint(time)
         for _, cell in pairs(view.cells) do
             for _, picture in ipairs(cell.pictures) do
-                if picture:IsVisible() or not time then picture.root:SetClock(time, not picture:IsVisible()) end
+                if picture:IsVisible() or not time then picture:SetClock(time, not picture:IsVisible()) end
             end
         end
     end

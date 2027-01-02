@@ -39,6 +39,7 @@ end
 
 local function RootActivate(host)
   local root = host.root
+  if not root.onConfig then return end
   local bus = MSUF.EventBus
   local key = root.eventKey
   bus:Register("CONFIG_APPLIED", key, root.onConfig)
@@ -58,15 +59,18 @@ end
 
 local function RootDeactivate(host)
   local root = host.root
-  local bus = MSUF.EventBus
-  bus:Unregister("CONFIG_APPLIED", root.eventKey)
-  bus:Unregister("PLAYER_REGEN_ENABLED", root.eventKey)
-  bus:Unregister("PLAYER_REGEN_DISABLED", root.eventKey)
+  if root.onConfig then
+    local bus = MSUF.EventBus
+    bus:Unregister("CONFIG_APPLIED", root.eventKey)
+    bus:Unregister("PLAYER_REGEN_ENABLED", root.eventKey)
+    bus:Unregister("PLAYER_REGEN_DISABLED", root.eventKey)
+  end
   SuspendSamples(root)
 end
 
 --- Composite previews pass their own coalesced refresh for config and regen.
 --- Painting the raw scene alone would overwrite the owner's final composition.
+--- false: the root subscribes to nothing. An owner of many roots listens once for all and calls root.onCombat itself.
 function GF.NewPreviewScene(parent, requestRefresh)
   rootSerial = rootSerial + 1
   local Kit = Dep("MSUF").UF.PreviewKit
@@ -76,8 +80,10 @@ function GF.NewPreviewScene(parent, requestRefresh)
     activate = RootActivate, deactivate = RootDeactivate, paint = RootPaint, allowed = RootAllowed,
   })
   root.host.root = root
-  root.onConfig = requestRefresh or function() root.host:Request("config") end
-  root.onRegen = requestRefresh or function() root.host:Request("regen") end
+  if requestRefresh ~= false then
+    root.onConfig = requestRefresh or function() root.host:Request("config") end
+    root.onRegen = requestRefresh or function() root.host:Request("regen") end
+  end
   -- A root can be active without a live header driver. Keep each group's wanted count for regen.
   root.onCombat = function() SuspendSamples(root) end
   return root

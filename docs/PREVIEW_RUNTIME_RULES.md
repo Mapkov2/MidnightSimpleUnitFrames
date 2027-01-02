@@ -159,7 +159,8 @@ regen edge brings the groups back (`group.want` keeps the count the owner asked 
 explicit `group:Hide()` forgets it). A scene shows its static sample state: it never
 follows the shared preview animation, only a clock its owner hands over (`root:SetClock`,
 below). `root:Deactivate()` hides every group and drops all three
-subscriptions. The owner still calls `group:Refresh()` after a change the signals do not
+subscriptions. An owner of many roots (the menu's small frame pictures) passes `false` as `requestRefresh`: its roots
+subscribe to nothing, it listens once for all of them. The owner still calls `group:Refresh()` after a change the signals do not
 carry, `group:SetLayerFilter(visible, solo)` for the layer chips and `group:SetRole(role)`
 to lay the frames out for one role.
 
@@ -223,7 +224,8 @@ unit scene.
 frame: player, target, focus, targettarget, focustarget, pet, pettarget, boss1..5 and arena1..N, as far as the client has
 them (`root:Unit` answers nil for a frame the client lacks; "boss" and "arena" mean their first slot). `opts.sample`
 overrides fields of the unit's sample, `opts.show` shows it at once. The scene object has `Show`, `Hide`, `Frame()`,
-`Refresh` (spec and paint), `RefreshData` (paint only), `SetSample(sample)` (merged over the unit's own, nil restores it)
+`Refresh` (spec and paint), `RefreshData` (paint only), `Reveal` (the last complete paint again, when its owner knows
+that nothing it came from changed; only borders and boss bars follow the screen position and scale), `SetSample(sample)` (merged over the unit's own, nil restores it)
 and `IsActive`. The frame is a plain Button parented to the root's parent, centred on it once; whoever owns the parent
 places and scales it, and may move the frame, which a repaint does not re-anchor.
 

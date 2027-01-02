@@ -77,7 +77,7 @@ local healQueued
 local function HealNextFrame()
     if healQueued then return end
     healQueued = true
-    C_Timer.After(0, function()
+    M.MenuTimer.After(0, function()
         healQueued = nil
         HealGetConf()
         HealDB()
@@ -90,12 +90,13 @@ local function UseDB(db)
     end
 end
 
+local PictureSpec
 local function CompileSpec(scope, db, out, baseKind)
     if scope == "priority" then
         local gf = MSUF.GF
         local kind = baseKind or gf.GetPriorityBaseKind() or "party"
         local conf = db and db.gf_priority or gf.GetPriorityConf()
-        local base = CompileGroupSpec(kind, db)
+        local base = db and CompileGroupSpec(kind, db) or PictureSpec(kind)
         local width, height = gf.ResolvePriorityFrameSize(conf, base.width, base.height)
         return gf.ComputeFrameOverlay(kind, "TANK", {
             base = base, conf = Profile(db)[gf.GetConfigDBKey(kind)], priority = conf,
@@ -108,32 +109,55 @@ local function CompileSpec(scope, db, out, baseKind)
     return unit and MSUF.UF.Config.CompileSpec(unit, out, true, Profile(db))
 end
 
--- The size pass and ordinary pictures read the same live spec. A left-aligned group sample
--- has a separate text layout. Private profiles always compile in their own output table.
+-- The size pass, the pictures and Priority's base read the same live spec. A left-aligned group sample only lays its
+-- own text fields over it. Private profiles always compile in their own output table.
 local sizeSlots = { live = {}, other = {}, left = {} }
-local function PictureSpec(scope, db, leftName)
-    local slots = db and sizeSlots.other or leftName and sizeSlots.left or sizeSlots.live
+local function Slot(slots, scope)
     local slot = slots[scope]
     if not slot then
         slot = { out = {} }
         slots[scope] = slot
     end
-    if db then return CompileSpec(scope, db, slot.out) end
-    local apply, history = MSUF.ApplyService, MSUF.History
-    local stamp = apply and history and not history.IsHistoryWriteOpen() and apply.writeSerial or nil
-    local profile, serial = M.EnsureDB(), MSUF.UF.Config.serial
-    local baseKind = scope == "priority" and (MSUF.GF.GetPriorityBaseKind() or "party") or nil
-    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial
-        and slot.baseKind == baseKind then
-        return slot.spec
+    return slot
+end
+
+-- The number of the live spec's last compile; nil when it has to compile again. No stamp: a write may be unannounced.
+local compiles, applies = 0, 0
+local function LiveRevision(scope)
+    local slot, apply, history = sizeSlots.live[scope], MSUF.ApplyService, MSUF.History
+    if slot and slot.spec and slot.applies == applies and slot.stamp and apply and history and not history.IsHistoryWriteOpen()
+        and slot.stamp == apply.writeSerial and slot.profile == M.EnsureDB() and slot.serial == MSUF.UF.Config.serial
+        and (scope ~= "priority" or slot.baseKind == (MSUF.GF.GetPriorityBaseKind() or "party")) then
+        return slot.revision
     end
-    slot.spec = nil
-    local spec = CompileSpec(scope, nil, slot.out, baseKind)
-    if leftName and spec and spec.text then
-        spec.text.nameAnchor, spec.text.nameX = "LEFT", 3
+end
+
+local function LeftSpec(scope, base, revision)
+    if not base.text then return base end
+    local slot = Slot(sizeSlots.left, scope)
+    if slot.revision ~= revision then
+        slot.revision = revision
+        slot.spec = setmetatable({ text = setmetatable({ nameAnchor = "LEFT", nameX = 3 }, { __index = base.text }) },
+            { __index = base })
     end
-    slot.spec, slot.stamp, slot.profile, slot.serial, slot.baseKind = spec, stamp, profile, serial, baseKind
-    return spec
+    return slot.spec
+end
+
+function PictureSpec(scope, db, leftName)
+    if db then return CompileSpec(scope, db, Slot(sizeSlots.other, scope).out) end
+    local slot = Slot(sizeSlots.live, scope)
+    if not LiveRevision(scope) then
+        local apply, history = MSUF.ApplyService, MSUF.History
+        local stamp = apply and history and not history.IsHistoryWriteOpen() and apply.writeSerial or nil
+        local profile, serial = M.EnsureDB(), MSUF.UF.Config.serial
+        local baseKind = scope == "priority" and (MSUF.GF.GetPriorityBaseKind() or "party") or nil
+        slot.spec = nil
+        slot.spec = CompileSpec(scope, nil, slot.out, baseKind)
+        compiles = compiles + 1
+        slot.stamp, slot.profile, slot.serial = stamp, profile, serial
+        slot.baseKind, slot.revision, slot.applies = baseKind, compiles, applies
+    end
+    return leftName and slot.spec and LeftSpec(scope, slot.spec, slot.revision) or slot.spec
 end
 
 local function CastbarShown(scope, db)
@@ -203,6 +227,27 @@ end
 
 local Picture = {}
 
+local counting = false
+local function ScreenHeight()
+    return GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or nil
+end
+-- Whether the picture's last complete paint still is what Paint would draw now.
+local function Kept(self, scope, sample, scale, offsetY)
+    local last = self.last
+    if not counting or not last.revision or last.scope ~= scope or last.sample ~= sample or last.scale ~= scale
+        or last.offsetY ~= offsetY or last.level ~= self.body:GetFrameLevel()
+        or last.revision ~= LiveRevision(scope) then return false end
+    if not scale and (last.width ~= self:GetWidth() or last.height ~= self:GetHeight()) then return false end
+    return last.screen == ScreenHeight() and last.screenScale == UIParent:GetEffectiveScale()
+end
+local function Keep(self, scope, sample, scale, offsetY)
+    local last = self.last
+    last.revision = LiveRevision(scope)
+    last.scope, last.sample, last.scale, last.offsetY = scope, sample, scale, offsetY
+    last.level, last.width, last.height = self.body:GetFrameLevel(), self:GetWidth(), self:GetHeight()
+    last.screen, last.screenScale = ScreenHeight(), UIParent:GetEffectiveScale()
+end
+
 -- A single profile apply publishes many CONFIG_APPLIED notifications. Share one next-frame
 -- callback across the visible pictures. A direct paint (look click) already consumes the request.
 local pending, flushing, scheduled = {}, {}, false
@@ -220,9 +265,56 @@ local function RequestPicture(picture)
     if not picture.scope or pending[picture] or not picture:IsVisible() then return end
     pending[picture] = true
     if scheduled then return end
-    scheduled = true
-    C_Timer.After(0, FlushPictures)
+    scheduled = M.MenuTimer.After(0, FlushPictures)
+    if not scheduled then pending[picture] = nil end
 end
+
+-- Share subscriptions across the pictures. Remember applies between tab
+-- visits only for the open menu session. Quiesce invalidates all pictures.
+local LISTENER = "MSUF2.FramePicture"
+local showing = {}
+local function RequestShown()
+    for picture in pairs(showing) do RequestPicture(picture) end
+end
+local function OnConfig()
+    applies = applies + 1
+    RequestShown()
+end
+local function OnCombat()
+    for picture in pairs(showing) do picture.root.onCombat() end
+end
+local function Listen(picture)
+    local bus = MSUF.EventBus
+    if not counting then counting = bus:Register("CONFIG_APPLIED", LISTENER, OnConfig) end
+    if not next(showing) then
+        bus:Register("PLAYER_REGEN_ENABLED", LISTENER, RequestShown)
+        bus:Register("PLAYER_REGEN_DISABLED", LISTENER, OnCombat)
+    end
+    showing[picture] = true
+end
+local function Unlisten(picture)
+    if not showing[picture] then return end
+    showing[picture] = nil
+    if next(showing) then return end
+    MSUF.EventBus:Unregister("PLAYER_REGEN_ENABLED", LISTENER)
+    MSUF.EventBus:Unregister("PLAYER_REGEN_DISABLED", LISTENER)
+end
+
+M.MenuRuntime:SetQuiesceSettler(LISTENER, function()
+    -- The runtime has already cancelled both timer handles.
+    scheduled = false
+    if healQueued then
+        healQueued = nil
+        HealGetConf()
+        HealDB()
+    end
+    for picture in pairs(showing) do picture:Rest() end
+    if counting then
+        MSUF.EventBus:Unregister("CONFIG_APPLIED", LISTENER)
+        counting = false
+        applies = applies + 1
+    end
+end)
 
 local function SceneFor(self, scope)
     local units = self.root.units
@@ -297,6 +389,7 @@ end
 
 --- Paints scope as db draws it (nil: the active profile). Without scale the frame fits its box and is never enlarged.
 --- sample (optional): who the frame shows (name, hp, class, ...); nil shows the scope's own sample.
+--- The second result is true when the picture came back as it was last painted (never for another profile).
 function Picture:Paint(scope, db, scale, sample, offsetY)
     HealGetConf()
     HealDB()
@@ -317,6 +410,19 @@ function Picture:Paint(scope, db, scale, sample, offsetY)
         width, height, frameH, spec = FramePicture.Size(scope, db)
         offsetY = (height - frameH) / 2
     end
+    local want = sample and Prepare(sample) or SAMPLES[scope]
+    local kept = not db and Kept(self, scope, want, scale, offsetY)
+    if not self.root:IsActive() then
+        -- Activation replays wanted scenes. Paint once, after installing this picture's sample and level.
+        scene.want = nil
+        self.root:Activate()
+        Listen(self)
+    end
+    if kept and scene:Reveal() then
+        PaintCastbar(self, scope, nil, scene:Frame())
+        return true, true
+    end
+    self.last.revision = nil
     local left, right, top, bottom, pad
     if scale then
         self.body:SetScale(math.max(0.05, scale))
@@ -326,17 +432,11 @@ function Picture:Paint(scope, db, scale, sample, offsetY)
         local power = spec and spec.power
         pad = math.max(1, tonumber(power and power.detachedOutline) or 0, tonumber(power and power.borderThickness) or 0)
     end
-    if not self.root:IsActive() then
-        -- Activation replays wanted scenes. Paint once, after installing this picture's sample and level.
-        scene.want = nil
-        self.root:Activate()
-    end
-    local want = sample and Prepare(sample) or SAMPLES[scope]
     if scene.override ~= want then scene:SetSample(want, true) end
     -- The scene's text, border and icon levels count from its base: above the picture, so a popup high in its strata
     -- does not draw over them.
     scene.level = self.body:GetFrameLevel() + 1
-    scene:Show()
+    local painted = scene:Show()
     local frame = scene:Frame()
     local x, y = 0, offsetY
     if not scale then x, y = FitPicture(self, frame, width, frameH, left, right, top, bottom, pad) end
@@ -345,7 +445,14 @@ function Picture:Paint(scope, db, scale, sample, offsetY)
     frame._msufScenePlaced = true
     PaintCastbar(self, scope, db, frame)
     HealDB()
+    if painted and not db then Keep(self, scope, want, scale, offsetY) end
     return true
+end
+
+--- Moves the sample with an owner's clock (SceneRoot:SetClock). The next Paint draws the static sample again.
+function Picture:SetClock(elapsed, noRefresh)
+    self.last.revision = nil
+    self.root:SetClock(elapsed, noRefresh)
 end
 
 --- Grey for "nothing to copy".
@@ -354,12 +461,13 @@ function Picture:SetMuted(muted)
 end
 
 --- Stops the picture's scene (it listens to config changes while active) and lets go of the private profile it drew;
---- its hide does this too. The next Paint draws again.
+--- its hide does this too. The next Paint shows it again, and draws it only when something changed.
 function Picture:Rest()
     HealGetConf()
     HealDB()
     pending[self], flushing[self] = nil, nil
     self.root:Deactivate()
+    Unlisten(self)
     self.db = nil
 end
 
@@ -368,13 +476,14 @@ function FramePicture.Create(parent, width, height)
     local picture = CreateFrame("Frame", nil, parent)
     picture:SetSize(width, height)
     picture:EnableMouse(false)
+    picture.last = {}
     for key, fn in pairs(Picture) do picture[key] = fn end
     local body = CreateFrame("Frame", nil, picture)
     body:SetSize(1, 1)
     body:SetPoint("CENTER")
     picture.body = body
-    -- A config write repaints what the picture showed; the root asks only while it is active (the picture shown).
-    picture.root = MSUF.GF.NewPreviewScene(body, function() RequestPicture(picture) end)
+    -- A config write repaints what the picture shows (Listen).
+    picture.root = MSUF.GF.NewPreviewScene(body, false)
     local cast = CreateFrame("StatusBar", nil, body)
     cast:SetHeight(CAST_HEIGHT)
     cast:SetMinMaxValues(0, 1)

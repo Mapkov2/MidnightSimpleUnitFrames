@@ -2920,6 +2920,81 @@ Case("all-frames-looks", function()
     local again = Open("units").cells
     assert(again.party:IsVisible() and not again.player.pictures[1].cast:GetReverseFill()
         and again.target.pictures[1].cast:GetReverseFill(), "cached overview did not repaint")
+
+    -- Coming back with nothing changed shows the same pictures: no settings compile, no frame is applied. Every change
+    -- that can happen meanwhile (a write, an apply without one, the sample clock) still paints.
+    local applied, compiled = 0, {}
+    local apply, compileUnit, compileGroup = ns.UF.ApplySceneSpec, ns.UF.Config.CompileSpec, GF.CompileSpecFromConf
+    ns.UF.ApplySceneSpec = function(frame, spec, mask, ...)
+        if type(mask) == "table" and mask.Health then applied = applied + 1 end
+        return apply(frame, spec, mask, ...)
+    end
+    local function Count(compile)
+        return function(key, ...)
+            compiled[key] = (compiled[key] or 0) + 1
+            return compile(key, ...)
+        end
+    end
+    ns.UF.Config.CompileSpec, GF.CompileSpecFromConf = Count(compileUnit), Count(compileGroup)
+    local function Visit(kind)
+        applied, compiled = 0, {}
+        return Open(kind)
+    end
+    local function Return(kind) return Visit(kind) and applied end
+    local function Written(t, key, value)
+        Set(t, key, value)
+        ns.ApplyService.NoteWrite()
+    end
+    Visit("groups")
+    Visit("units")
+    assert(Return("groups") == 0 and not next(compiled), "an unchanged group overview was painted again")
+    assert(Return("units") == 0 and not next(compiled), "an unchanged frame overview was painted again")
+    local picture = cells.player.pictures[1]
+    local frame = picture.root.units.player:Frame()
+    assert(frame:IsVisible() and cells.party.pictures[4].root.units.party:Frame():IsVisible(), "a kept picture stayed hidden")
+    -- Combat hides the pictures; its end brings the same ones back.
+    local handlers = ns.EventBus.handlers
+    local function Signal(event)
+        for _, handler in ipairs(handlers[event].list) do
+            if handler.key == "MSUF2.FramePicture" then handler.fn(event) return end
+        end
+        error("the pictures do not hear " .. event)
+    end
+    applied = 0
+    Signal("PLAYER_REGEN_DISABLED")
+    assert(not frame:IsVisible(), "combat left a picture visible")
+    Signal("PLAYER_REGEN_ENABLED")
+    Settle()
+    assert(frame:IsVisible() and applied == 0, "the end of combat did not bring the same pictures back")
+    picture:SetClock(0.5, true)
+    picture:SetClock(nil, true)
+    view.Refresh()
+    assert(applied == 1, "a moved sample did not return to its static picture")
+    Visit("groups")
+    -- Change a setting without advancing the write serial. Deliver to the picture
+    -- listener alone so unrelated preview surfaces do not enter its compile count.
+    Set(db.player, "width", (tonumber(db.player.width) or 200) + 10)
+    Signal("CONFIG_APPLIED")
+    assert(Return("units") > 0 and compiled.player == 1 and frame:GetWidth() == db.player.width,
+        "an apply while hidden did not rebuild the player picture")
+    Visit("groups")
+    Written(db.player, "width", (tonumber(db.player.width) or 200) + 20)
+    Set(db.targettarget, "enabled", false)
+    assert(Return("units") > 0 and frame:GetWidth() == db.player.width, "a write while hidden did not repaint the overview")
+    assert(compiled.player == 1 and not compiled.targettarget, "an unchanged or switched off frame was compiled")
+    assert(compiled.party == 1, "the Party samples compiled the same settings twice")
+    Visit("groups")
+    assert(not compiled.party, "All groups compiled the Party settings again")
+    -- Quiescing the menu also cancels a config refresh queued just before combat.
+    Signal("CONFIG_APPLIED")
+    M.MenuRuntime:Quiesce("test")
+    for _, name in ipairs({ "CONFIG_APPLIED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+        assert(not handlers[name] or not handlers[name].index["MSUF2.FramePicture"], "hidden picture listener " .. name)
+    end
+    assert(M.MenuRuntime:PendingTaskCount() == 0, "queued picture paint survived quiesce")
+    M.MenuRuntime:Resume("test")
+    assert(Return("units") > 0, "a new session reused pictures without observing intervening changes")
+    ns.UF.ApplySceneSpec, ns.UF.Config.CompileSpec, GF.CompileSpecFromConf = apply, compileUnit, compileGroup
     for _, field in ipairs(before) do field[1][field[2]] = field[3] end
 end)
 

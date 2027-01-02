@@ -681,6 +681,18 @@ function Scene:Show()
   return self:Refresh()
 end
 
+--- Show the last complete paint again after a hide. The owner answers for it: nothing the paint came from changed.
+--- Only what follows the frame's place and scale on the screen is laid out again.
+function Scene:Reveal()
+  local frame = self.frame
+  if InCombat() or self.root.host.active ~= true or not (frame and frame.MSUFSpec) then return false end
+  self.want, self.shown = true, true
+  frame:Show()
+  if not MSUF.Client.IsRetail or frame._msufBossPhysicalGeometryApplied then return self:RefreshGeometry(true) end
+  UF.elements.Borders.RefreshPixelGeometry(frame)
+  return true
+end
+
 --- An explicit hide forgets the wanted state: only combat hides a scene without forgetting it.
 function Scene:Hide()
   self.want = nil
