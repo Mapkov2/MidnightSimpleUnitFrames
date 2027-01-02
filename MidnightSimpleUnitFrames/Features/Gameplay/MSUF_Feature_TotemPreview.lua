@@ -350,8 +350,9 @@ do
         local unitFramesOff = MSUF.Lifecycle.SystemOff("unitframes")
         local db = MSUF_DB
         local playerConf = db and db.player
-        -- No MSUF player frame at all: TotemFrame stays with Blizzard's.
-        if onPlayer and ((playerConf and playerConf.enabled == false) or (unitFramesOff and not playerFrame)) then
+        -- No MSUF player frame at all, or one still off until its activation succeeds: TotemFrame stays with Blizzard's.
+        if onPlayer and ((playerConf and playerConf.enabled == false) or (unitFramesOff and not playerFrame)
+            or (playerFrame and playerFrame._msufVariantOff)) then
             return _RestoreBlizzardTotemFrame()
         end
         _StoreOriginalLayout(frame)
@@ -766,6 +767,15 @@ do
     end
 
     ExportPublic("MSUF_PlayerTotems_ForceRefresh", _RefreshBlizzardTotems)
+
+    -- The factory calls this once the player frame really went on or off: that also decides who holds
+    -- the totems, and no fight may move them.
+    function MSUF.MSUF_PlayerTotems_SyncPlayerFrame()
+        if not totemWasActive then return end
+        local anchor = _GetGameplayDB().playerTotemsAnchor
+        if anchor and anchor ~= "player" then return end
+        _RefreshBlizzardTotems()
+    end
 
     function MSUF.MSUF_PlayerTotems_TogglePreview()
         previewWanted = not previewWanted

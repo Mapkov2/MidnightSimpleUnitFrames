@@ -671,6 +671,7 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
+  if state.playerSwitched then MSUF.MSUF_PlayerTotems_SyncPlayerFrame() end
   if state.arenaStealthChanged or state.arenaReenabled then
     Dep("MSUF_ArenaMatch_SyncStealthOverlays")()
   end

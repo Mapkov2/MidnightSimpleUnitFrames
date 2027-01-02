@@ -331,6 +331,107 @@ Case("disabled-position-failure", function()
     assert(frameIndex ~= nil, "missing ApplyFrame closure index")
 end)
 
+-- Last: the final step leaves the player frame waiting for a reload.
+Case("player-totems", function()
+    local env, service, variants = h.env, h.core.ApplyService, h.core.ProfileVariants
+    local player, conf, gameplay = UF.frames.player, env.MSUF_DB.player, env.MSUF_DB.gameplay
+    local switches = variants.SwitchesUnitFrame
+    local blizzard = env.CreateFrame("Frame", nil, env.UIParent)
+    local totems = env.CreateFrame("Frame", "TotemFrame", blizzard)
+    totems:SetPoint("TOPRIGHT", blizzard, "BOTTOMRIGHT", 0, 20)
+    totems:Hide()
+    function totems:Layout() end
+    function totems:Update() self:Show() end
+    local reads, moves = 0, 0
+    local getParent, setParent = totems.GetParent, totems.SetParent
+    function totems:GetParent() reads = reads + 1 return getParent(self) end
+    function totems:SetParent(parent) moves = moves + 1 return setParent(self, parent) end
+    env.TotemFrame = totems
+    local function Queue(enabled)
+        conf.enabled = enabled
+        service.RequestUnit("player", "MSUF2_FRAME_ENABLED", { notify = true, preview = false })
+        service.Flush()
+    end
+    local function Holder(expected, label) assert(getParent(totems) == expected, label) end
+    variants.SwitchesUnitFrame = function(key) return key == "player" end
+    gameplay.enablePlayerTotems, gameplay.playerTotemsAnchor = true, "player"
+    Queue(false)
+    h.core.MSUF_ApplyGameplayVisuals()
+    assert(player._msufVariantOff)
+    Holder(blizzard, "the disabled player frame took the totems")
+    Queue(true)
+    assert(not player._msufVariantOff and not player._msufDisabledByConfig)
+    h:EnterCombat()
+    totems:Update()
+    Holder(player, "the first fight's totems stayed on Blizzard's frame")
+    h:LeaveCombat()
+    reads, moves = 0, 0
+    Queue(true)
+    assert(reads == 0 and moves == 0, "an unrelated player change checked the totems again")
+    Queue(false)
+    Holder(blizzard, "the totems stayed on the player frame that was turned off")
+    assert(moves == 1, "the release moved the totems " .. moves .. " times")
+    -- A refused activation leaves the frame off and the totems where they are. The factory's own retry brings both, without a flush.
+    local one = Upvalue(applyBatch, "ApplyOne")
+    local frameApply = Upvalue(FindUpvalue(one, "RunApplyOne") or one, "ApplyFrame")
+    local applyPosition, positionIndex = Upvalue(frameApply, "ApplyPosition")
+    for _, retry in ipairs({ UF.ApplyDirty, service.Flush }) do
+        reads, moves = 0, 0
+        SetUpvalue(frameApply, positionIndex, function(frame, ...)
+            if frame == player then return false end
+            return applyPosition(frame, ...)
+        end)
+        Queue(true)
+        assert(player._msufVariantOff and not player:IsShown())
+        Holder(blizzard, "a refused activation took the totems")
+        totems:Update()
+        Holder(blizzard, "a totem change gave the totems to the refused frame")
+        retry()
+        Holder(blizzard, "a refused retry took the totems")
+        assert(moves == 0)
+        SetUpvalue(frameApply, positionIndex, applyPosition)
+        retry()
+        assert(not player._msufVariantOff)
+        Holder(player, "the retried activation left the totems on Blizzard's frame")
+        assert(moves == 1, "the retry moved the totems " .. moves .. " times")
+        Queue(false)
+        Holder(blizzard, "the totems stayed after the retried frame went off")
+    end
+    gameplay.playerTotemsAnchor = "none"
+    h.core.MSUF_ApplyGameplayVisuals()
+    reads, moves = 0, 0
+    Queue(true)
+    Queue(false)
+    assert(reads == 0 and moves == 0, "totems with their own anchor followed the player frame")
+    gameplay.playerTotemsAnchor = "player"
+    h.core.MSUF_ApplyGameplayVisuals()
+    Holder(blizzard, "the totems joined a player frame that is off")
+    moves = 1
+    h:EnterCombat()
+    Queue(true)
+    assert(moves == 1, "a queued change moved the totems in combat")
+    h:LeaveCombat()
+    h:RunDeferred(40)
+    Holder(player, "the change queued in combat did not reach the totems")
+    gameplay.enablePlayerTotems = false
+    h.core.MSUF_ApplyGameplayVisuals()
+    Holder(blizzard, "the totems kept their place with the setting off")
+    reads, moves = 0, 0
+    Queue(false)
+    Queue(true)
+    assert(reads == 0 and moves == 0, "the setting is off but the totems were checked")
+    gameplay.enablePlayerTotems = true
+    h.core.MSUF_ApplyGameplayVisuals()
+    variants.SwitchesUnitFrame = switches
+    Queue(false)
+    assert(player._msufDisabledByConfig)
+    Holder(blizzard, "the totems stayed on the detached player frame")
+    Queue(true)
+    assert(player._msufDisabledByConfig)
+    Holder(blizzard, "a player frame that waits for a reload took the totems")
+    assert(#h.violations == 0, "protected writes")
+end)
+
 health.Apply = applyHealth
 assert(#reports == 0, "unexpected report: " .. tostring(reports[1]))
 print("PASS uf_factory_apply_failures: " .. flavor .. ", " .. passed .. " real factory apply/retry cases")
