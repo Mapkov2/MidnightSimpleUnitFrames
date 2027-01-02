@@ -274,6 +274,10 @@ local function BindTotemActions(ctx,previewBtn,resetTotemBtn,ApplyGameplayUI)
         SyncTotemPreviewButton()
     end
     previewBtn:SetScript("OnClick", ToggleTotemPreview)
+    -- Like the unit and group samples, the totem sample ends with the menu.
+    M.MenuRuntime:SetQuiesceSettler("totem-preview", function()
+        if MSUF.MSUF_PlayerTotems_IsPreviewActive() then ToggleTotemPreview() end
+    end)
     SyncTotemPreviewButton()
     RegisterTotemButton(previewBtn, "Preview", "totem_frame.preview", "ephemeral", "totemPreview",
         MSUF.MSUF_PlayerTotems_IsPreviewActive)

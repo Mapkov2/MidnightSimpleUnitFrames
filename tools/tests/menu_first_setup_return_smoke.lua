@@ -91,6 +91,9 @@ local function Open(saved)
             MenuWorld.InstallNativeUnitInputs(world)
             local env = world.env
             env.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
+            env.GetCursorPosition = function() return 100, 100 end
+            env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
+            env.TotemFrame:Hide()
             local nativeExists, secret = env.UnitExists, env.issecretvalue
             env.issecretvalue = function(value) return Secrets.IsSecret(value) or secret(value) end
             env.UnitExists = function(unit)
@@ -127,6 +130,66 @@ local function Button(mw, page, text)
             if region:GetObjectType() == "FontString" and region:GetText() == text then return true end
         end
     end)
+end
+-- The totem sample ends with the menu, whichever way it closes, and gives back its mouse, tooltip and open drag.
+do
+    local mw = Open()
+    local M, env, core = mw.M, mw.env, mw.core
+    core.FirstLoad6:Dismiss("existing_installation")
+    local tip, owner = env.GameTooltip, nil
+    tip.SetOwner = function(_, frame) owner = frame end
+    tip.IsOwned = function(_, frame) return owner == frame end
+    tip.Hide = function() owner = nil end
+    tip.AddLine = function() end
+    local sample, overlay
+    local function Start()
+        assert(M.Open("gameplay") ~= false)
+        mw:RunTimers()
+        local section = M.cache.gameplay.sections.gameplay_class_specific
+        assert(M.Widgets.FocusCollapsibleSection(section) and M.Widgets.EnsureSectionContent(section))
+        mw:RunTimers()
+        local button = M.RuntimeControlCatalog.Get("menu2.gameplay.advanced.totem.frame.preview").widget
+        button:Click()
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame:GetName() == "MSUF_PlayerTotemsPreviewFrame" then sample = frame end
+        end
+        overlay = assert(sample)._msufDragOverlay
+        MenuWorld.FireVisibilityScripts(overlay)
+        assert(core.MSUF_PlayerTotems_IsPreviewActive() and sample:IsShown() and overlay:IsShown(), "totem sample did not open")
+        return button
+    end
+    local function Ended(way)
+        assert(not core.MSUF_PlayerTotems_IsPreviewActive() and not sample:IsShown() and not overlay:IsShown(),
+            "the totem sample outlived the menu: " .. way)
+    end
+    Start():Click()
+    Ended("second click")
+    assert(mw.win:IsShown())
+    for _, way in ipairs({ "close", "hide", "combat" }) do
+        Start()
+        MenuWorld.FireScript(overlay, "OnEnter")
+        MenuWorld.FireScript(overlay, "OnMouseDown", "LeftButton")
+        assert(owner == overlay and overlay._msufGameplayHistoryTransaction)
+        if way == "close" then mw.win.closeButton:Click()
+        elseif way == "hide" then mw.win:Hide()
+        else mw.world:EnterCombat() end
+        assert(not mw.win:IsShown())
+        Ended(way)
+        assert(owner == nil and not overlay._msufDragging and not overlay._msufGameplayHistoryTransaction
+            and not core.History.OpenHistoryTransaction(), "the ended totem sample kept its tooltip or drag: " .. way)
+        if way == "combat" then mw.world:LeaveCombat() end
+        mw:RunTimers()
+        Ended(way .. ", later")
+        assert(M.MenuRuntime:PendingTaskCount() == 0)
+    end
+    -- Every totem change refreshes; an ended sample is torn down once, not with each of them.
+    local teardowns, detach = 0, core.EditModeKinds.Detach
+    function overlay.EnableMouse() teardowns = teardowns + 1 end
+    core.EditModeKinds.Detach = function(...) teardowns = teardowns + 1 return detach(...) end
+    for _ = 1, 10 do core.PublicGlobals.MSUF_PlayerTotems_ForceRefresh() end
+    core.EditModeKinds.Detach = detach
+    assert(teardowns == 0, "the ended totem sample was torn down again: " .. teardowns)
+    greetings = 0 -- this world greeted too; the setup below counts its own
 end
 local function Preset(mw)
     return assert(Find(mw.M.cache.home.wrapper, function(widget)

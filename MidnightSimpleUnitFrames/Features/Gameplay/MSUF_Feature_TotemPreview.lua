@@ -459,6 +459,8 @@ do
             MSUF.EditModeKinds.Detach(overlay)
             if overlay.SetOnUpdateMode then overlay:SetOnUpdateMode(ONUPDATE_MODE_DISABLED) end
             overlay._msufDragging = nil
+            -- A hidden frame gets no OnMouseUp, so a drag cut short is recorded here.
+            _CommitHistory(overlay)
             overlay:Hide()
         end
     end
@@ -515,6 +517,10 @@ do
         overlay:SetScript("OnLeave", function(self)
             if self._msufHi then self._msufHi:Hide() end
             if GameTooltip then GameTooltip:Hide() end
+        end)
+        overlay:SetScript("OnHide", function(self)
+            self._msufHi:Hide()
+            if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
         end)
         -- Hoisted out of OnMouseDown: one closure for the module instead of a fresh one per drag.
         local function _DragOnUpdate(frame)
@@ -657,10 +663,9 @@ do
     end
 
     local function _ClearPreview()
-        if previewFrame then
-            previewFrame._msufPreviewActive = nil
-            previewFrame:Hide()
-        end
+        if not (previewFrame and previewFrame._msufPreviewActive) then return end
+        previewFrame._msufPreviewActive = nil
+        previewFrame:Hide()
         _SetPreviewDragEnabled(false)
     end
 
