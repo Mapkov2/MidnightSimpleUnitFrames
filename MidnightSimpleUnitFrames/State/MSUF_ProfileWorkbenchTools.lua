@@ -140,7 +140,7 @@ function W.Revert(change)
         if hadAuraFields then V.NoteAuraVariantEdit(snapshot.core, clean, hadAuraFields) end
         snapshot.core.profileVariants = clean
     else F.Write(snapshot.core, path, F.CopySnapshot(change.default)) end
-    return W.ApplySnapshot(snapshot, "Before reverting a setting")
+    return W.ApplySnapshot(snapshot, "Before reverting a setting", not owner)
 end
 local PALETTES = {
     deuteranopia = { { 0, 0.45, 0.70 }, { 0.90, 0.60, 0 }, { 0.80, 0.40, 0 } },

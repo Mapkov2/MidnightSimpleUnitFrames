@@ -718,6 +718,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     --- settings themselves stay in this profile (re-based below). The Workbench
     --- flushes before its providers write: a second flush would sync those writes.
     if ProfileSync and not plan.syncFlushed then ProfileSync.Flush() end
+    local markOrder = plan.syncEdit and ProfileSync.CaptureMarkOrder()
     if plan.preserveIdentity then Variants.Restore() else PrepareProfileMutation() end
     local kind, payload = plan.kind, plan.payload
     --- Always keep the profile-table reference stable (important!).
@@ -745,7 +746,10 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     if kind ~= "unitselection" then
         if MSUF.ProfileMigrations then MSUF.ProfileMigrations.AdoptNormalizedProfile(MSUF_DB) end
     end
-    if ProfileSync then ProfileSync.Rebase() end
+    if plan.syncEdit then
+        ProfileSync.RestoreMarkOrder(markOrder, MSUF_DB)
+        ProfileSync.Flush()
+    elseif ProfileSync then ProfileSync.Rebase() end
     if not plan.isSnapshot then
         MSUF.ProfileRuntime.AfterImport(MSUF.ProfileIOCompleteFirstLoadImport)
         MSUF_ProfileIO_PostImportApply_Auras(payload, plan.newProfile)
@@ -1242,10 +1246,10 @@ MSUF.ProfileImportReview = {
         -- Stage owns all current repairs. The snapshot keeps its own variants, whatever the ordinary import preference says.
         return ImportTx.Stage({ kind = "all", payload = candidate, variants = true }, candidate)
     end,
-    Commit = function(candidate, skipNativeLayout)
+    Commit = function(candidate, skipNativeLayout, syncEdit)
         return MSUF_ProfileIO_CommitImportToActiveProfile({ candidate = candidate, payload = candidate,
             kind = "all", isSnapshot = true, snapshotKind = "all", preserveIdentity = true, syncFlushed = true,
-            skipNativeLayout = skipNativeLayout })
+            skipNativeLayout = skipNativeLayout, syncEdit = syncEdit })
     end,
 }
 Parts.Bind1()

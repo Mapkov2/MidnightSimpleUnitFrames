@@ -154,6 +154,100 @@ do
     assert(P.MSUF_DeleteProfile("Synced"))
 end
 
+-- "Revert this setting" is an edit of one setting: a synced profile gets its result, never the value it takes back.
+do
+    local F, S, W, H, V = ns.ProfileFields, ns.ProfileSync, ns.ProfileWorkbench, ns.History, ns.ProfileVariants
+    assert(P.MSUF_CreateProfile("Revert A") and P.MSUF_CreateProfile("Revert B") and P.MSUF_SwitchProfile("Revert A"))
+    local modules = {}
+    for _, id in ipairs(S.Modules) do modules[id] = true end
+    local group = { { name = "Revert", members = { ["Revert A"] = true, ["Revert B"] = true }, modules = modules, exclude = {} } }
+    local function Member() return ns.ProfileNormalize.ResolveStoredProfile(env.MSUF_GlobalDB.profiles["Revert B"], true) end
+    -- Forever fills a new swing timer with the automatic layer -1, which a write normalizes to 0: the same layer.
+    local function Stored()
+        local member = Member()
+        ns.PublicGlobals.MSUF_NormalizeNumericLayers(member)
+        return Serial(member)
+    end
+    local function Edit(path, value)
+        assert(H.CaptureHistory("edit", "test:edit", function() F.Write(env.MSUF_DB, path, value) return true end))
+    end
+    local function Revert(path)
+        for _, change in ipairs(assert(W.Changes())) do
+            if F.Equal(change.path, path) then return W.Revert(change) end
+        end
+        error("no inspector row: " .. table.concat(path, "."))
+    end
+    local function Expect(path, mine, other, step)
+        assert(S.Flush())
+        local a, b = F.Read(env.MSUF_DB, path), F.Read(Member(), path)
+        assert(F.Equal(a, mine) and F.Equal(b, other), ("%s, %s, %s: the profile has %s and the synced one %s"):format(
+            flavor, table.concat(path, "."), step, tostring(a), tostring(b)))
+    end
+    H.StartHistorySession("menu")
+    for _, path in ipairs({ { "player", "portraitWidth" }, { "general", "castbarPlayerBarWidth" }, { "gf_party", "width" },
+        { "bars", "classPowerHeight" }, { "gameplay", "combatFontSize" } }) do
+        local factory = assert(W.InspectSetting(table.concat(path, "."))).default
+        assert(type(factory) == "number" and F.Read(env.MSUF_DB, path) == factory, "no factory value: " .. table.concat(path, "."))
+        for _, own in ipairs({ factory, factory + 3 }) do
+            assert(S.Replace({}) and P.MSUF_SwitchProfile("Revert B"))
+            F.Write(env.MSUF_DB, path, own)
+            assert(P.MSUF_SwitchProfile("Revert A") and S.Replace(group))
+            local before = Stored()
+            Edit(path, factory + 7)
+            assert(Revert(path))
+            Expect(path, factory, own, "edit, revert")
+            Same(Stored(), before, "a revert changed other settings of the synced profile")
+            assert(H.Undo()) Expect(path, factory + 7, factory + 7, "revert, Undo")
+            assert(H.Redo()) Expect(path, factory, factory, "revert, Undo, Redo")
+            Edit(path, factory + 7) Expect(path, factory + 7, factory + 7, "synced edit")
+            assert(Revert(path)) Expect(path, factory, factory, "synced edit, revert")
+        end
+    end
+    local width, height = { "player", "portraitWidth" }, { "player", "portraitHeight" }
+    local factory, other = F.Read(env.MSUF_DB, width), F.Read(env.MSUF_DB, height)
+    -- Another edit that waits still arrives, and a refused revert leaves both waiting.
+    Edit(width, factory + 7) Edit(height, other + 5)
+    assert(Revert(width))
+    Expect(width, factory, factory, "two edits, one reverted") Expect(height, other + 5, other + 5, "two edits, the other reverted")
+    Edit(width, factory + 7)
+    local commit = ns.ProfileImportReview.Commit
+    ns.ProfileImportReview.Commit = function(...) ns.ProfileImportReview.Commit = commit return false, "refused" end
+    assert(Revert(width) == false)
+    Expect(width, factory + 7, factory + 7, "edit, refused revert")
+    assert(Revert(width))
+    -- A saved version stays in its profile.
+    local _, id = assert(W.Checkpoint("Revert version"))
+    Edit(width, factory + 7)
+    assert(W.Restore(id)) Expect(width, factory, factory + 7, "edit, version restored")
+    Edit(width, factory + 8) Edit(width, factory) Expect(width, factory, factory, "restored setting edited by hand")
+    -- A setting of a variant: the revert removes the override and keeps the waiting edit of the base.
+    Edit(width, factory + 9)
+    assert(V.Replace(env.MSUF_DB, { version = 1, entries = { { name = "Over", enabled = true, conditions = {},
+        patch = { { path = height, value = other + 11 } } } } }))
+    V.ResolveCurrent()
+    assert(V.Source(height) == "Over" and F.Read(env.MSUF_DB, height) == other + 11)
+    assert(Revert(height) and not V.Source(height))
+    Expect(height, other + 5, other + 5, "variant reverted") Expect(width, factory + 9, factory + 9, "edit beside a reverted variant")
+    assert(V.Replace(env.MSUF_DB, nil))
+    -- Marks sync by rows: a revert of another setting keeps the rows apart.
+    local marks = { "bars", "resourceMarks" }
+    local function Mark(value) return { target = "player", resource = "MANA", mode = "percent", value = value } end
+    local function Values(db)
+        local out = {}
+        for i, mark in ipairs(F.Read(db, marks) or {}) do out[i] = mark.value end
+        return table.concat(out, " ")
+    end
+    Edit(marks, { Mark(10), Mark(20), Mark(30) })
+    assert(S.Flush() and Values(Member()) == "10 20 30")
+    assert(H.CaptureHistory("marks", "test:marks", function() table.remove(env.MSUF_DB.bars.resourceMarks, 1) return true end))
+    Edit(width, factory + 7)
+    assert(Revert(width) and S.Flush())
+    assert(Values(env.MSUF_DB) == "20 30" and Values(Member()) == "20 30", flavor .. ": marks after a revert: " .. Values(Member()))
+    H.EndHistorySession("menu")
+    assert(S.Replace({}) and P.MSUF_SwitchProfile(original))
+    assert(P.MSUF_DeleteProfile("Revert A") and P.MSUF_DeleteProfile("Revert B"))
+end
+
 do
     local api, active = P, original
     local W = ns.ProfileWorkbench

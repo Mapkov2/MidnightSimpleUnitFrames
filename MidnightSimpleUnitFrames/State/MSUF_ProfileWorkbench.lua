@@ -382,7 +382,8 @@ RestoreProviders = function(snapshot, variants)
     end
     return Fields.RestoreExternal(Database(), snapshot.core, owned)
 end
-function W.ApplySnapshot(snapshot, label)
+-- edit: the snapshot changes settings as the menu does, so the sync members get the result; otherwise it stays in this profile.
+function W.ApplySnapshot(snapshot, label, edit)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
     local before, reason = Snapshot(Database())
@@ -405,11 +406,12 @@ function W.ApplySnapshot(snapshot, label)
     local keepLocal
     local function Apply()
         -- Pending edits reach the sync members before a provider writes; the restored settings stay in this profile.
-        keepLocal = MSUF.ProfileSync.BeginLocal()
+        -- An edit can take a pending one back: the commit sends what is left of both.
+        if not edit then keepLocal = MSUF.ProfileSync.BeginLocal() end
         local restored, restoreWhy = RestoreProviders(candidate, normalized.profileVariants)
         if not restored then failure = restoreWhy return end
         local committed
-        committed, failure = MSUF.ProfileImportReview.Commit(normalized, true)
+        committed, failure = MSUF.ProfileImportReview.Commit(normalized, true, edit)
         if committed and applyLayout then
             nativeAttempted = true
             MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot()
@@ -420,7 +422,7 @@ function W.ApplySnapshot(snapshot, label)
     if not completed then
         local rollback = RestoreProviders(before)
         Fields.StripExternal(before.core)
-        rollback = MSUF.ProfileImportReview.Commit(before.core, true) and rollback
+        rollback = MSUF.ProfileImportReview.Commit(before.core, true, edit) and rollback
         if nativeAttempted then
             rollback = MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot() and rollback
         end
@@ -429,7 +431,7 @@ function W.ApplySnapshot(snapshot, label)
         undoCheckpoint(pointCount)
         return false, failure or "Profile provider failed."
     end
-    keepLocal()
+    if keepLocal then keepLocal() end
     MSUF.History.CommitPreparedHistory(prepared)
     return true
 end
