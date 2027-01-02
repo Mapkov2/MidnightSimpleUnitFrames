@@ -1145,7 +1145,7 @@ function Prediction.Apply(frame, spec)
   do
     local hpBar = frame.hpBar or frame.Health
     InvalidateHpGeometry(hpBar)
-    EnsureHpGeometryHook(hpBar)
+    EnsureHpGeometryHook(hpBar, frame)
   end
   CompilePredictionRuntime(frame, cfg, spec)
   if frame._msufPredictionFullHealthStripe == true then

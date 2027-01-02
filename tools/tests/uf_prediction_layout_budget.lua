@@ -76,7 +76,7 @@ end
 if not arg[2] then
     local frame, hp, heal, shield = Widget(), Widget(), Widget(), Widget()
     frame.hpBar, frame.incomingHealBar, frame.absorbBar = hp, heal, shield
-    layout.EnsureHpGeometryHook(hp)
+    layout.EnsureHpGeometryHook(hp, frame)
     heal._msufShown, shield._msufShown = true, true
     local points, first, target, edge, dx, dy
     function shield:ClearAllPoints() natives, points = natives + 1, 0 end
@@ -162,6 +162,88 @@ if not arg[2] then
                 check(heal, 0, -2, hp[cross], 1)
                 check(nil, 0, -2, nil, -2)
                 resize(size, 0)
+            end
+        end
+    end
+end
+-- A bar that starts at the fill edge carries the HP bar's own length. An HP resize without a prediction event
+-- (the resource bar leaves) gives every such bar the new one; a bar with both ends on the HP bar needs no write.
+if not arg[2] then
+    for mode = 1, 5 do
+        for _, vertical in ipairs({ false, true }) do
+            for _, reverse in ipairs({ false, true }) do
+                local frame, hp, heal, shield, absorb = Widget(), Widget(), Widget(), Widget(), Widget()
+                frame.hpBar, frame.incomingHealBar, frame.absorbBar, frame.healAbsorbBar = hp, heal, shield, absorb
+                frame._msufPredictionVertical, frame._msufPredictionHpReverse = vertical, reverse
+                frame._msufPredictionHealActive, frame._msufPredictionAbsorbActive, frame._msufPredictionHealAbsorbActive = true, true, true
+                layout.EnsureHpGeometryHook(hp, frame)
+                local follows = mode == anchor.FOLLOW_HP or mode == anchor.FOLLOW_HP_OVERFLOW
+                local function Apply()
+                    layout.LayoutBar(frame, heal, 1, mode, layout.ReverseForMode(mode, reverse), nil, 0, 0)
+                    layout.LayoutBar(frame, shield, 2, mode, layout.ReverseForMode(mode, reverse), nil, 0, 0)
+                    layout.LayoutHealAbsorbBar(frame, absorb, 3, reverse, mode, 0, 0)
+                end
+                Apply()
+                local along = vertical and "height" or "width"
+                local where = ("mode %d %s%s: "):format(mode, along, reverse and " reverse" or "")
+                for _, size in ipairs({ 33, 23, 33 }) do
+                    hp[along] = size
+                    local before = natives
+                    hp.sizeChanged(hp, hp.width, hp.height)
+                    local work = natives - before
+                    if follows then
+                        for _, entry in ipairs({ { heal, "heal" }, { shield, "shield" }, { absorb, "heal absorb" } }) do
+                            assert(entry[1][along] == size, where .. entry[2] .. " kept the length of the old HP bar")
+                        end
+                        local clip = frame._msufPredictionOverflowClip
+                        assert(mode ~= anchor.FOLLOW_HP_OVERFLOW or clip._msufOverflowAllowance == size * 0.05,
+                            where .. "the overflow room kept the old HP length")
+                        -- The three overflow bars share one clip: one level read and three anchor writes for all of them.
+                        assert(work == (clip and 7 or 3), where .. "one write per bar and one clip move, got " .. work)
+                    else
+                        assert(work == 0, where .. "a bar anchored at both ends was resized")
+                    end
+                    before = natives
+                    hp.sizeChanged(hp, hp.width, hp.height)
+                    assert(natives == before, where .. "an unchanged HP size touched widgets")
+                end
+                -- A switched-off bar gets no size, alone or with the whole element. The apply that switches it on brings
+                -- the current one, and from then on it follows again.
+                local lanes = { { heal, "_msufPredictionHealActive" }, { shield, "_msufPredictionAbsorbActive" },
+                    { absorb, "_msufPredictionHealAbsorbActive" } }
+                local function Resize(size)
+                    hp[along] = size
+                    local before = natives
+                    hp.sizeChanged(hp, hp.width, hp.height)
+                    return natives - before
+                end
+                for off = 1, follows and 4 or 0 do
+                    for lane, entry in ipairs(lanes) do
+                        if off == lane or off == 4 then frame[entry[2]] = nil end
+                    end
+                    local work = Resize(40)
+                    assert(off ~= 4 or work == 0, where .. "the disabled element wrote " .. work .. " sizes")
+                    assert(off == 4 or work == (mode == anchor.FOLLOW_HP_OVERFLOW and 6 or 2), where .. "two bars cost " .. work .. " calls")
+                    for lane, entry in ipairs(lanes) do
+                        local idle = off == lane or off == 4
+                        assert(entry[1][along] == (idle and 33 or 40), where .. (idle and "a switched-off bar was resized"
+                            or "a bar stopped following beside a switched-off one"))
+                        frame[entry[2]] = true
+                    end
+                    Apply()
+                    for _, entry in ipairs(lanes) do assert(entry[1][along] == 40, where .. "a bar came back with its old length") end
+                    Resize(33)
+                    for _, entry in ipairs(lanes) do assert(entry[1][along] == 33, where .. "a bar that came back does not follow") end
+                end
+                function heal:ClearAllPoints() error(where .. "the next apply rewrote a current layout") end
+                if follows then shield.ClearAllPoints, absorb.ClearAllPoints = heal.ClearAllPoints, heal.ClearAllPoints; Apply() end
+                -- An empty or replaced HP bar changes nothing.
+                hp[along] = 0
+                hp.sizeChanged(hp, hp.width, hp.height)
+                frame.hpBar = Widget()
+                hp[along] = 50
+                hp.sizeChanged(hp, hp.width, hp.height)
+                assert(not follows or heal[along] == 33, where .. "an empty or foreign HP bar resized the heal")
             end
         end
     end

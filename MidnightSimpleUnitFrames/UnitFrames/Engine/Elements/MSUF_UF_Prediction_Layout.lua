@@ -151,9 +151,38 @@ local function InvalidateHpGeometry(hpBar)
   if hpBar then hpBar._msufPredGeomReady = nil end
 end
 
+local EnsureOverflowClip
+
+-- A bar that starts at the fill edge has no second anchor on the fill axis, so it carries the HP bar's own length.
+-- Returns whether the shared overflow clip has to follow.
+local function ResizeFollowBar(bar, width, height)
+  if not bar then return end
+  local mode, key, vertical = bar._msufHealAbsorbMode, "_msufHealAbsorbWidth", bar._msufHealAbsorbVertical
+  if not mode then mode, key, vertical = bar._msufPredictionMode, "_msufPredictionWidth", bar._msufPredictionVertical end
+  if mode ~= FOLLOW_HP and mode ~= FOLLOW_HP_OVERFLOW then return end
+  local along = vertical and height or width
+  if along <= 0 or bar[key] == along then return end
+  bar[key] = along
+  if vertical then bar:SetHeight(along) else bar:SetWidth(along) end
+  return mode == FOLLOW_HP_OVERFLOW
+end
+
 local function OnHpGeometryChanged(hpBar, width, height)
   hpBar._msufPredGeomReady = nil
-  local frame = hpBar._msufPredShieldOwner
+  local frame = hpBar._msufPredOwner
+  if frame and (frame.hpBar or frame.Health) == hpBar
+    and not (issecretvalue(width) or issecretvalue(height)) and width and height then
+    -- A switched-off bar gets its length from the apply that switches it on.
+    local overflow
+    if frame._msufPredictionHealActive then overflow = ResizeFollowBar(frame.incomingHealBar, width, height) end
+    if frame._msufPredictionAbsorbActive then overflow = ResizeFollowBar(frame.absorbBar, width, height) or overflow end
+    if frame._msufPredictionHealAbsorbActive then overflow = ResizeFollowBar(frame.healAbsorbBar, width, height) or overflow end
+    if overflow then
+      local vertical = frame._msufPredictionVertical == true
+      EnsureOverflowClip(frame, hpBar, vertical, frame._msufPredictionHpReverse == true, vertical and height or width)
+    end
+  end
+  frame = hpBar._msufPredShieldOwner
   if not frame or (frame.hpBar or frame.Health) ~= hpBar then return end
   local shield, heal = frame.absorbBar, frame.incomingHealBar
   if not shield or not shield._msufShown or not heal or not heal._msufShown
@@ -170,8 +199,10 @@ local function OnHpGeometryChanged(hpBar, width, height)
   if vertical then shield:SetWidth(cross) else shield:SetHeight(cross) end
 end
 
-local function EnsureHpGeometryHook(hpBar)
-  if not hpBar or hpBar._msufPredGeomHooked == true or not hpBar.HookScript then return end
+local function EnsureHpGeometryHook(hpBar, frame)
+  if not hpBar then return end
+  hpBar._msufPredOwner = frame
+  if hpBar._msufPredGeomHooked == true or not hpBar.HookScript then return end
   hpBar._msufPredGeomHooked = true
   hpBar:HookScript("OnSizeChanged", OnHpGeometryChanged)
 end
@@ -217,7 +248,7 @@ end
 local OVERFLOW_ALLOWANCE = 0.05
 local OVERFLOW_CROSS_MARGIN = 250
 
-local function EnsureOverflowClip(frame, hpBar, vertical, reverse, alongSize)
+EnsureOverflowClip = function(frame, hpBar, vertical, reverse, alongSize)
   local clip = frame._msufPredictionOverflowClip
   if not clip then
     if not CreateFrame or frame._msufPredictionOverflowUnsupported == true then return nil end
