@@ -38,12 +38,14 @@ local SnapToPixel = Require("MSUF_Snap", FILE)
 local ResolveFontShadowMetrics = Require("MSUF_ResolveFontShadowMetrics", FILE)
 local ApplyResolvedFont = Require("MSUF_ApplyResolvedFont", FILE)
 local ResolveFontKeyPath = Require("MSUF_ResolveFontKeyPath", FILE)
+local NormalizeCastbarTimeFormat = Require("MSUF_NormalizeCastbarTimeFormat", FILE)
 local GetFontPath = Core.GetFontPath
 local GetFontFlags = Core.GetFontFlags
 local RefreshCastbarStyleCache = Core.RefreshCastbarStyleCache
 local ApplyCastbarOutline = Style.ApplyCastbarOutline
 local GetSpellNameShorteningConfig = Utils.GetCastbarSpellNameShorteningConfig
 local RefreshCastbarSpellNameText = Utils.RefreshCastbarSpellNameText
+local MeasureCastTimeShape = Utils.MeasureCastTimeShape
 
 --- Providers that load after this file (Driver, InterruptReady, Rounded),
 --- resolved when a castbar is laid out: every layout runs after the core
@@ -771,7 +773,22 @@ end
 Visuals.ResolveTimeTextFontSize = ResolveTimeTextFontSize
 Visuals.ResolveSpellTextFontSize = ResolveSpellTextFontSize
 
-local function ApproxTimeTextReserve(frame, g, prefix, statusW)
+local TEXT_GAP = 8
+
+--- Measured once per font and shape, a repeated layout only compares.
+local function TimeShapeWidth(fs, shape)
+    local font, epoch = fs._msufCastbarFontKey, fs._msufCastbarFontEpoch
+    if fs._msufTimeShape == shape and fs._msufTimeShapeFont == font and fs._msufTimeShapeEpoch == epoch then
+        return fs._msufTimeShapeWidth
+    end
+    local width = MeasureCastTimeShape(fs, shape)
+    -- A font that is not ready yet is measured again.
+    fs._msufTimeShape = fs._msufCastbarFontReady == true and width > 0 and shape or nil
+    fs._msufTimeShapeFont, fs._msufTimeShapeEpoch, fs._msufTimeShapeWidth = font, epoch, width
+    return width
+end
+
+local function TimeTextReserve(frame, g, prefix, statusW)
     local size = ResolveTimeTextFontSize(g, prefix)
     local format = tostring(DetailString(g, prefix, "TimeFormat", nil, "CURRENT")
         or (frame and frame._msufCastTimeFormat) or "CURRENT"):upper()
@@ -779,7 +796,16 @@ local function ApproxTimeTextReserve(frame, g, prefix, statusW)
     local reserve = math.floor(size * widthFactor + 8.5)
     local cap = math.floor((tonumber(statusW) or 250) * 0.45 + 0.5)
     if cap > 0 and reserve > cap then reserve = cap end
-    return math.max(44, reserve)
+    reserve = math.max(44, reserve)
+    -- The layout outlives the cast it was made in: measure the longest time in this format, never the one shown now.
+    -- Only the remaining time stops at ">300" when casts over 300 s are shown.
+    format = NormalizeCastbarTimeFormat(format)
+    local total = g.castbarHideLongCasts == false and "0000.0" or "000.0"
+    local shape = format:find("ELAPSED", 1, true) and total or "000.0"
+    if format:find("_", 1, true) then shape = shape .. " / " .. total end
+    local extra = math.max(0, TimeShapeWidth(frame.timeText, shape) - reserve)
+    -- What it needs beyond the estimate comes out of the cosmetic gap first.
+    return reserve + extra, math.max(0, TEXT_GAP - extra)
 end
 
 local function TimeTextAnchor(g, unit, prefix)
@@ -795,12 +821,12 @@ end
 
 local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
     local left, right = 0, statusW
-    local timerCentered = false
+    local timerCentered, gap = false, TEXT_GAP
     if frame.timeText and ShowTimeForUnit(g, unit) then
         local timePosition, timeX = TimeTextAnchor(g, unit, prefix)
         if TextBand(position) == TextBand(timePosition) then
-            local timeW = RegionNumber(frame.timeText, "GetStringWidth", nil)
-            local reserve = math.max(timeW and timeW + 10 or 0, ApproxTimeTextReserve(frame, g, prefix, statusW))
+            local reserve
+            reserve, gap = TimeTextReserve(frame, g, prefix, statusW)
             if timePosition == "LEFT" then
                 left = Clamp(2 + timeX + reserve, 0, statusW - 1)
             elseif timePosition == "RIGHT" then
@@ -817,10 +843,10 @@ local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
     end
     if position == "LEFT" then
         local edge = Clamp(left + 2 + x, left, right - 1)
-        return edge - 2, right - edge
+        return edge - 2, right - edge, gap
     elseif position == "RIGHT" then
         local edge = Clamp(right + x, left + 1, right)
-        return edge - statusW, edge - left
+        return edge - statusW, edge - left, gap
     end
     -- Center on the bar unless the timer takes the middle slot in this band.
     local center = statusW / 2 + x
@@ -828,7 +854,7 @@ local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
         center = Clamp((left + right) / 2 + x, left + .5, right - .5)
         x = center - statusW / 2
     end
-    return x, math.max(0, 2 * math.min(center - left, right - center))
+    return x, math.max(0, 2 * math.min(center - left, right - center)), gap
 end
 
 --- Spell text width is derived from remaining statusbar space after reserving
@@ -865,14 +891,14 @@ local function ApplySpellTextLayout(frame, g, unit, prefix)
     if truncate == "NONE" then
         width = math.max(statusW, 1000)
     else
-        local room
-        x, room = SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
+        local room, gap
+        x, room, gap = SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
         local reserved = shortening and (tonumber(shorteningReserved) or 0) or 0
         local hardMax = math.max(1, room - reserved)
         if truncate == "CLIP" and maxWidth and maxWidth > 0 then
             width = math.min(maxWidth, hardMax)
         else
-            width, autoHardMax = math.max(math.min(20, hardMax), hardMax - 8), hardMax
+            width, autoHardMax = math.max(math.min(20, hardMax), hardMax - gap), hardMax
         end
     end
     AnchorFontString(fs, statusBar, position, x, y, JustifyForTextPosition(position))

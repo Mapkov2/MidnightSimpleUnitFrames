@@ -950,6 +950,17 @@ local function RulerWidth(ruler, text)
     return width
 end
 
+--- Widest text of a shape such as "000.0 / 000.0" in the source FontString's font, whose widest digit is not known. 0 without a font.
+function Utils.MeasureCastTimeShape(sourceFS, shape)
+    local ruler, widest = PrepareRuler(sourceFS), 0
+    if not ruler then return widest end
+    for digit = 0, 9 do
+        local text = shape:gsub("0", digit)
+        widest = math.max(widest, RulerWidth(ruler, text) or 0)
+    end
+    return widest
+end
+
 --- Warm companion to the cold pixel budget, called after the character cap has
 --- already been applied. WoW truncates a bounded one-line FontString silently
 --- and at a glyph-dependent position, which is what made a 23-character name

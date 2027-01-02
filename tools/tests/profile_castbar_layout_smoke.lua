@@ -735,6 +735,81 @@ do
     if core.SwingTimer then CombinedEdit("swing.main", "rendering", "shadow") end
 end
 
+-- The room for the spell name comes from the settings, never from the time a running cast shows while they apply.
+do
+    local advance = {} -- fonts differ in which digit is the widest
+    local function TextWidth(text, size)
+        local em = 0
+        for char in text:gmatch(".") do em = em + (advance[char] or 0.4) end
+        return em * size
+    end
+    world.widgets.Methods.GetStringWidth = function(self) return TextWidth(tostring(self.text or ""), self.fontSize or 12) end
+    local frame, general = assert(castbars.Frames.player), env.MSUF_DB.general
+    general.enablePlayerCastbar, general.showPlayerCastTime, general.castbarPlayerShowSpellName = true, true, true
+    general.castbarPlayerSpellNameMaxWidth, general.castbarPlayerTextOffsetX, general.castbarPlayerTimeOffsetX = 200, 0, -2
+    local function Edges(text, barWidth, width)
+        local pin, _, anchor, x = text:GetPoint(1)
+        local left = (anchor == "LEFT" and 0 or anchor == "RIGHT" and barWidth or barWidth / 2) + x
+            - (pin == "LEFT" and 0 or pin == "RIGHT" and width or width / 2)
+        return left, left + width
+    end
+    local function Room(format, size, barWidth, positions, shown, truncate)
+        general.castbarPlayerSpellNameTruncate = truncate
+        general.castbarPlayerTimeFormat, general.castbarPlayerTimeFontSize = format, size
+        general.castbarPlayerSpellNamePosition, general.castbarPlayerTimePosition = positions[1], positions[2]
+        frame:SetWidth(barWidth)
+        frame.timeText:SetText(shown)
+        castbars.Visuals.ApplyDetailLayout(frame, "player")
+        local innerWidth = frame.statusBar:GetWidth()
+        local nameLeft, nameRight = Edges(frame.castText, innerWidth, frame.castText:GetWidth())
+        local timeLeft, timeRight = Edges(frame.timeText, innerWidth, TextWidth(shown, size))
+        return frame.castText:GetWidth(), math.min(nameRight, timeRight) - math.max(nameLeft, timeLeft)
+    end
+    local places = { { "LEFT", "RIGHT" }, { "RIGHT", "LEFT" }, { "LEFT", "CENTER" }, { "RIGHT", "CENTER" } }
+    for case = 0, 19 do
+        local digit, hideLong = tostring(case % 10), case < 10
+        general.castbarHideLongCasts = hideLong
+        -- "1" is wider than "2" here, so the widest time need not start with a 2.
+        advance = { ["1"] = 0.5, ["2"] = 0.35, [digit] = 0.55 }
+        core.ExportPublic("MSUF_FontApplyEpoch", env.MSUF_FontApplyEpoch + 1)
+        local one, two = ("1dd.d"):gsub("d", digit), ("2dd.d"):gsub("d", digit)
+        local total = hideLong and "300.0" or ("1ddd.d"):gsub("d", digit)
+        local times = {
+            CURRENT = { "17.4", one, "300.0", not hideLong and ">300" or nil },
+            ELAPSED = { "2.5", one, two, total },
+            CURRENT_MAX = { "1.2 / 2.5", one .. " / " .. two, "200.0 / 300.0", (hideLong and two or ">300") .. " / " .. total },
+            MAX_ELAPSED = { "30.0 / 12.5", one .. " / " .. one, total .. " / " .. two, total .. " / " .. total },
+        }
+        for format, list in pairs(times) do
+            for _, size in ipairs({ 11, 14, 16 }) do
+                for index = 1, 8 do
+                    local positions, barWidth = places[(index - 1) % 4 + 1], index > 4 and 271 or 144
+                    local truncate = (index + case) % 2 == 0 and "CLIP" or "AUTO"
+                    local label = ("%s, size %d, bar %d, %s, name %s, time %s, widest digit %s, long casts %s"):format(
+                        format, size, barWidth, truncate, positions[1], positions[2], digit, hideLong and "hidden" or "shown")
+                    local idle = Room(format, size, barWidth, positions, "", truncate)
+                    for _, shown in ipairs(list) do
+                        local during, overlap = Room(format, size, barWidth, positions, shown, truncate)
+                        -- A bar with no room for both keeps one pixel of the name.
+                        assert(overlap < 0.001 or during <= 1, ("%s: the name runs %.1f px into '%s'"):format(label, overlap, shown))
+                        assert(during == idle, ("%s: the name has %.1f px, but %.1f px once '%s' is shown"):format(label, idle, during, shown))
+                    end
+                    assert(idle > 1 or not hideLong, label .. ": the name has no room left")
+                end
+            end
+        end
+    end
+    -- A repeated layout reuses the measured width.
+    core.ExportPublic("MSUF_FontApplyEpoch", env.MSUF_FontApplyEpoch + 1)
+    local measured = 0
+    world.widgets.Methods.GetStringWidth = function(self) measured = measured + 1 return TextWidth(tostring(self.text or ""), self.fontSize or 12) end
+    Room("ELAPSED_MAX", 16, 144, places[1], "", "AUTO")
+    assert(measured >= 10, "a new font was not measured")
+    measured = 0
+    Room("ELAPSED_MAX", 16, 144, places[1], "200.0 / 300.0", "AUTO")
+    assert(measured == 0, "an unchanged layout measured the time again: " .. measured)
+end
+
 local errors = Corpus.UnexpectedErrors({ world = world, flavor = flavor }, {})
 assert(#errors == 0, "unexpected profile errors:\n" .. table.concat(errors, "\n"))
 print("profile_castbar_layout_smoke " .. flavor .. ": passed (fresh, copied, imported and existing profile layouts)")
