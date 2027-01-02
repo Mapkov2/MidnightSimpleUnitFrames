@@ -265,7 +265,13 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
     end
   end
   if active.InlineToT == true then
-    text.PaintSampleInline(frame, sample.inline and Translate(sample.inline) or nil)
+    local inline = frame._msufTextRuntime and frame._msufTextRuntime.inlineToT
+    local mode = inline and inline.colorMode
+    -- These colours follow the target's target, so the window stands for it while the inline name paints.
+    local other = mode == "AUTO" or mode == "TOT_NAME" or mode == "NPC"
+    if other then OpenWindow(frame, "targettarget", sample.inlineUnit or SAMPLES.targettarget) end
+    text.PaintSampleInline(frame, sample.inline and Translate(sample.inline) or nil, frame._msufPreviewScene.choiceProfile)
+    if other then OpenWindow(frame, unit, sample) end
   end
   PaintTexts(frame, unit, sample, hp, hpMax, power, powerMax)
   local status = frame.MSUFSpec and frame.MSUFSpec.status

@@ -251,7 +251,8 @@ npcRegular, npcCaster, npcMelee, npcBoss; none for a rare, which keeps its react
 `powerMax`), `incoming`, `absorb`, `healAbsorb` (fractions of the health maximum), `reducedMax` (the temporary
 maximum-health bar), `classification` (elite, rareelite, rare, worldboss), `leader`, `assist`, `raidTarget` (1..8),
 `raidGroup`, `pvp` (Alliance, Horde, FFA), `resting`, `combat`, `inline` (the target-of-target name of a target frame's
-inline text) and `portrait` (the picture an NPC stands in with in a 2D portrait). The paint opens a *window* around the frame: the frame stands for its unit and its identity state
+inline text), `inlineUnit` (that unit's `player`, `class`, `reaction` and `npcKind` for the inline colour; the
+target-of-target sample without it) and `portrait` (the picture an NPC stands in with in a 2D portrait). The paint opens a *window* around the frame: the frame stands for its unit and its identity state
 (`_msufUnitState`, the cache every identity reader of the engine consults first: exists, dead, connected, player, class,
 NPC kind, tapped, boss disposition) is the sample, with a dispatch token the readers accept. Inside the window the
 engine's own routines run on the sample: the health colour pass (`Health.PaintSample`, whose gradient takes the sample's

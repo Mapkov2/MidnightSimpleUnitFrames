@@ -238,7 +238,13 @@ function Stage.ResolveInputs(st)
     sample.powerType = data.powerType or MSUF.UFPreview.Model.POWER_TYPES[data.powerToken]
     if key == "target" and Deps.LiveUnitData then
         local inline = Deps.LiveUnitData("targettarget")
-        if inline then sample.inline = inline.name end
+        if inline then
+            local identity = box._unitInlineSample or {}
+            box._unitInlineSample = identity
+            identity.player, identity.class = inline.isPlayer, inline.class
+            identity.reaction, identity.npcKind = inline.reactionKind, inline.npcKind
+            sample.inline, sample.inlineUnit = inline.name, identity
+        end
     end
     sample.statusSelection = MSUF.UFPreview.GetStatusPreviewMode() == "all" and "all"
         or MSUF.UFPreview.selectedStatusId or "raidmarker"

@@ -676,8 +676,35 @@ function Text.UpdateInline(frame, event, unit)
   ApplyInlineTextColor(frame, inlineUnit, inline)
 end
 
---- Scene form: the inline target-of-target text from a sample name, in the frame's own text colour.
-function Text.PaintSampleInline(frame, name)
+--- The class or NPC colour a draft profile gives a sample name; nil leaves it to the live rule.
+local function DraftNameColor(frame, profile, class, npcUnit, classNames, npcNames, npcClassNames, key)
+  if class and ((npcUnit and npcClassNames) or (not npcUnit and classNames)) then
+    return UF.Config.ResolveClassColor(profile, class)
+  elseif npcUnit and (npcNames or npcClassNames) then
+    return UF.Config.ResolveNPCColor(profile, Text.UnitNPCKind(frame, npcUnit, frame.MSUFSpec, true, key))
+  end
+end
+
+local function DraftInlineColor(frame, profile, inline)
+  local mode, state = inline.colorMode, frame._msufUnitState
+  local classNames, npcNames, npcClassNames = inline.targetNameClassColor, inline.targetNameNpcColor, inline.targetNameNpcClassColor
+  local npcTint = inline.targetNameNpcTint
+  if mode == "DEFAULT" or (mode == "TOT_NAME" and inline.totNameColorR ~= nil) then
+    return nil
+  elseif mode == "TOT_NAME" then
+    classNames, npcNames, npcClassNames = inline.totNameClassColor, inline.totNameNpcColor, inline.totNameNpcClassColor
+    npcTint = inline.totNameNpcTint
+  elseif mode == "NPC" then
+    classNames, npcNames, npcClassNames, npcTint = false, true, false, nil
+  end
+  -- An NPC tint is compiled from the draft already, the live rule returns it.
+  if npcTint and not state.isPlayer then return nil end
+  return DraftNameColor(frame, profile, state.classToken, not state.isPlayer and state.unit or nil,
+    classNames, npcNames, npcClassNames, mode ~= "TARGET_NAME" and "targettarget" or nil)
+end
+
+--- Scene form: the inline target-of-target text from a sample name, coloured by the live rule from the open paint window.
+function Text.PaintSampleInline(frame, name, profile)
   local rt = frame and frame._msufTextRuntime
   local inline = rt and rt.inlineToT
   if not (inline and frame.totInlineSep and frame.totInlineText) then return end
@@ -692,8 +719,14 @@ function Text.PaintSampleInline(frame, name)
       inline.nameFormatMax, inline.nameFormatDots, inline.nameShortenSide)
   end
   SetInlineName(frame, name)
-  local color = frame.MSUFSpec and frame.MSUFSpec.textColor
-  Text.SetInlineTextColor(frame, color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1)
+  if profile then
+    local r, g, b = DraftInlineColor(frame, profile, inline)
+    if r then
+      Text.SetInlineTextColor(frame, r, g, b, frame.MSUFSpec.textColor.a)
+      return
+    end
+  end
+  ApplyInlineTextColor(frame, frame.MSUFUnitKey, inline)
 end
 
 -- The older shortening dots are a region of their own: they go and come back with the name.
@@ -823,15 +856,13 @@ function Text.PaintSampleName(frame, previewName, profile, class, npcUnit)
   if profile then
     local spec = frame.MSUFSpec
     local text = spec.text
+    local tint = npcUnit and text.nameNpcTint
     local r, g, b
-    if npcUnit and text.nameNpcTint then
-      local tint = text.nameNpcTint
+    if tint then
       r, g, b = tint.r, tint.g, tint.b
-    elseif class and ((npcUnit and text.nameNpcClassColor) or (not npcUnit and text.nameClassColor)) then
-      r, g, b = UF.Config.ResolveClassColor(profile, class)
-    elseif npcUnit and (text.nameNpcColor or text.nameNpcClassColor or NPCTypeTextColorEnabled(text)) then
-      local kind = Text.UnitNPCKind(frame, npcUnit, spec, true)
-      r, g, b = UF.Config.ResolveNPCColor(profile, kind)
+    else
+      r, g, b = DraftNameColor(frame, profile, class, npcUnit, text.nameClassColor,
+        text.nameNpcColor or NPCTypeTextColorEnabled(text), text.nameNpcClassColor)
     end
     if r then
       Text.SetNameTextColor(frame, r, g, b, spec.textColor.a)

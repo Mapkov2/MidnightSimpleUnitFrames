@@ -10,10 +10,28 @@
 --    or Dots on target, Externals) opens that container's shared appearance on All frames.
 -- 5. Search: the records of the shipped static index for these controls and for the inline text rows, as the index carries them (page,
 --    saved key and view of the 7.0 control), open the editor on their scope and on a part that lists the control.
+-- 6. The inline text color: the preview colors the name like the live Target frame, like its own sample without a target, and with the
+--    colors of a profile that is only tried on; a sample paint asks the client about no unit.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+-- Units of part 6; every other token keeps the world's answers. The runtime captures the unit APIs while it loads.
+local units, asked = {}, nil
+local function UnitInputs(world)
+    World.InstallNativeUnitInputs(world)
+    local env = world.env
+    for api, field in pairs({ UnitExists = "exists", UnitName = "name", UnitIsPlayer = "player", UnitClass = "class",
+        UnitReaction = "reaction", UnitIsConnected = "exists", UnitIsDeadOrGhost = "dead" }) do
+        local native = env[api]
+        env[api] = function(unit, ...)
+            if asked and unit ~= "player" then asked[#asked + 1] = api .. " " .. tostring(unit) end
+            local held = units[unit]
+            if held then return held[field], held[field] end
+            if native then return native(unit, ...) end
+        end
+    end
+end
 local mw = World.Open(root, client, { open = false, keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
-    beforeCore = World.InstallNativeUnitInputs })
+    beforeCore = UnitInputs })
 local M = mw.M
 local GLOBAL = "all frames"
 assert(mw:OpenNativePage("home") ~= false)
@@ -1696,5 +1714,77 @@ do
         assert(page:GetVerticalScroll() == 128 and ui.homeKey == "Name", "top edge changed selection or blocked page")
     end
     db.general.reduceMotion, mw.env.IsShiftKeyDown, mw.env.IsControlKeyDown = motion, shift, ctrl
+end
+
+-- 6. The inline text color in the preview.
+do
+    -- A world of its own: the parts above leave Target switched off and its name recolored.
+    local mw = World.Open(root, client, { open = false, keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+        beforeCore = UnitInputs })
+    assert(mw:OpenNativePage("home") ~= false)
+    mw:RunTimers()
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local core, M, db = mw.core, mw.M, mw.env.MSUF_DB
+    db.general.nameClassColor, db.general.npcNameRed = true, true
+    db.target.enabled, db.targettarget.enabled, db.targettarget.showToTInTargetName = true, true, true
+    core.UF.Config.Refresh()
+    if not core.UF.frames.target then assert(core.UF.Factory.SpawnAll()) end
+    core.UF.Apply("target")
+    local ui
+    local function RGB(text)
+        local r, g, b = text:GetTextColor()
+        return ("%.2f %.2f %.2f"):format(r, g, b)
+    end
+    local function Choose(mode)
+        local widget, _
+        widget, _, ui = Rows.Show(mw, "target", function(row) return row.control == "menu2.uf_target.unit.inline_text.color" end)
+        widget._msuf2CommandAction.set(mode)
+        M.ApplyService.Flush()
+        mw:RunTimers()
+        ui.unitBox:RequestRefresh()
+        mw:RunTimers()
+        return ui.unitBox._unitScene
+    end
+    local PRIEST, WARRIOR, ROGUE, ENEMY, NEUTRAL, FONT = "0.25 0.75 0.50", "0.05 0.95 0.50", "0.20 0.80 0.50", "0.85 0.10 0.10",
+        "1.00 1.00 0.00", "1.00 1.00 1.00"
+    local brute = { exists = true, name = "Brute", player = false, class = "WARRIOR", reaction = 2, dead = false }
+    local healer = { exists = true, name = "Healer", player = true, class = "PRIEST", reaction = 5, dead = false }
+    local rogue = { exists = true, name = "Rogue", player = true, class = "ROGUE", reaction = 5, dead = false }
+    for _, case in ipairs({
+        { "a player behind an NPC", brute, healer, AUTO = PRIEST, TOT_NAME = PRIEST, TARGET_NAME = ENEMY, NPC = FONT, DEFAULT = FONT },
+        { "an NPC behind a player", rogue, brute, AUTO = ENEMY, TOT_NAME = ENEMY, TARGET_NAME = ROGUE, NPC = ENEMY, DEFAULT = FONT },
+        { "no target", nil, nil, AUTO = WARRIOR, TOT_NAME = WARRIOR, TARGET_NAME = NEUTRAL, NPC = FONT, DEFAULT = FONT },
+    }) do
+        units.target, units.targettarget = case[2], case[3]
+        for _, mode in ipairs({ "AUTO", "TOT_NAME", "TARGET_NAME", "NPC", "DEFAULT" }) do
+            local label = case[1] .. ", " .. mode
+            local scene = Choose(mode)
+            local frame = scene:Frame()
+            if case[2] then
+                local live = core.UF.frames.target
+                live:Show()
+                core.UFText.UpdateInline(live, "PLAYER_TARGET_CHANGED", "target")
+                local shown, sample = live.totInlineText:GetText(), frame.totInlineText:GetText()
+                assert(shown == case[3].name and sample == case[3].name,
+                    ("%s: the live frame names %s, the preview %s"):format(label, tostring(shown), tostring(sample)))
+                assert(RGB(live.totInlineText) == case[mode], label .. ": the live name is " .. RGB(live.totInlineText))
+            end
+            assert(RGB(frame.totInlineText) == case[mode], label .. ": the preview shows " .. RGB(frame.totInlineText) .. ", not " .. case[mode])
+            asked = {}
+            scene:RefreshData()
+            local calls = table.concat(asked, ", ")
+            asked = nil
+            assert(calls == "", label .. ": the sample paint asked " .. calls)
+        end
+    end
+    -- A tried-on profile brings its own colors.
+    for mode, want in pairs({ AUTO = "0.11 0.22 0.33", TARGET_NAME = "0.44 0.55 0.66", DEFAULT = FONT }) do
+        local scene = Choose(mode)
+        scene.choiceProfile = setmetatable({ classColors = { WARRIOR = { .11, .22, .33 } }, npcColors = { neutral = { .44, .55, .66 } } },
+            { __index = db })
+        scene:RefreshData()
+        scene.choiceProfile = nil
+        assert(RGB(scene:Frame().totInlineText) == want, mode .. ": the tried-on profile shows " .. RGB(scene:Frame().totInlineText))
+    end
 end
 print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)
