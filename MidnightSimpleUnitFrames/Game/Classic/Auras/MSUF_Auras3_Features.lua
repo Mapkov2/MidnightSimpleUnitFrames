@@ -410,7 +410,7 @@ local function Anchor(value, fallback)
     return fallback or "TOPRIGHT"
 end
 
-local function BaseLane(unit, kind, entry, index, spellIDs, helpful, rootKey, forcePlayer, lanePadding)
+local function BaseLane(unit, kind, entry, index, spellIDs, helpful, rootKey, forcePlayer)
     local placed = type(entry.placed) == "table" and entry.placed or {}
     local filters = type(entry.filters) == "table" and entry.filters
         or { enabled = true, onlyMine = entry.onlyOwn == true }
@@ -424,7 +424,7 @@ local function BaseLane(unit, kind, entry, index, spellIDs, helpful, rootKey, fo
     local perRow = Round(Number(placed.perRow, 4, 1, 40))
     local xSign, ySign, vertical = Growth(placed.growth)
     local cols, rows = Grid(maxCount, perRow, vertical)
-    lanePadding = Round(Number(placed.stylePadding, lanePadding or 0, 0, 16))
+    local lanePadding = Round(Number(placed.stylePadding, 0, 0, 16))
     -- The Buff/Debuff lane parser (MSUF_Auras3_Compile.lua, loaded before any
     -- lane compiles) with the same Player & Priority First fallback, so one
     -- sort name orders a container and a lane alike.
@@ -603,7 +603,7 @@ function Features.CompilePetHoTs(unit, entry, frameSpec)
     return lane
 end
 
-function Features.CompileUnitLanes(auras, unit, frameSpec, lanePadding)
+function Features.CompileUnitLanes(auras, unit, frameSpec)
     local source = EffectiveContainers(auras, unit)
     local lanes, order = {}, {}
     if type(source) == "table" then
@@ -619,7 +619,7 @@ function Features.CompileUnitLanes(auras, unit, frameSpec, lanePadding)
                     local helpful = playerDefensive or tostring(entry.auraType or "BUFF"):upper() ~= "DEBUFF"
                     local kind = "custom" .. tostring(index)
                     local lane = BaseLane(unit, kind, entry, index, spellIDs, helpful,
-                        "CustomAuras" .. tostring(index), targetDot, lanePadding)
+                        "CustomAuras" .. tostring(index), targetDot)
                     lane.appearanceKind = playerDefensive and "playerDefensives"
                         or targetDot and "targetDots" or (helpful and "buff" or "debuff")
                     if entry.portraitIcon == true and playerDefensive then
@@ -644,7 +644,7 @@ function Features.CompileUnitLanes(auras, unit, frameSpec, lanePadding)
             if spellIDs then
                 local kind = "customDisplay" .. tostring(index)
                 local lane = BaseLane(unit, kind, entry, index, spellIDs,
-                    tostring(entry.auraType or "BUFF"):upper() ~= "DEBUFF", "CustomDisplay" .. tostring(index), nil, lanePadding)
+                    tostring(entry.auraType or "BUFF"):upper() ~= "DEBUFF", "CustomDisplay" .. tostring(index))
                 lane.appearanceKind = lane.harmful == true and "debuff" or "buff"
                 lane.max = 1
                 Visuals.EnrichCustomLane(lane, entry, frameSpec)

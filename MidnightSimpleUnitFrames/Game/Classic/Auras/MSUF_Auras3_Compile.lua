@@ -1617,8 +1617,7 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         cfg.enabled = (buff and buff.enabled == true) or (debuff and debuff.enabled == true) or cfg.visualDirect == true
     end
 
-    local lanePadding = ReadRaw(layout, nil, "buffStylePadding")
-    local extraLanes, extraOrder, extraSource = Features.CompileUnitLanes(auras, unit, frameSpec, lanePadding)
+    local extraLanes, extraOrder, extraSource = Features.CompileUnitLanes(auras, unit, frameSpec)
     if type(extraLanes) == "table" then
         Features.ApplyAutoExclusions(cfg.lanes.buff, cfg.lanes.debuff, extraLanes, extraSource, unit)
         AddExtraLanes(cfg, extraLanes, extraOrder)

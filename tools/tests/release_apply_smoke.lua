@@ -1415,6 +1415,46 @@ Case("auras", function()
         return assert(config.lanes.buff, "live aura owner has no buff lane").size
     end, 37)
 end)
+Case("aura-row-padding", function()
+    -- "Space around icons" belongs to its own row: a row that never set it shows 0 and stands at 0, whatever the Buffs say.
+    local model = ns.MSUF_Auras3.MenuModel
+    local defensive = model.CustomContainer("player", 4, true)
+    local enabled, icon, padding = defensive.enabled, defensive.portraitIcon, defensive.placed.stylePadding
+    defensive.enabled, defensive.portraitIcon, defensive.placed.stylePadding = true, false, nil
+    local own, dots = model.ResetCustomContainer("player", 1), model.ResetCustomContainer("target", 4)
+    own.enabled, own.auraType, own.spellIDs, own.placed.stylePadding = true, "BUFF", "1459", nil
+    dots.enabled, dots.portraitIcon, dots.placed.stylePadding = true, false, nil
+    assert(model.AddCustomContainerSpell("target", 4, "589"))
+    local function Check(buffs, first, when)
+        for _, unit in ipairs({ "player", "target" }) do
+            model.SetUnitEnabled(unit, true)
+            model.SetGroupShown(unit, "buff", true)
+            model.WriteLaneStyleNumber(unit, "buff", "stylePadding", buffs, 0, 16)
+            M.RequestUnitDomains(unit, "TEST", { auras = true })
+            Settle()
+            local frame = ns.UF.GetFrame(unit)
+            local lanes = (ns.Client.IsClassic and frame._msufA3State.config or frame.Auras._msufA3Config).lanes
+            local want = { buff = buffs, custom4 = 0, custom1 = unit == "player" and first or nil }
+            for kind, value in pairs(want) do
+                local lane = assert(lanes[kind], unit .. " has no " .. kind)
+                assert(lane.padding == value, ("%s: %s %s has %s around its icons instead of %d"):format(when, unit, kind,
+                    tostring(lane.padding), value))
+            end
+        end
+    end
+    Check(0, 0, "at the start")
+    Check(12, 0, "after the Buffs slider")
+    own.placed.stylePadding = 5
+    Check(12, 5, "with its own value")
+    own.placed.stylePadding = 0
+    Check(12, 0, "with a saved 0")
+    Check(0, 0, "after the Buffs went back")
+    defensive.enabled, defensive.portraitIcon, defensive.placed.stylePadding = enabled, icon, padding
+    model.ResetCustomContainer("player", 1)
+    model.ResetCustomContainer("target", 4)
+    for _, unit in ipairs({ "player", "target" }) do M.RequestUnitDomains(unit, "TEST", { auras = true }) end
+    Settle()
+end)
 Case("auras-on-the-portrait", function()
     -- Aura lanes can stand in the portrait's place or take its shape: every edit that changes the portrait reaches them.
     local model, target, saved = ns.MSUF_Auras3.MenuModel, assert(ns.UF.GetFrame("target")), env.MSUF_DB.target
