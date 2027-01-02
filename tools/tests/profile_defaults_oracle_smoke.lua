@@ -12,7 +12,15 @@ local ns, P = w.core, w.core.PublicGlobals
 -- factory changes separate so neither repairs nor persisted values are redefined.
 local modern = assert(loadfile(root .. '/tools/fixtures/defaults/modern_factory.lua'))()
 local clientFactory = modern[flavor] or modern.Classic
+-- The sparse dictionary still decodes the historical true. New and repaired
+-- groups leave this choice unset so later All frames edits reach them.
+local inherited = { 'nil' }
+local groupScopes = { gf_party = true, gf_raid = true, gf_mythicraid = true }
 local function Expected(row, id, mode)
+    if #row.path == 2 and groupScopes[row.path[1]] and row.path[2] == 'healAbsorbEnabled' then
+        assert(row[mode][1] == 'boolean' and row[mode][2] == true, 'historical group absorb default changed')
+        return inherited
+    end
     local current = mode == 'factory' and (clientFactory[id] or modern.shared[id])
     return current or S.clients[flavor][mode][id] or row[mode]
 end
@@ -90,6 +98,9 @@ assert(not pcall(Stages), 'changed repair declaration passed the historical orac
 assert(not pcall(function() Check(Repair(), 'repair') end), 'changed repair default passed the historical oracle')
 stage.gcdBarHeight = old
 local factory = Complete(assert(P.MSUF_CreateFactoryDefaultProfile()))
+factory.gf_party.healAbsorbEnabled = true
+assert(not pcall(function() Check(factory, 'factory') end), 'a local absorb default replaced inheritance')
+factory.gf_party.healAbsorbEnabled = nil
 factory.player.width = factory.player.width + 1
 assert(not pcall(function() Check(factory, 'factory') end), 'changed factory default passed the historical oracle')
 -- The heavy pass keeps a chosen outline opacity; a colour without one, or a legacy mode row, seeds it opaque.

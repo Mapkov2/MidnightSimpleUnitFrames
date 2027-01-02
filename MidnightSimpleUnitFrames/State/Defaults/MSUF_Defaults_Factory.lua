@@ -84,6 +84,13 @@ function fresh.Bars(db)
 end
 
 function fresh.Shell(db)
+    -- Factory groups have no local absorb choice, including the compact Forever preset.
+    for _, key in ipairs(MSUF_DEFAULTS_GROUP_SCOPE_KEYS) do
+        local conf = db[key]
+        if type(conf) == "table" then
+            conf.healAbsorbEnabled, conf.enableAbsorbBar, conf.absorbTextMode = nil, nil, nil
+        end
+    end
     --- Fresh-install defaults: status indicators (AFK/DND) off by default
     local g = db.general
     if type(g) == 'table' then
