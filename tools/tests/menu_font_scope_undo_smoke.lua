@@ -10,6 +10,48 @@ assert(mw:Select("opt_fonts") ~= false)
 mw:RunTimers()
 local ui = assert(M.cache.opt_fonts.fontList)
 local db = M.EnsureDB()
+-- Scrolling inside the same section doesn't move its header within the scroll child.
+local header = assert(ui.headers[1])
+local point, width, writes = header.SetPoint, header.SetWidth, 0
+function header:SetPoint(...) writes = writes + 1 return point(self, ...) end
+function header:SetWidth(...) writes = writes + 1 return width(self, ...) end
+local offset = ui.scroll:GetVerticalScroll()
+for i = 1, 4 do
+    ui.scroll:SetVerticalScroll(offset + i)
+    World.FireScript(ui.scroll, "OnVerticalScroll", offset + i)
+end
+assert(writes == 0, "stationary font header rewritten " .. writes .. " times")
+local originalWidth = ui.width
+ui.width = originalWidth - 25
+World.FireScript(ui.scroll, "OnVerticalScroll", offset)
+assert(header:GetWidth() == ui.width - 10 and writes == 1, "header resize lost or moved its anchor")
+ui.width = originalWidth
+World.FireScript(ui.scroll, "OnVerticalScroll", offset)
+assert(header:GetWidth() == ui.width - 10 and writes == 2, "header did not recover its width")
+header.SetPoint, header.SetWidth = point, width
+-- The first heading changes at the exact row boundary, in either direction.
+if ui.browsing and not ui.anyExpanded and #ui.lines > 1 then
+    local second = ui.lines[2].headTop
+    for _, y in ipairs({ second - 1, second, second + 1, second - 1, offset }) do
+        ui.scroll:SetVerticalScroll(y)
+        World.FireScript(ui.scroll, "OnVerticalScroll", y)
+        local actual = ui.scroll:GetVerticalScroll()
+        local index = 0
+        for i, row in ipairs(ui.lines) do
+            local following = ui.lines[i + 1]
+            if (not following or following.headTop > actual) and row.headTop <= actual + ui.height then
+                index = index + 1
+                assert(ui.headers[index].item == row and ui.headers[index]:IsShown(), "wrong heading at " .. y)
+            end
+        end
+        assert(ui.shownHeaders == index, "wrong visible header count")
+    end
+end
+if not ui.expanded[ui.byId.player.group] then
+    ui.expand:Click("LeftButton")
+    mw:RunTimers()
+end
+for _, row in ipairs(ui.pool) do assert(not row.undo, "built inline Undo for an ordinary row") end
 local function Row(id)
     local item = assert(ui.byId[id], id)
     ui.scroll:SetVerticalScroll(math.max(0, item.top - 50))

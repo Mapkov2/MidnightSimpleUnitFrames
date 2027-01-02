@@ -522,12 +522,6 @@ local function BuildView(ui, parent)
         end)
     end
     view.dots = dots
-    view.undo = UI.Button(b, "Undo", 72, 23, function()
-        if M.BlockCombatAction() or not ui.undoStep or ui.retained ~= view.item
-            or ui.undoStep ~= M.historyUndo[#M.historyUndo] then return end
-        M.Undo()
-        UI.Refresh(ui)
-    end)
     return view
 end
 
@@ -608,10 +602,23 @@ local function PaintView(ui, v, item, top)
     v.cut:SetShown(cut == true)
     v.limit:SetShown(cut == true)
     if cut then T.SetTranslatedText(v.limit, item.mode == "ABBREV" and "ABC" or tostring(item.limit or "")) end
-    Position(v.example, v.frame, col + field + 16, 8, max(32, w - col - field - (cut and 116 or 70)))
     v.example:SetShown(not retained)
-    v.undo:SetShown(retained)
-    if retained then Position(v.undo, v.frame, col + field + 16, 7) else UI.PaintExample(v.example, item) end
+    if retained then
+        if not v.undo then
+            v.undo = UI.Button(v.frame, "Undo", 72, 23, function()
+                if M.BlockCombatAction() or not ui.undoStep or ui.retained ~= v.item
+                    or ui.undoStep ~= M.historyUndo[#M.historyUndo] then return end
+                M.Undo()
+                UI.Refresh(ui)
+            end)
+        end
+        Position(v.undo, v.frame, col + field + 16, 7)
+        v.undo:Show()
+    else
+        if v.undo then v.undo:Hide() end
+        Position(v.example, v.frame, col + field + 16, 8, max(32, w - col - field - (cut and 116 or 70)))
+        UI.PaintExample(v.example, item)
+    end
     W.SetControlEnabled(v.dots, item.hasColors == true)
     v.frame:Show()
 end
@@ -654,7 +661,14 @@ local function Header(ui, idx, item, y)
         h.rule:SetPoint("RIGHT", h.count, "LEFT", -8, 0)
         ui.headers[idx] = h
     end
-    Position(h, ui.child, 6, y + 3, ui.width - 10)
+    if h.top ~= y then
+        Position(h, ui.child, 6, y + 3)
+        h.top = y
+    end
+    if h.listWidth ~= ui.width then
+        h:SetWidth(ui.width - 10)
+        h.listWidth = ui.width
+    end
     if h.item ~= item or h.serial ~= ui.serial then
         h.toggle:SetShown(ui.browsing)
         h.arrow:SetShown(ui.browsing)
@@ -667,14 +681,28 @@ local function Header(ui, idx, item, y)
         T.SetTranslatedText(h.count, tostring(item.n) .. suffix)
         h.count:SetWidth(min(ui.width * 0.4, h.count:GetStringWidth() + 8))
     end
-    h:Show()
+    if idx > (ui.shownHeaders or 0) then h:Show() end
 end
 local function Paint(ui)
     if ui.layout then return end
     local top = ui.scroll:GetVerticalScroll() or 0
     local bottom = top + ui.height
     local n, headers = 0, 0
-    for i, item in ipairs(ui.lines) do
+    local first, last = 1, #ui.lines
+    -- A collapsed list is a continuous strip of equal-height headings.
+    -- Between row boundaries the scroll frame alone moves the content.
+    if ui.headersOnly and not ui.shift then
+        first = max(1, floor(top / HEADER) + 1)
+        last = min(last, floor(bottom / HEADER) + 1)
+        if ui.firstHeader == first and ui.lastHeader == last and ui.headerSerial == ui.serial
+            and ui.headerWidth == ui.width then return end
+        ui.firstHeader, ui.lastHeader = first, last
+        ui.headerSerial, ui.headerWidth = ui.serial, ui.width
+    else
+        ui.firstHeader = nil
+    end
+    for i = first, last do
+        local item = ui.lines[i]
         local y = item.top
         local shift = ui.shift and i > ui.split and ui.shift or 0
         local start = (item.headTop or y) + shift
@@ -697,8 +725,9 @@ local function Paint(ui)
             view.top = y
         end
     end
-    for i = n + 1, #ui.pool do ui.pool[i].frame:Hide() ui.pool[i].item = nil end
-    for i = headers + 1, #ui.headers do ui.headers[i]:Hide() end
+    for i = n + 1, ui.shownRows or 0 do ui.pool[i].frame:Hide() ui.pool[i].item = nil end
+    for i = headers + 1, ui.shownHeaders or 0 do ui.headers[i]:Hide() end
+    ui.shownRows, ui.shownHeaders = n, headers
 end
 
 -- Measure the one shared editor once. During the fold only its clip, scroll range and visible row positions move.
@@ -788,10 +817,12 @@ local function PlaceList(ui, focus, previous, animate)
         Position(ui.clip, ui.child, 0, 0, ui.width)
         pos = gap
     end
+    ui.headersOnly = gap == 0
     for i, item in ipairs(ui.lines) do
         item.headTop = item.heading and pos or nil
         if item.heading then pos = pos + HEADER end
         if item.display then
+            ui.headersOnly = false
             item.top = pos
             pos = pos + ROW
         end
